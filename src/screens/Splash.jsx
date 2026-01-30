@@ -1,15 +1,34 @@
 import { View, Text, StyleSheet } from 'react-native';
 import React, { useEffect } from 'react';
+import { useSelector } from 'react-redux';
 
 const Splash = ({ navigation }) => {
+  const LoginDetails=useSelector(state=>state.Auth.customer);
+  const { rehydrated } = useSelector(state => state.Auth._persist);
+  // console.log(LoginDetails,"[[[[[[------------------sssssssssssss------------------------------")
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigation.replace('Page'); 
-    }, 1000);
+    // const timer = setTimeout(() => {
+    // }, 1000);
 
-    return () => clearTimeout(timer);
-  }, []);
+    // return () => clearTimeout(timer);
+
+    if (rehydrated) {
+      console.log(LoginDetails,">>>>>>>>>>>>>>>>>>LoginDetails")
+      setTimeout(() => {
+        if (LoginDetails) {
+          navigation.replace('BottomTabs');
+        }
+        else{
+      navigation.replace('Page'); 
+
+        }
+      }, 500);
+    }
+
+
+    
+  }, [rehydrated,LoginDetails]);
 
   return (
     <View>

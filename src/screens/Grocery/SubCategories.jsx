@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   StatusBar,
 } from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 
 const SUBCATEGORIES = [
   {id: 1, name: 'Basmati Rice', image: require('../../assets/rice.png')},
@@ -19,8 +21,15 @@ const SUBCATEGORIES = [
 ];
 
 const SubCategories = () => {
+    const navigation = useNavigation();
+
   const renderItem = ({item}) => (
-    <TouchableOpacity style={styles.card} activeOpacity={0.8}>
+    <TouchableOpacity
+    onPress={()=>{
+        navigation.navigate('products');
+
+      }} 
+    style={styles.card} activeOpacity={0.8}>
       <View style={styles.imageShadow}>
         <Image source={item.image} style={styles.image} />
       </View>
@@ -29,11 +38,11 @@ const SubCategories = () => {
   );
 
   return (
+    
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       <Text style={styles.header}>Rice, Atta & Grains</Text>
-
       <FlatList
         data={SUBCATEGORIES}
         keyExtractor={item => item.id.toString()}
@@ -42,6 +51,7 @@ const SubCategories = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{paddingBottom: 20}}
       />
+
     </View>
   );
 };

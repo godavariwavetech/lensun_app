@@ -9,7 +9,7 @@
     "start": "react-native start",
     "test": "jest"
   },
-   "dependencies": {
+  "dependencies": {
     "@notifee/react-native": "^9.1.8",
     "@react-native-async-storage/async-storage": "^2.1.0",
     "@react-native-community/geolocation": "^3.4.0",
@@ -24,7 +24,6 @@
     "@react-navigation/native-stack": "^7.2.0",
     "@react-navigation/stack": "^7.1.1",
     "@reduxjs/toolkit": "^2.6.0",
-    "react-native-contacts": "^8.0.5",
     "axios": "^1.10.0",
     "haversine": "^1.1.1",
     "i18n-js": "^4.5.1",
@@ -32,6 +31,7 @@
     "react": "19.0.0",
     "react-native": "0.79.0",
     "react-native-calendars": "^1.1310.0",
+    "react-native-contacts": "^8.0.5",
     "react-native-date-picker": "^5.0.12",
     "react-native-dropdown-picker": "^5.4.6",
     "react-native-geolocation-service": "^5.3.1",
@@ -55,7 +55,7 @@
     "react-native-tab-view": "^4.1.1",
     "react-native-time-date-picker": "^1.2.0",
     "react-native-toast-message": "^2.3.3",
-    "react-native-vector-icons": "^10.2.0",
+    "react-native-vector-icons": "^10.3.0",
     "react-native-version-check": "^3.5.0",
     "react-native-wheel-pick": "^1.2.5",
     "react-redux": "^9.2.0",

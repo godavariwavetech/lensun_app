@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -9,66 +9,65 @@ import {
   StatusBar,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
+import LinearGradient from 'react-native-linear-gradient';
+import { useDispatch, useSelector } from 'react-redux';
+import { requestLoginOtp } from '../redux/reducers/auth';
 
 const LoginScreen = () => {
   const [mobileNumber, setMobileNumber] = useState('9505376423');
   const navigation = useNavigation();
-  const handleLogin = () => {
+  const dispatch = useDispatch();
+  
+  const { otp, status } = useSelector((state) => state.Auth);
+  // console.log(otp,"//////////////requestLoginOtp")
+
+  const handleLogin = async  () => {
     if (mobileNumber.length !== 10) {
       alert('Please enter a valid 10-digit mobile number.');
       return;
-    } else {
-      navigation.navigate('Otp', {mobileNumber});
     }
+    
+   const response = await dispatch(requestLoginOtp(mobileNumber));
+    // console.log(response,"''''''''''''''''''''''''''''''''''''''''''''")
+   if (response.payload?.status === 200 ) {
+      navigation.navigate('Otp', { mobile: mobileNumber,otpValue:response.payload.loginotp });
+    }
+    // navigation.navigate('Otp', {mobileNumber});
   };
+ 
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Background Grid Images */}
+      {/* 🔹 Background Grid Images */}
       <View style={styles.gridWrapper}>
-        <Image
-          source={require('../assets/fruits.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/snacks.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/blueberry.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/fruits.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/softdrinks.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/Chicken.png')}
-          style={styles.gridImg}
-        />
-
-        <Image
-          source={require('../assets/blueberry.png')}
-          style={styles.gridImg}
-        />
-        <Image
-          source={require('../assets/spices.png')}
-          style={styles.gridImg}
-        />
-        {/* <Image source={require('../assets/turmeric.png')} style={styles.gridImg} /> */}
+        <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
+        <Image source={require('../assets/snacks.png')} style={styles.gridImg} />
+        <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
+        <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
+        <Image source={require('../assets/softdrinks.png')} style={styles.gridImg} />
+        <Image source={require('../assets/Chicken.png')} style={styles.gridImg} />
+        <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
+        <Image source={require('../assets/spices.png')} style={styles.gridImg} />
       </View>
 
-      {/* Brand */}
+      {/* 🔹 Gradient Overlay */}
+      <LinearGradient
+        colors={[
+          'rgba(255,255,255,0)',
+          'rgba(255,255,255,0.5)',
+          'rgba(255,255,255,0.85)',
+          '#FFFFFF',
+        ]}
+        locations={[0, 0.4, 0.7, 1]}
+        style={styles.gradientOverlay}
+      />
+
+      {/* 🔹 Foreground Content */}
       <Text style={styles.brand}>LenSun</Text>
       <Text style={styles.subtitle}>Login with your mobile number</Text>
 
-      {/* Phone Input */}
       <View style={styles.inputWrapper}>
         <Text style={styles.countryCode}>+91</Text>
         <TextInput
@@ -78,15 +77,14 @@ const LoginScreen = () => {
           keyboardType="number-pad"
           style={styles.input}
           placeholderTextColor="#999"
+          maxLength={10}
         />
       </View>
 
-      {/* Continue Button */}
       <TouchableOpacity onPress={handleLogin} style={styles.button}>
         <Text style={styles.buttonText}>Continue</Text>
       </TouchableOpacity>
 
-      {/* Terms */}
       <Text style={styles.terms}>
         By continuing, you agree to our{' '}
         <Text style={styles.link}>Terms of Services</Text> &{' '}
@@ -97,12 +95,10 @@ const LoginScreen = () => {
 };
 
 export default LoginScreen;
-
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    height: '100%',
-    width: '100%',
     alignItems: 'center',
     paddingTop: 80,
   },
@@ -123,29 +119,29 @@ const styles = StyleSheet.create({
     height: 110,
     borderRadius: 22,
     marginBottom: 20,
-    opacity: 0.2,
-
-    // 🌱 Light green card background
+    opacity: 0.25,
     backgroundColor: '#E9F8E8',
-
-    // Center image content
     resizeMode: 'contain',
-
-    // Padding to make image float inside card
     padding: 16,
 
-    // iOS shadow
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.08,
     shadowRadius: 10,
-
-    // Android shadow
     elevation: 4,
   },
+
+  /* Gradient */
+  gradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+
   /* Text */
   brand: {
-    fontFamily: 'SFProDisplay-Bold',
     fontSize: 40,
     fontWeight: '700',
     color: '#000',
@@ -153,7 +149,6 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    fontFamily: 'SFProDisplay-Regular',
     fontSize: 16,
     color: '#777',
     marginTop: 6,
@@ -171,6 +166,7 @@ const styles = StyleSheet.create({
     borderColor: '#DDD',
     paddingHorizontal: 14,
     marginBottom: 18,
+    backgroundColor: '#FFF',
   },
 
   countryCode: {
@@ -216,3 +212,4 @@ const styles = StyleSheet.create({
     color: '#000',
   },
 });
+

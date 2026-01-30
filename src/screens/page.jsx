@@ -8,19 +8,31 @@ import {
   StatusBar,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-
+import LinearGradient from 'react-native-linear-gradient';
 
 const Page = () => {
   const navigation = useNavigation();
+
   return (
-    <View style={styles.container}>
+    <LinearGradient
+      colors={[
+        '#DDF9C7',
+        '#EAFBDA',
+        '#F6FDF1',
+        '#FFFFFF',
+      ]}
+      locations={[0, 0.45, 0.75, 1]}
+      style={styles.container}
+    >
       <StatusBar barStyle="dark-content" backgroundColor="#DDF9C7" />
 
       {/* HEADER */}
       <View style={styles.header}>
         <Text style={styles.logo}>LenSun</Text>
 
-        <TouchableOpacity style={styles.skipBtn}>
+        <TouchableOpacity
+        onPress={()=>navigation.navigate("Home")}
+        style={styles.skipBtn}>
           <Text style={styles.skipText}>Skip</Text>
           <View style={styles.skipArrow}>
             <Text style={styles.arrow}>→</Text>
@@ -56,22 +68,21 @@ const Page = () => {
           <View style={styles.dot} />
         </View>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Page2')} style={styles.nextBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Page2')}
+          style={styles.nextBtn}
+        >
           <Text style={styles.nextText}>Next</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </LinearGradient>
   );
 };
 
 export default Page;
-
 const styles = StyleSheet.create({
-  /* FULL SCREEN + GRADIENT-LIKE FEEL */
   container: {
-    height: '100%',
-    width: '100%',
-    backgroundColor: '#DDF9C7',
+    flex: 1,
     paddingHorizontal: 20,
   },
 
@@ -96,6 +107,12 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     paddingHorizontal: 14,
     paddingVertical: 6,
+
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
   },
 
   skipText: {
@@ -131,7 +148,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: 40,              // 🔥 bigger
+    fontSize: 40,
     fontWeight: '800',
     color: '#000',
     lineHeight: 46,
@@ -141,7 +158,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 17,
     color: '#333',
-    lineHeight: 24,            // 🔥 more readable
+    lineHeight: 24,
   },
 
   /* FOOTER */
@@ -177,6 +194,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 26,
     paddingVertical: 14,
     borderRadius: 16,
+
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
   },
 
   nextText: {
@@ -185,3 +208,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+

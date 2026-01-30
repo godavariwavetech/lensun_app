@@ -7,18 +7,36 @@ import {
   TouchableOpacity,
   StatusBar,
 } from 'react-native';
+import { useDispatch } from 'react-redux';
+import { requestLoginOtp } from '../redux/reducers/auth';
+import { CommonActions } from '@react-navigation/native';
+import {customerLogin} from '../redux/reducers/auth';
 
 const Otp = ({navigation, route}) => {
-  const mobile = route?.params?.mobile || '+91 9505376423';
+  const mobile = route?.params?.mobile ;
+  // const otpValue=route?.params?.otpValue;
 
   const [otp, setOtp] = useState('');
-  const [timer, setTimer] = useState(30);
+  const [otpValue,setotpValue]=useState(route?.params?.otpValue);
+  const [timer, setTimer] = useState(5);
   const inputRef = useRef(null);
-
+  const dispatch = useDispatch();
   // Countdown timer
   useEffect(() => {
-    if (otp.length === 4) {
-      navigation.replace('Home');
+    console.log(otp,otpValue)
+    if (otp.length === 4 && otp ==otpValue) {
+      dispatch(customerLogin({ mobile, locationId: 1 }))
+      navigation.dispatch(
+                CommonActions.reset({
+                  index: 0,
+                  routes: [{ name: 'BottomTabs' }],
+                })
+              )
+
+      
+    }else if(otp.length ===4 && otp !=otpValue){
+      alert('Invalid OTP. Please try again.');
+      setOtp('');
     }
 
     if (timer === 0) return;
@@ -26,7 +44,17 @@ const Otp = ({navigation, route}) => {
       setTimer(t => t - 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [timer]);
+  }, [timer,otp]);
+
+
+  const reSend = async () => {
+    const response = await dispatch(requestLoginOtp(mobile));
+    if (response.payload?.status === 200 ) {
+      console.log(response,"======================")
+      setotpValue(response.payload.loginotp);
+      setTimer(5);
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -76,9 +104,14 @@ const Otp = ({navigation, route}) => {
       />
 
       {/* Resend */}
+     <TouchableOpacity
+     onPress={reSend}>
+
       <Text style={styles.resend}>
         {timer > 0 ? `Resend OTP in ${timer}` : 'Resend OTP'}
       </Text>
+     </TouchableOpacity>
+
     </View>
   );
 };
@@ -174,7 +207,16 @@ const styles = StyleSheet.create({
   resend: {
     marginTop: 30,
     fontSize: 16,
-    color: '#777',
+    color: '#0d0d0d',
     textAlign: 'center',
+    alignContent:'center',  
+    alignItems:'center',
+    justifyContent:'center',
+    
+    height: 50,
+    width: '100%',
+    backgroundColor: '#06f335',
+    padding:12,
+    borderRadius:8,
   },
 });

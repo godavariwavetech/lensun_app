@@ -1,7 +1,7 @@
-export const baseURL = 'https://sgcj3mv1-2308.inc1.devtunnels.ms/owner'; 
+export const baseURL = 'https://lensun.in:2409'; 
 
 export const endpoints = {
-  REQUEST_LOGIN_OPT:'OwnerLogin',
+  REQUEST_LOGIN_OPT:'public_app/getuserloginotp',
   VERIFY_LOGIN_OPT:'OwnerLoginwithOtp',
   REGISTER_USER:'updateOwnerdetails',
 };

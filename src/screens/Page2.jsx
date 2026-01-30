@@ -133,10 +133,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 240,
     left: -100,
-    width: '180%',
+    width: '100%',
     height: 260,
     backgroundColor: '#EE4141',
-    transform: [{ rotate: '-20deg' }],
+    transform: [{ rotate: '-130deg' }],
   },
   downShape: {
     position: 'absolute',

@@ -7,7 +7,10 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import  AuthSlice from './reducers/auth';
 import categoryReducer from './categorySlice';
-
+import subCategoryReducer from './subcategorySlice';
+import productReducer from './productSlice';
+import addressReducer from './addressSlice'
+import searchReducer from './searchSlice'
 const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
@@ -18,7 +21,11 @@ const persistedAuth = persistReducer(persistConfig, AuthSlice);
 export const store = configureStore({
   reducer: {
     Auth: persistedAuth,
-     categories: categoryReducer,
+     category: categoryReducer,
+     subCategory: subCategoryReducer,
+     products: productReducer,
+      address: addressReducer,
+      search:searchReducer,
   },
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({

@@ -11,6 +11,11 @@ import Home from './src/screens/Home';
 import Otp from './src/screens/Otp';
 import { store } from './src/redux/store';
 import SubCategories from './src/screens/Grocery/SubCategories';
+import ProductsScreen from './src/screens/Grocery/ProductsScreen';
+import ProductDetails from './src/screens/Grocery/ProductDetails';
+import MeatHome from './src/screens/Meat/MeatHome';
+import BottomTabs from './src/screens/BottomTabs';
+import Search from './src/screens/Search';
 
 
 
@@ -20,6 +25,7 @@ const App = () => {
   return (
     <Provider store={store}>
     <NavigationContainer>
+      
       <Stack.Navigator
         initialRouteName="Splash"
         screenOptions={{
@@ -28,18 +34,25 @@ const App = () => {
         }}
       >
         <Stack.Screen name="Splash" component={Splash} />
+        <Stack.Screen name="BottomTabs" component={BottomTabs} />
+
         <Stack.Screen name="Page" component={Page} />
         <Stack.Screen name="Page2" component={Page2} />
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Otp" component={Otp} />
 
         <Stack.Screen name="Home" component={Home} />
+        <Stack.Screen name="Search" component={Search} />
        
         <Stack.Screen name="SubCategories" component={SubCategories} />
+        <Stack.Screen name="products" component={ProductsScreen} />
+        <Stack.Screen name="productDetails" component={ProductDetails} />
+        <Stack.Screen name="MeatHome" component={MeatHome} />
+
       </Stack.Navigator>
     </NavigationContainer>
     </Provider>
   );
 };
-
 export default App;
+

@@ -8,306 +8,566 @@ import {
   TouchableOpacity,
   StatusBar,
   TextInput,
+  Dimensions,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useNavigation} from '@react-navigation/native';
-import { useDispatch,useSelector } from 'react-redux';
-import { fetchCategories } from '../redux/categorySlice';
-import { fetchSubCategories } from '../redux/subcategorySlice';
-import { getFCMToken } from '../services/NotificationsService';
-import { customerLogin } from '../redux/reducers/auth';
+import {useDispatch, useSelector} from 'react-redux';
+import {fetchCategories} from '../redux/categorySlice';
+import {fetchSubCategories} from '../redux/subcategorySlice';
+import {getFCMToken} from '../services/NotificationsService';
+import {customerLogin} from '../redux/reducers/auth';
+import SkeletonLoader from '../components/SkeletonLoader';
+import {getBanners} from '../redux/bannerSlice';
+import {getCustomerAddresses} from '../redux/addressSlice';
+import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
+import {
+  selectCartItems,
+  selectCartTotalItems,
+  selectCartTotalAmount,
+} from '../redux/CartSlice';
+import FastImage from 'react-native-fast-image';
+import FloatingCart from '../components/FloatingCart';
+import useAddToCart from '../hooks/useAddToCart';
+import {fetchWarehouseDetails} from '../redux/warehouseSlice';
+import LocationService from '../utils/LocationService';
 
+// Responsive layout helper
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 const Home = () => {
-  const [colour,setcolour]=useState('red');
+  const {
+    addressList,
+    loading: addressLoading,
+    error: addressError,
+    selectedAddress: reduxSelectedAddress,
+  } = useSelector(state => state.address);
+
+  const categoryId = useSelector(state => state?.category?.selectedCategory);
+  console.log(
+    reduxSelectedAddress,
+    'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+  );
+  const [refresh, setrefresh] = useState(false);
+  const [colour, setcolour] = useState('red');
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const {handleAddToCart} = useAddToCart();
   // const TOP_CATEGORIES = [
   //   {id: 1, label: 'Grocery', icon: 'basket'},
   //   {id: 2, label: 'Fruits & Vegetables', icon: 'leaf'},
   //   {id: 3, label: 'Meat ', icon: 'food-turkey'},
   //   {id: 4, label: 'Sea Food', icon: 'fish'},
   // ];
-  const MainCategories=useSelector(state=>state.category.categories);
-  const mobile=useSelector(state=>state.Auth)
-  console.log(mobile,"99999999999999999999999999999999999999")
-  useEffect(() => {
-  dispatch(fetchCategories());
-  dispatch(fetchSubCategories(1))
-  // dispatch(customerLogin({ mobile, locationId}))
-  getFCMToken()
-}, [dispatch]);
-  const [selectedCategory, setSelectedCategory] = useState(1);
+  const MainCategories = useSelector(state => state.category.categories);
+  const categoriesLoading = useSelector(state => state.category.loading);
+  const subCategoriesLoading = useSelector(state => state.subCategory.loading);
+  const {mobile} = useSelector(state => state.Auth);
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+  // console.log(mobile,"+++")
+  const SubCategories = useSelector(state => state.subCategory.subCategories);
+  const bannerss = useSelector(state => state.banner.banners);
+  const [selectedCategory, setSelectedCategory] = useState();
+  const {trendingOffers, bestSellers} = useSelector(state => state.specialTags);
+  const cartItems = useSelector(selectCartItems);
+  const cartTotalItems = useSelector(selectCartTotalItems);
+  const cartTotalAmount = useSelector(selectCartTotalAmount);
+  const locationId = useSelector(state => state?.warehouse?.warehouses);
+  // console.log(locationId,'------------idddd-----------------------')
 
-  const Categories = [
-    {id: 1, title: 'Rice, Atta & Grains', image: require('../assets/cat1.png')},
-    {id: 2, title: 'Pulses & Masalas', image: require('../assets/cat2.png')},
-    {id: 3, title: 'Dairy & Eggs', image: require('../assets/cat3.png')},
-  ];
+  // to get location latidude and longitude
 
-
-
-  const SubCategories=useSelector(state=>state.subCategory.subCategories);
-  console.log(SubCategories,"************************************************")
-  const Products = [
-    {
-      id: 1,
-      name: 'Fresh Milk',
-      rating: 4.5,
-      price: 45,
-      mrp: 60,
-      discount: 25,
-      image: require('../assets/milk.png'),
-    },
-    {
-      id: 2,
-      name: 'Brown Eggs',
-      rating: 4.2,
-      price: 120,
-      mrp: 150,
-      discount: 20,
-      image: require('../assets/cat3.png'),
-    },
-    {
-      id: 3,
-      name: 'Whole Wheat Bread',
-      rating: 4.8,
-      price: 35,
-      mrp: 50,
-      discount: 30,
-      image: require('../assets/bread.png'),
-    },
-  ];
-
-  const banners = [
-    {
-      id: 1,
-      image: require('../assets/fruitbanner.png'),
-    },
-  ];
-
-  useEffect(()=>{
-    if(MainCategories){
-      setcolour(MainCategories[0]?.color_code)
+  const locateMe = async () => {
+    try {
+      const currentLocation = await LocationService.getLocation();
+      // console.log(
+      //   currentLocation,
+      //   '*****************************************123',
+      // );
+      dispatch(
+        fetchWarehouseDetails({
+          latitude: currentLocation?.coords?.latitude,
+          longitude: currentLocation?.coords?.longitude,
+        }),
+      );
+    } catch (error) {
+      console.log('Location Error:', error);
     }
-  },[MainCategories])
-  return (
-    <View 
-    
-    style={[styles.container,
-      {backgroundColor: MainCategories?.color_code }
-    ]}>
-      <StatusBar barStyle="light-content" backgroundColor="#A8651E" />
+  };
 
+  useEffect(() => {
+    locateMe();
+
+    dispatch(fetchCategories());
+    dispatch(fetchSubCategories(1));
+    dispatch(getBanners());
+    if (customerId) {
+      dispatch(getCustomerAddresses(customerId));
+    }
+    dispatch(fetchSpecialTagItems());
+    getFCMToken();
+  }, [dispatch, customerId]);
+
+  useEffect(() => {
+    locationId &&
+      dispatch(
+        customerLogin({mobile: mobile, locationId: locationId[0]?.location_id}),
+      );
+  }, [locationId]);
+
+  useEffect(() => {
+    if (MainCategories) {
+      setSelectedCategory(categoryId);
+      // setcolour(MainCategories[0]?.color_code);
+    }
+  }, [MainCategories]);
+  return (
+    <View style={styles.container}>
+      {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
+      <StatusBar barStyle="light-content" backgroundColor="#A8651E" />
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* 🔶 Header Banner */}
-        <View style={[styles.banner,{backgroundColor:colour}]}>
-          <View>
-            <Text style={styles.deliverText}>
-              Deliver to <Text style={{fontWeight: '700'}}>Home</Text> ▼
-            </Text>
-            <Text style={styles.address}>dr no 72-32-7, narayana...</Text>
+        {categoriesLoading ? (
+          <SkeletonLoader type="banner" />
+        ) : (
+          <View style={[styles.banner]}>
+            <View style={styles.bannerContent}>
+              <View style={styles.deliverContainer}>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Address')}>
+                  <Text style={styles.deliverText}>
+                    Deliver to{' '}
+                    <Text style={{fontWeight: '700'}}>
+                      {reduxSelectedAddress?.address_type}
+                    </Text>{' '}
+                    ▼
+                  </Text>
+                  <Text style={styles.address}>
+                    {reduxSelectedAddress?.full_address}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
-            <Text style={styles.fresh}>Fresh & Healthy</Text>
-            <Text style={styles.grocery}>Grocery</Text>
-            <Text style={styles.delivery}>Free home delivery</Text>
-          </View>
+              <View style={styles.bannerImageContainer}>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Category')}>
+                  {(() => {
+                    const filteredBanners = bannerss.filter(
+                      item =>
+                        item.banner_type == '1' &&
+                        item.category_id == selectedCategory,
+                    );
+                    // Sort by id descending to get the latest, then take the first one
+                    const latestBanner = filteredBanners.sort(
+                      (a, b) => (b.id || 0) - (a.id || 0),
+                    )[0];
 
-          <View>
-            <Image
-              source={require('../assets/grocery.png')}
-              style={{width: 100, height: 120, resizeMode: 'contain'}}
-            />
-          </View>
+                    return latestBanner ? (
+                      <FastImage
+                        key={latestBanner.id}
+                        source={{uri: latestBanner?.banner_image}}
+                        resizeMode="contain"
+                        style={{
+                          width: SCREEN_WIDTH,
+                          height: SCREEN_HEIGHT * 0.35, // Responsive height based on screen
+                          borderRadius: 12,
+                          marginTop: -SCREEN_HEIGHT * 0.19, // Responsive negative margin
+                          alignSelf: 'center',
+                        }}
+                      />
+                    ) : null;
+                  })()}
+                </TouchableOpacity>
 
-          <View style={{alignItems: 'center'}}>
-            <Text style={styles.off}>30%</Text>
-            <Text style={styles.offText}>off</Text>
-            <TouchableOpacity style={styles.orderBtn}>
-              <Text style={styles.orderText}>Order Now</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+                {/* 🔶 Top Tabs */}
+                {categoriesLoading ? (
+                  <SkeletonLoader
+                    type="category"
+                    count={MainCategories.length || 4}
+                  />
+                ) : (
+                  <View style={styles.categoryBar}>
+                    {MainCategories.map(category => {
+                      const isSelected = selectedCategory === category.id;
 
-        {/* 🔶 Top Tabs */}
-        <View style={styles.categoryBar}>
-          {MainCategories.map(category => {
-            const isSelected = selectedCategory === category.id;
-
-            return (
-              <TouchableOpacity
-                key={category.id}
-                onPress={() =>{
-                  
-                  setSelectedCategory(category.id)
-                  setcolour(category?.color_code)
-                  dispatch(fetchSubCategories(category.id))
-                  
-                  
-                }}
-                style={[
-                  styles.categoryButton,
-                  isSelected && {backgroundColor: category.color_code},
-                ]}>
-                {/* <Icon
+                      return (
+                        <TouchableOpacity
+                          key={category.id}
+                          onPress={() => {
+                            setSelectedCategory(category.id);
+                            // setcolour(category?.color_code);
+                            dispatch(fetchSubCategories(category.id));
+                          }}
+                          style={[
+                            styles.categoryButton,
+                            isSelected && styles.categoryButtonActive,
+                          ]}>
+                          {/* <Icon
                   name={category.category_image
 }
                   size={22}
                   color={isSelected ? '#ffffff' : '#888888'}
                 /> */}
-                <Image source={{uri:category.category_image}} style={{width:22,height:22}}/>
+                          <Image
+                            source={{uri: category.category_image}}
+                            resizeMode="contain"
+                            style={{
+                              width: SCREEN_WIDTH * 0.055, // Responsive width
+                              height: SCREEN_WIDTH * 0.055, // Responsive height
+                              minWidth: 22, // Minimum size
+                              minHeight: 22,
+                              aspectRatio: 1, // Maintain square
+                            }}
+                          />
 
-                <Text
-                  style={[
-                    styles.categoryLabel,
-                    isSelected && styles.categoryLabelSelected,
-                  ]}>
-                  {category.category_name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: '#F2F3F5',
-            marginHorizontal: 16,
-            marginBottom: 1,
-            paddingHorizontal: 12,
-            borderRadius: 12,
-            height: 44,
-          }}>
+                          <Text
+                            style={[
+                              styles.categoryLabel,
+                              isSelected && styles.categoryLabelSelected,
+                            ]}>
+                            {category.category_name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+        )}
 
-          <TouchableOpacity 
-          onPress={()=>navigation.navigate('Search')}>
-            <Icon name="search-outline" size={20} color="#888" />
-
-          <TextInput
-            placeholder="Search for products"
-            placeholderTextColor="#999"
+        <TouchableOpacity onPress={() => navigation.navigate('Search')}>
+          <View
             style={{
-              flex: 1,
-              marginLeft: 8,
-              fontSize: 14,
-              color: '#111',
-            }}
-          />
-          </TouchableOpacity>
-        </View>
+              width: SCREEN_WIDTH * 0.95, // Responsive width
+              height: 50,
+              borderRadius: 12,
+              padding: 12,
+              gap: 8,
+              backgroundColor: '#FFF3F3',
+              justifyContent: 'center',
+              marginTop: 10,
+              alignSelf: 'center',
+            }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                gap: 15,
+                paddingHorizontal: 10,
+              }}>
+              <Icon name="search-outline" size={22} color="#FF5900" />
+
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 14,
+                  color: '#000',
+                  fontWeight: '400',
+                  flex: 1,
+                }}>
+                Search for products
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
 
         {/* banner */}
 
         <View>
-          
-            {banners.map(banner => (
-              <Image
-                key={banner.id}
-                source={banner.image}
-                style={{width: '100%', height: 180, resizeMode: 'cover',borderRadius:12, marginTop:16}}
+          {(() => {
+            const filteredBanners = bannerss.filter(
+              item =>
+                item.banner_type == '0' && item.category_id == selectedCategory,
+            );
+            // Sort by id descending to get the latest, then take the first one
+            const latestBanner = filteredBanners.sort(
+              (a, b) => (b.id || 0) - (a.id || 0),
+            )[0];
+
+            return latestBanner ? (
+              <FastImage
+                key={latestBanner.id}
+                source={{uri: latestBanner?.banner_image}}
+                resizeMode="cover"
+                style={{
+                  width: SCREEN_WIDTH * 0.95, // Responsive width
+                  height: SCREEN_HEIGHT * 0.23, // Responsive height
+                  borderRadius: 12,
+                  marginTop: 16,
+                  alignSelf: 'center',
+                }}
               />
-            ))}
+            ) : null;
+          })()}
         </View>
 
-
         {/* 🔶 Categories */}
-       <View style={styles.sectionWrapper}>
-  <Text style={styles.sectionTitle}>Shop By Category</Text>
+        <View style={styles.sectionWrapper}>
+          <Text style={styles.sectionTitle}>Shop By Category</Text>
 
-  <View style={styles.categories}>
-    {SubCategories.map((item) => (
-      <TouchableOpacity
-        key={item.id}
-        style={styles.categoryCard}
-        onPress={() => {
-          navigation.navigate('products', { category_id:selectedCategory,subCategory:item.id})}}
-      >
-        <Image style={styles.categoryImg}  source={{uri:item.sub_category_image}} />
-        <Text style={styles.categoryText}>{item.sub_category_name}</Text>
-      </TouchableOpacity>
-    ))}
-  </View>
-</View>
-
+          {subCategoriesLoading ? (
+            <SkeletonLoader type="subcategory" count={6} />
+          ) : (
+            <View style={styles.categories}>
+              {SubCategories.map(item => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.categoryCard}
+                  onPress={() => {
+                    navigation.navigate('products', {
+                      category_id: selectedCategory,
+                      subCategory: item.id,
+                    });
+                  }}>
+                  <View
+                    style={{
+                      backgroundColor: '#EDFFEA',
+                      borderRadius: 20,
+                      width: '100%', // Full width of card
+                      aspectRatio: 1, // Maintain square aspect ratio
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Image
+                      style={styles.categoryImg}
+                      source={{uri: item.sub_category_image}}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <Text style={styles.categoryText}>
+                    {item.sub_category_name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
 
         {/* 🔶 Section Header */}
         <View style={styles.sectionWrapper}>
-          <Text style={styles.sectionTitle}>Fast selling Products</Text>
+          <Text style={styles.sectionTitle}>Best seller Products</Text>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {Products.map((item, index) => (
-              <View key={index} style={styles.productCard}>
-                <Text style={styles.discount}>{item.discount}% off</Text>
-                <Image source={item.image} style={styles.productImg} />
-                <Text style={styles.productName}>{item.name}</Text>
-                <Text style={styles.rating}>★ {item.rating}</Text>
-                <View style={styles.priceRow}>
-                  <Text style={styles.price}>₹{item.price}</Text>
-                  <Text style={styles.mrp}>₹{item.mrp}</Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
+          {categoriesLoading ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <SkeletonLoader type="productCard" count={3} />
+            </ScrollView>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {bestSellers.map((item, index) => (
+                <TouchableOpacity
+                  key={index}
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    navigation.navigate('products', {
+                      category_id: item.category_id,
+                      subCategory: item.sub_category_id,
+                    })
+                  }>
+                  <View style={styles.trendingCard}>
+                    {/* DISCOUNT BADGE */}
+                    <View style={styles.discountBadge}>
+                      <Text style={styles.discountText}>
+                        ↓ {item.discount_percentage}%
+                      </Text>
+                    </View>
+
+                    {/* PRODUCT IMAGE */}
+                    <Image
+                      source={{uri: item.item_image}}
+                      style={styles.trendingImage}
+                    />
+
+                    {/* RATING BADGE */}
+                    <View style={styles.ratingBadge}>
+                      <Text style={styles.ratingValue}>
+                        {item.product_rating || 4.1} ↓
+                      </Text>
+                    </View>
+
+                    {/* ADD BUTTON */}
+                    <TouchableOpacity
+                      style={styles.plusBtn}
+                      onPress={e => {
+                        e.stopPropagation();
+                        handleAddToCart({
+                          id: item.id,
+                          name: item.item_name,
+                          image: item.item_image,
+                          price: item.selling_price,
+                          selling_price: item.selling_price,
+                          actual_price: item.actual_price,
+                          category_id: item.category_id,
+                          sub_category_id: item.sub_category_id,
+                          weight: item.weight,
+                          quantity: item.quantity,
+                          variants: item.variants,
+                        });
+                      }}>
+                      <Text style={styles.plusText}>+</Text>
+                    </TouchableOpacity>
+
+                    {/* WEIGHT */}
+                    <View style={styles.weightRow}>
+                      <Image
+                        source={require('../assets/nv.png')}
+                        style={styles.weightDot}
+                      />
+                      <Text style={styles.weightText}>
+                        {item.quantity || item?.variants?.[0]?.quantity}
+                      </Text>
+                    </View>
+
+                    {/* NAME */}
+                    <Text numberOfLines={1} style={styles.trendingName}>
+                      {item.item_name}
+                    </Text>
+
+                    {/* PRICE */}
+                    <View style={styles.priceRow}>
+                      <View style={styles.pricePill}>
+                        <Text style={styles.price}>₹{item.selling_price}</Text>
+                      </View>
+                      <Text style={styles.mrp}>₹{item.actual_price}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
         </View>
-
         <View style={styles.sectionWrapper}>
-          <Text style={styles.sectionTitle}>Beat at Price to Buy</Text>
+          <Text style={styles.sectionTitle}>Trending Products</Text>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {Products.map((item, index) => (
-              <View key={index} style={styles.productCard}>
-                <Text style={styles.discount}>{item.discount}% off</Text>
-                <Image source={item.image} style={styles.productImg} />
-                <Text style={styles.productName}>{item.name}</Text>
-                <Text style={styles.rating}>★ {item.rating}</Text>
-                <View style={styles.priceRow}>
-                  <Text style={styles.price}>₹{item.price}</Text>
-                  <Text style={styles.mrp}>₹{item.mrp}</Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
+          {categoriesLoading ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <SkeletonLoader type="productCard" count={3} />
+            </ScrollView>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {trendingOffers.map((item, index) => (
+                <TouchableOpacity
+                  key={index}
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    navigation.navigate('products', {
+                      category_id: item.category_id,
+                      subCategory: item.sub_category_id,
+                    })
+                  }>
+                  <View style={styles.trendingCard}>
+                    {/* DISCOUNT BADGE */}
+                    <View style={styles.discountBadge}>
+                      <Text style={styles.discountText}>
+                        ↓ {item.discount_percentage}%
+                      </Text>
+                    </View>
+
+                    {/* PRODUCT IMAGE */}
+                    <Image
+                      source={{uri: item.item_image}}
+                      style={styles.trendingImage}
+                    />
+
+                    {/* RATING BADGE */}
+                    <View style={styles.ratingBadge}>
+                      <Text style={styles.ratingValue}>
+                        {item.product_rating || 4.1} ↓
+                      </Text>
+                    </View>
+
+                    {/* ADD BUTTON */}
+                    <TouchableOpacity
+                      style={styles.plusBtn}
+                      onPress={e => {
+                        e.stopPropagation();
+                        handleAddToCart({
+                          id:  item.id,
+                          name: item.item_name,
+                          image: item.item_image,
+                          price: item.selling_price,
+                          selling_price: item.selling_price,
+                          actual_price: item.actual_price,
+                          category_id: item.category_id,
+                          sub_category_id: item.sub_category_id,
+                          weight: item.weight,
+                          quantity: item.quantity,
+                          variants: item.variants,
+                        });
+                      }}>
+                      <Text style={styles.plusText}>+</Text>
+                    </TouchableOpacity>
+
+                    {/* WEIGHT */}
+                    <View style={styles.weightRow}>
+                      <Image
+                        source={require('../assets/nv.png')}
+                        style={styles.weightDot}
+                      />
+                      <Text style={styles.weightText}>
+                        {item.quantity || item?.variants?.[0]?.quantity}
+                      </Text>
+                    </View>
+
+                    {/* NAME */}
+                    <Text numberOfLines={1} style={styles.trendingName}>
+                      {item.item_name}
+                    </Text>
+
+                    {/* PRICE */}
+                    <View style={styles.priceRow}>
+                      <View style={styles.pricePill}>
+                        <Text style={styles.price}>₹{item.selling_price}</Text>
+                      </View>
+                      <Text style={styles.mrp}>₹{item.actual_price}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
         </View>
       </ScrollView>
-
-      {/* 🔶 Floating Cart
-      <View style={styles.cartBar}>
-        <Text style={styles.cartText}>1 Item</Text>
-        <Text style={styles.cartSub}>View Cart →</Text>
-      </View> */}
+      {/* 🔶 Floating Cart */}
+      <FloatingCart />
     </View>
   );
 };
 
 export default Home;
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#fff'},
+  container: {flex: 1},
 
   banner: {
-    backgroundColor: '#e78412',
-    padding: 25,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingTop: 40,
+    width: SCREEN_WIDTH, // Full width
+    overflow: 'hidden', // Prevent overflow from negative margins
   },
-
-  deliverText: {color: '#fff', fontSize: 16},
-  address: {color: '#eee', fontSize: 12},
-  fresh: {color: '#fff', marginTop: 10},
-  grocery: {fontSize: 32, color: '#FFE600', fontWeight: '800'},
-  delivery: {color: '#fff'},
-
-  off: {fontSize: 40, color: '#FFE600', fontWeight: '800'},
-  offText: {color: '#fff', textAlign: 'center'},
-  orderBtn: {
-    backgroundColor: '#FFE600',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
-    marginTop: 6,
+  bannerContent: {
+    width: '100%',
   },
-  orderText: {fontWeight: '700'},
+  bannerImageContainer: {
+    width: '100%',
+    overflow: 'visible', // Allow image to extend
+  },
+  deliverContainer: {
+    position: 'relative',
+    top: SCREEN_HEIGHT * 0.01, // Responsive top position
+    zIndex: 1,
+    padding: SCREEN_WIDTH * 0.05, // Responsive padding
+  },
+  deliverText: {
+    color: '#0b0b0b',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Responsive font size with max cap
+  },
+  address: {
+    color: '#141212',
+    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
+  },
 
   tabs: {
     flexDirection: 'row',
@@ -327,18 +587,23 @@ const styles = StyleSheet.create({
   categories: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-around',
-    padding: 10,
+    justifyContent: 'space-between', // Layout fix: Space between items for 3 per row
+    padding: SCREEN_WIDTH * 0.025, // Responsive padding
+    paddingHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Add horizontal padding
   },
   categoryCard: {
-    width: '30%',
-    backgroundColor: '#FFF5EA',
+    width: '31%', // Layout fix: 31% width for 3 items per row (accounts for gaps)
     borderRadius: 16,
     alignItems: 'center',
-    padding: 10,
+    padding: SCREEN_WIDTH * 0.02, // Layout fix: Responsive padding
     marginBottom: 12,
   },
-  categoryImg: {width: 60, height: 60, resizeMode: 'contain'},
+  categoryImg: {
+    width: '80%', // Responsive width
+    height: '80%', // Responsive height
+    resizeMode: 'contain', // Fixed resizeMode
+    alignSelf: 'center',
+  },
   categoryText: {fontSize: 12, textAlign: 'center', marginTop: 6},
 
   sectionHeader: {
@@ -346,77 +611,58 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 16,
   },
-  sectionTitle: {fontSize: 20, fontWeight: '700'},
 
-  productCard: {
-    width: 160,
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 12,
-    marginLeft: 16,
-    marginBottom: 16,
-
-    // DARK SHADOW (iOS)
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 10},
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-
-    // DARK SHADOW (Android)
-    elevation: 12,
-  },
-
-  discount: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: '#1DB954',
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    zIndex: 2,
-
-    // Badge shadow
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-
-  productImg: {
-    width: 110,
-    height: 110,
-    resizeMode: 'contain',
-    alignSelf: 'center',
-    marginTop: 14,
-    marginBottom: 10,
-  },
-
-  rating: {fontSize: 12},
-  productName: {fontSize: 13, fontWeight: '600'},
-  priceRow: {flexDirection: 'row', alignItems: 'center'},
   price: {fontSize: 16, fontWeight: '700'},
-  mrp: {
-    marginLeft: 8,
-    textDecorationLine: 'line-through',
-    color: '#999',
-  },
 
   cartBar: {
     position: 'absolute',
-    bottom: 70,
-    alignSelf: 'center',
+    bottom: 10,
+    left: 16,
+    right: 16,
     backgroundColor: '#000',
     padding: 14,
     borderRadius: 30,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
-  cartText: {color: '#fff', fontWeight: '700'},
-  cartSub: {color: '#fff', marginLeft: 10},
+  cartIconContainer: {
+    position: 'relative',
+    marginRight: 12,
+  },
+  badge: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    backgroundColor: '#FF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#000',
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  cartInfo: {
+    flex: 1,
+  },
+  cartText: {color: '#fff', fontWeight: '700', fontSize: 14},
+  cartPrice: {color: '#fff', fontSize: 12, opacity: 0.8, marginTop: 2},
+  viewCartBtn: {
+    paddingLeft: 12,
+  },
+  cartSub: {color: '#fff', fontWeight: '600', fontSize: 14},
 
   bottomTab: {
     height: 60,
@@ -428,63 +674,20 @@ const styles = StyleSheet.create({
   },
 
   sectionWrapper: {
-    marginTop: 20,
+    marginTop: SCREEN_HEIGHT * 0.05, // Responsive margin
+    padding: SCREEN_WIDTH * 0.025, // Responsive padding
+  },
+  sectionWrapper1: {
+    marginTop: 0,
+    padding: 10,
   },
 
   sectionTitle: {
-    fontSize: 20,
+    fontSize: Math.min(SCREEN_WIDTH * 0.05, 20), // Responsive font size with max cap
     fontWeight: '700',
     color: '#000',
-    marginHorizontal: 16,
+    marginHorizontal: SCREEN_WIDTH * 0.04, // Responsive margin
     marginBottom: 12,
-  },
-
-  productCard: {
-    width: 160,
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 12,
-    marginLeft: 16,
-    marginBottom: 10,
-
-    // iOS shadow
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-
-    // Android shadow
-    elevation: 5,
-  },
-
-  discount: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: '#1DB954',
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    zIndex: 1,
-  },
-
-  productImg: {
-    width: 110,
-    height: 110,
-    resizeMode: 'contain',
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 8,
-  },
-
-  productName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000',
-    marginBottom: 4,
   },
 
   rating: {
@@ -496,6 +699,11 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#FFE51F',
+    borderRadius: 8,
+    width: 'auto',
+    marginTop: 15,
+    justifyContent: 'center',
   },
 
   price: {
@@ -506,25 +714,39 @@ const styles = StyleSheet.create({
 
   mrp: {
     fontSize: 14,
-    color: '#999',
-    marginLeft: 8,
+    color: '#000',
+    // marginLeft: 8,
     textDecorationLine: 'line-through',
+    backgroundColor: '#ffff',
+    borderRadius: 6,
+    width: 'auto',
+    padding: 3,
+    fontWeight: '700',
+    justifyContent: 'center',
+    alignContent: 'center',
+    alignItems: 'centre',
   },
 
   categoryBar: {
     flexDirection: 'row',
-    // paddingHorizontal: 12,
-    // paddingVertical: 10,
     justifyContent: 'space-between',
+    position: 'absolute',
+    bottom: 0,
+    width: SCREEN_WIDTH, // Full width for proper distribution
   },
 
   categoryButton: {
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    // borderRadius: 12,
+    padding: 10,
+    flex: 1, // Use flex instead of minWidth for responsive sizing
+    backgroundColor: '#fff',
+    minWidth: SCREEN_WIDTH * 0.25, // Minimum width for small screens
+  },
+
+  categoryButtonActive: {
     borderBottomLeftRadius: 12,
     borderBottomRightRadius: 12,
+    backgroundColor: 'transparent',
   },
 
   categoryButtonSelected: {
@@ -540,5 +762,131 @@ const styles = StyleSheet.create({
   categoryLabelSelected: {
     color: '#fff',
     fontWeight: '600',
+  },
+  trendingCard: {
+    width: SCREEN_WIDTH * 0.45, // Responsive width (45% of screen)
+    padding: 12,
+    marginRight: 16,
+    marginLeft: 10,
+    minWidth: 150, // Minimum width for very small screens
+  },
+
+  discountBadge: {
+    position: 'absolute',
+    // top: 10,
+    left: 1.5,
+    backgroundColor: '#16A34A',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    // borderRadius: 10,
+    borderTopLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    zIndex: 2,
+  },
+
+  discountText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 12,
+    padding: 2,
+  },
+
+  trendingImage: {
+    width: '100%', // Responsive width
+    height: SCREEN_WIDTH * 0.42, // Responsive height based on card width
+    borderRadius: 24,
+    marginTop: -13,
+    marginLeft: -9,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    resizeMode: 'cover', // Ensure proper image scaling
+    aspectRatio: 0.98, // Maintain aspect ratio
+  },
+
+  ratingBadge: {
+    position: 'absolute',
+    bottom: SCREEN_WIDTH * 0.326, // Responsive bottom position
+    left: 3,
+    backgroundColor: '#ffff',
+    elevation: 3,
+    width: SCREEN_WIDTH * 0.11, // Responsive width
+    height: 26,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    color: '#0000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: '#0000',
+    shadowColor: '#000',
+    borderWidth: 1,
+    minWidth: 41, // Minimum width
+  },
+
+  ratingValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111',
+    // padding: 5,
+  },
+
+  plusBtn: {
+    position: 'absolute',
+    // right: ,
+    left: 129,
+    bottom: SCREEN_WIDTH * 0.325, // Responsive bottom position
+    width: SCREEN_WIDTH * 0.09, // Responsive width
+    height: SCREEN_WIDTH * 0.09, // Responsive height (square)
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderColor: '#178F06',
+    shadowColor: '#000',
+    borderWidth: 1,
+    elevation: 4,
+    minWidth: 36, // Minimum width
+    minHeight: 36, // Minimum height
+    aspectRatio: 1, // Maintain square shape
+  },
+
+  plusText: {
+    color: '#178F06',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+
+  weightDot: {
+    width: 18,
+    height: 18,
+  },
+  weightText: {
+    backgroundColor: '#F2F2F2',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 10,
+  },
+
+  trendingName: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+
+  pricePill: {
+    // backgroundColor: '#FACC15',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

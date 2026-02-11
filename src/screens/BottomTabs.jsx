@@ -4,8 +4,9 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import Home from '../screens/Home';
-import SubCategories from '../screens/Grocery/SubCategories';
+import SubCategories from './SubCategories';
 import Profile from '../screens/Profile';
+import Categories from './Categories';
 
 const Tab = createBottomTabNavigator();
 
@@ -41,7 +42,7 @@ const BottomTabs = () => {
             case 'Home':
               iconName = focused ? 'home' : 'home-outline';
               break;
-            case 'Categories':
+            case 'Cart':
               iconName = focused ? 'grid' : 'grid-outline';
               break;
             case 'Profile':
@@ -60,8 +61,8 @@ const BottomTabs = () => {
       />
 
       <Tab.Screen
-        name="Categories"
-        component={SubCategories}
+        name="Cart"
+        component={Categories}
         options={{tabBarLabel: 'Categories'}}
       />
 

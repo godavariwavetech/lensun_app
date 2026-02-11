@@ -4,11 +4,13 @@ import {endpoints} from '../../config/config';
 import { getFCMToken } from '../../services/NotificationsService';
 
 const initialState = {
+  customer:null,
   message: null,
   loading: false,
   token: null,
   userRole: 1,
   userId:null,
+  mobile:null
 };
 
 
@@ -17,7 +19,7 @@ export const requestLoginOtp = createAsyncThunk(
   'requestLoginOtp',
   async (
     mobileNumber,
-    { rejectWithValue, fulfillWithValue},
+    { rejectWithValue, fulfillWithValue,dispatch},
   ) => {
     const data = {
       customer_mobile_number: mobileNumber,
@@ -25,6 +27,7 @@ export const requestLoginOtp = createAsyncThunk(
     const response = await api.post(endpoints.REQUEST_LOGIN_OPT, data);
     console.log(response,"???????????????????????????????????")
     if (response) {
+      dispatch(AuthSlice.actions.setMobile(mobileNumber))
       if (response.data) {
         return fulfillWithValue(response.data);
       } else {
@@ -39,10 +42,16 @@ export const customerLogin = createAsyncThunk(
   'auth/customerLogin',
   async ({ mobile, locationId }, { rejectWithValue }) => {
     try {
-      const token= await getFCMToken()
+      console.log("ENTERED",{
+        customer_mobile_number: mobile,
+        player_id: "token",
+        location_id: locationId,
+      })
+      // const token= await getFCMToken()
+      // console.log(token,"AUTH")
       const response = await api.post('/public_app/customerlogin', {
         customer_mobile_number: mobile,
-        player_id: token,
+        player_id: "token",
         location_id: locationId,
       });
 
@@ -95,6 +104,9 @@ export const AuthSlice = createSlice({
     actionLogin: state => {
       state.token = 'sampletoken';
     },
+    setMobile:(state,action)=>{
+      state.mobile=action.payload
+    }
   },
   extraReducers: builder => {
     builder.addCase(requestLoginOtp.pending, (state) => {
@@ -146,7 +158,8 @@ export const AuthSlice = createSlice({
 
 export const {
   actionLogout,
-  actionLogin
+  actionLogin,
+  setMobile
 } = AuthSlice.actions;
 
 export default AuthSlice.reducer;

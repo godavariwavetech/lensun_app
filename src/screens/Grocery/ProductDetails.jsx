@@ -1,290 +1,4 @@
-// import React from 'react';
-// import {
-//   View,
-//   Text,
-//   StyleSheet,
-//   Image,
-//   ScrollView,
-//   TouchableOpacity,
-//   StatusBar,
-// } from 'react-native';
-// import Icon from 'react-native-vector-icons/Ionicons';
-
-// const ProductDetails = () => {
-//   const Products = [
-//     {
-//       id: 1,
-//       name: 'Fresh Milk',
-//       rating: 4.5,
-//       price: 45,
-//       mrp: 60,
-//       discount: 25,
-//       image: require('../../assets/milk.png'),
-//     },
-//     {
-//       id: 2,
-//       name: 'Brown Eggs',
-//       rating: 4.2,
-//       price: 120,
-//       mrp: 150,
-//       discount: 20,
-//       image: require('../../assets/cat3.png'),
-//     },
-//     {
-//       id: 3,
-//       name: 'Whole Wheat Bread',
-//       rating: 4.8,
-//       price: 35,
-//       mrp: 50,
-//       discount: 30,
-//       image: require('../../assets/bread.png'),
-//     },
-//   ];
-
-//   return (
-//     <View style={styles.container}>
-//       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-//       <ScrollView showsVerticalScrollIndicator={false}>
-//         {/* HEADER */}
-//         <View style={styles.header}>
-//           <Icon name="chevron-down" size={26} />
-//           <View style={styles.headerIcons}>
-//             <Icon name="heart-outline" size={22} />
-//             <Icon name="search-outline" size={22} />
-//             <Icon name="share-social-outline" size={22} />
-//           </View>
-//         </View>
-
-//         {/* PRODUCT IMAGE */}
-//         <Image
-//           source={require('../../assets/rice.png')}
-//           style={styles.mainImage}
-//           resizeMode="contain"
-//         />
-
-//         {/* DOTS */}
-//         <View style={styles.dots}>
-//           <View style={[styles.dot, styles.activeDot]} />
-//           <View style={styles.dot} />
-//           <View style={styles.dot} />
-//           <View style={styles.dot} />
-//         </View>
-
-//         {/* PRODUCT INFO */}
-//         <View style={styles.card}>
-//           <Text style={styles.title}>
-//             Daawat Rozana Super Basmati Rice - 1 kg (Medium Grain)
-//           </Text>
-
-//           <Text style={styles.weight}>1 kg</Text>
-
-//           <View style={styles.priceRow}>
-//             <Text style={styles.price}>₹351</Text>
-//             <Text style={styles.mrp}>MRP ₹400</Text>
-//           </View>
-
-//           <Text style={styles.unitPrice}>₹70 / 100 g</Text>
-
-//           <TouchableOpacity>
-//             <Text style={styles.viewDetails}>View Product Details ⌄</Text>
-//           </TouchableOpacity>
-//         </View>
-
-//         {/* BRAND */}
-//         {/* <TouchableOpacity style={styles.brandRow}>
-//           <Image
-//             source={require('../assets/daawat.png')}
-//             style={styles.brandImg}
-//           />
-//           <Text style={styles.brandText}>Daawat</Text>
-//           <Icon name="chevron-forward" size={20} />
-//         </TouchableOpacity> */}
-
-//         {/* SIMILAR PRODUCTS */}
-//         {/* <Section title="Similar Products" />
-//         <HorizontalProducts /> */}
-
-//         {/* BRANDS */}
-//         {/* <Section title="Brands in this category" />
-//         <BrandsRow /> */}
-
-//         {/* PEOPLE ALSO BOUGHT */}
-//         {/* <Section title="People also Bought" />
-//         <HorizontalProducts /> */}
-//         {/* </ScrollView> */}
-
-//         {/* BOTTOM BAR */}
-//         {/* <View style={styles.bottomBar}>
-//         <View>
-//           <Text style={styles.bottomPrice}>₹97</Text>
-//           <Text style={styles.bottomSub}>Inclusive of all taxes</Text>
-//         </View>
-
-//         <TouchableOpacity style={styles.addBtn}>
-//           <Text style={styles.addText}>Add to cart</Text>
-//         </TouchableOpacity>
-//       </View> */}
-
-//         <View style={styles.sectionWrapper}>
-//           <Text style={styles.sectionTitle}>Similar Products</Text>
-
-//           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-//             {Products.map((item, index) => (
-//               <View key={index} style={styles.productCard}>
-//                 <Text style={styles.discount}>{item.discount}% off</Text>
-//                 <Image source={item.image} style={styles.productImg} />
-//                 <Text style={styles.productName}>{item.name}</Text>
-//                 <Text style={styles.rating}>★ {item.rating}</Text>
-//                 <View style={styles.priceRow}>
-//                   <Text style={styles.price}>₹{item.price}</Text>
-//                   <Text style={styles.mrp}>₹{item.mrp}</Text>
-//                 </View>
-//               </View>
-//             ))}
-//           </ScrollView>
-//         </View>
-
-//         <View style={styles.sectionWrapper}>
-//           <Text style={styles.sectionTitle}>Fast selling Products</Text>
-
-//           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-//             {Products.map((item, index) => (
-//               <View key={index} style={styles.productCard}>
-//                 <Text style={styles.discount}>{item.discount}% off</Text>
-//                 <Image source={item.image} style={styles.productImg} />
-//                 <Text style={styles.productName}>{item.name}</Text>
-//                 <Text style={styles.rating}>★ {item.rating}</Text>
-//                 <View style={styles.priceRow}>
-//                   <Text style={styles.price}>₹{item.price}</Text>
-//                   <Text style={styles.mrp}>₹{item.mrp}</Text>
-//                 </View>
-//               </View>
-//             ))}
-//           </ScrollView>
-//         </View>
-//       </ScrollView>
-//     </View>
-//   );
-// };
-
-// export default ProductDetails;
-// const styles = StyleSheet.create({
-//   container: {flex: 1, backgroundColor: '#fff'},
-
-//   header: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     padding: 16,
-//   },
-//   headerIcons: {flexDirection: 'row', gap: 16},
-
-//   mainImage: {width: '100%', height: 260},
-
-//   dots: {
-//     flexDirection: 'row',
-//     justifyContent: 'center',
-//     marginVertical: 8,
-//   },
-//   dot: {
-//     width: 6,
-//     height: 6,
-//     borderRadius: 3,
-//     backgroundColor: '#ccc',
-//     marginHorizontal: 4,
-//   },
-//   activeDot: {backgroundColor: '#2ECC71'},
-
-//   card: {
-//     padding: 16,
-//   },
-
-//   title: {fontSize: 18, fontWeight: '700'},
-//   weight: {marginVertical: 6},
-//   priceRow: {flexDirection: 'row', alignItems: 'center'},
-//   price: {fontSize: 22, fontWeight: '800'},
-//   mrp: {
-//     marginLeft: 10,
-//     textDecorationLine: 'line-through',
-//     color: '#888',
-//   },
-//   unitPrice: {color: '#777', marginTop: 4},
-//   viewDetails: {color: '#2ECC71', marginTop: 8},
-
-//   brandRow: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     padding: 16,
-//     backgroundColor: '#F9F9F9',
-//     marginHorizontal: 16,
-//     borderRadius: 12,
-//   },
-//   brandImg: {width: 28, height: 28, marginRight: 10},
-//   brandText: {flex: 1, fontWeight: '600'},
-
-//   sectionTitle: {
-//     fontSize: 18,
-//     fontWeight: '700',
-//     marginHorizontal: 16,
-//     marginTop: 20,
-//     marginBottom: 10,
-//   },
-
-//   productCard: {
-//     width: 150,
-//     backgroundColor: '#fff',
-//     borderRadius: 16,
-//     padding: 10,
-//     marginLeft: 16,
-//     elevation: 6,
-//   },
-//   badge: {
-//     backgroundColor: '#E8F8EE',
-//     color: '#2ECC71',
-//     fontSize: 12,
-//     paddingHorizontal: 6,
-//     borderRadius: 6,
-//     alignSelf: 'flex-start',
-//   },
-//   productImg: {width: 100, height: 100, alignSelf: 'center'},
-//   productName: {fontSize: 13, fontWeight: '600'},
-//   productPrice: {fontWeight: '700', marginVertical: 6},
-
-//   addMiniBtn: {
-//     borderWidth: 1,
-//     borderColor: '#2ECC71',
-//     borderRadius: 8,
-//     paddingVertical: 4,
-//   },
-//   addMiniText: {color: '#2ECC71', textAlign: 'center'},
-
-//   brandCard: {
-//     padding: 14,
-//     backgroundColor: '#fff',
-//     marginLeft: 16,
-//     borderRadius: 14,
-//     elevation: 4,
-//   },
-
-//   bottomBar: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     padding: 16,
-//     borderTopWidth: 1,
-//     borderColor: '#eee',
-//     backgroundColor: '#fff',
-//   },
-//   bottomPrice: {fontSize: 20, fontWeight: '800'},
-//   bottomSub: {fontSize: 12, color: '#777'},
-
-//   addBtn: {
-//     backgroundColor: '#2ECC71',
-//     paddingHorizontal: 26,
-//     borderRadius: 14,
-//     justifyContent: 'center',
-//   },
-//   addText: {color: '#fff', fontSize: 16, fontWeight: '700'},
-// });
- import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -293,124 +7,275 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  FlatList,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import {useDispatch, useSelector} from 'react-redux';
+import {useNavigation} from '@react-navigation/native';
+import {fetchProductDetails} from '../../redux/ProductDetailsSlice';
+import {Dimensions} from 'react-native';
+import {Picker} from '@react-native-picker/picker';
+import FloatingCart from '../../components/FloatingCart';
+import useAddToCart from '../../hooks/useAddToCart';
 
-const ProductDetails = () => {
+/* ================= NUTRITION KEYS ================= */
+const nutritionKeys = [
+  'energy',
+  'carbohydrates',
+  'fat',
+  'protein',
+  'moisture',
+  'fiber',
+  'mineral',
+  'calcium',
+  'phosphorus',
+  'iron',
+];
+
+/* ================= HELPERS (TEXT ONLY) ================= */
+const getNutritionUnit = key => {
+  if (key === 'energy') return 'Kcal';
+  return 'grams';
+};
+
+const getNutritionLabel = key => {
+  const map = {
+    energy: 'Total Energy',
+    carbohydrates: 'Carbohydrate',
+    fat: 'Fat',
+    protein: 'Protein',
+    moisture: 'Moisture',
+    fiber: 'Fiber',
+    mineral: 'Mineral',
+    calcium: 'Calcium',
+    phosphorus: 'Phosphorus',
+    iron: 'Iron',
+  };
+  return map[key] || key;
+};
+
+const ProductDetails = ({route}) => {
+  const [weight, setWeight] = useState('');
+  const [selectedVariant, setSelectedVariant] = useState(null);
+
+  const {width} = Dimensions.get('window');
+
+  const Details = useSelector(state => state.productDetails.product);
+
+  const products = useSelector(state => state.products.products);
+
+  const dispatch = useDispatch();
+  const navigation = useNavigation();
+  const {handleAddToCart} = useAddToCart();
+
+  /* ================= FETCH ================= */
+  useEffect(() => {
+    dispatch(fetchProductDetails(route?.params?.UniqueCode));
+  }, [route?.params]);
+
+  /* ================= DEFAULT VARIANT ================= */
+  useEffect(() => {
+    if (Details?.variants?.length) {
+      setSelectedVariant(Details.variants[0]);
+      setWeight(Details.variants[0].quantity);
+    } else if (Details) {
+      // Handle products without variants (meat, fish, vegetables, etc.)
+      setSelectedVariant(null);
+    }
+  }, [Details]);
+
+  /* ================= VARIANT CHANGE ================= */
+  useEffect(() => {
+    if (!weight || !Details?.variants) return;
+
+    const found = Details.variants.find(v => v.quantity === weight);
+    if (found) setSelectedVariant(found);
+  }, [weight]);
+
+  /* ================= PRICE (DYNAMIC FOR ALL CATEGORIES) ================= */
+  // Handle products with variants (grocery) and without variants (meat, fish, vegetables)
+  const sellingPrice = Details?.variants?.length
+    ? Number(
+        selectedVariant?.selling_price ||
+          Details?.variants?.[0]?.selling_price ||
+          0,
+      )
+    : Number(Details?.selling_price || Details?.item_selling_price || 0);
+
+  const discountAmount = Details?.variants?.length
+    ? Number(selectedVariant?.discount_amount || 0)
+    : Number(Details?.discount_amount || 0);
+
+  const actualPrice = Details?.variants?.length
+    ? discountAmount > 0
+      ? sellingPrice + discountAmount
+      : sellingPrice
+    : Number(
+        Details?.actual_price || Details?.item_actual_price || sellingPrice,
+      );
+
+  const selectedQuantity = Details?.variants?.length
+    ? selectedVariant?.quantity
+    : Details?.weight || Details?.quantity || '1';
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
 
-      {/* IMAGE SECTION */}\
-      
+      {/* IMAGE SECTION */}
       <View style={styles.imageContainer}>
-        <Image
-          source={require('../../assets/Chicken.png')}
-          style={styles.image}
+        <FlatList
+          data={Details?.images || []}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(item, index) => index.toString()}
+          renderItem={({item}) => (
+            <View style={{width}}>
+              <Image source={{uri: item}} style={styles.image} />
+            </View>
+          )}
         />
 
-        {/* HEADER ICONS */}
         <View style={styles.topIcons}>
-          <TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
-
-          <View style={styles.rightIcons}>
-            <Icon name="search-outline" size={22} color="#fff" />
-            <Icon name="heart-outline" size={22} color="#fff" />
-          </View>
         </View>
 
-        {/* DOTS */}
         <View style={styles.dots}>
-          <View style={styles.dotActive} />
-          <View style={styles.dot} />
-          <View style={styles.dot} />
-          <View style={styles.dot} />
+          {Details?.images?.map((_, index) => (
+            <View
+              key={index}
+              style={[styles.dot, index === 0 && styles.dotActive]}
+            />
+          ))}
         </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* TITLE */}
         <View style={styles.section}>
-          <Text style={styles.title}>Chicken Curry Cut – Small Pieces</Text>
-          <Text style={styles.subTitle}>Bone-in | Small Cuts | Curry Cut</Text>
+          <Text style={styles.title}>{Details?.item_name}</Text>
+          {/* <Text style={styles.subTitle}>Bone-in | Small Cuts | Curry Cut</Text> */}
         </View>
 
         {/* META INFO */}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Icon name="scale-outline" size={18} />
-            <Text style={styles.metaText}>500 g</Text>
+            {Details?.variants?.length > 0 ? (
+              <Picker
+                selectedValue={weight}
+                style={styles.picker}
+                dropdownIconColor="#000"
+                onValueChange={val => setWeight(val)}>
+                {Details.variants.map((v, i) => (
+                  <Picker.Item key={i} label={v.quantity} value={v.quantity} />
+                ))}
+              </Picker>
+            ) : (
+              <Text style={styles.metaText}>
+                {Details?.weight || Details?.quantity || 'Standard'}
+              </Text>
+            )}
           </View>
-          <View style={styles.metaItem}>
+
+          {/* <View style={styles.metaItem}>
             <Icon name="restaurant-outline" size={18} />
-            <Text style={styles.metaText}>12–18 Pieces</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Icon name="people-outline" size={18} />
-            <Text style={styles.metaText}>Serves 4</Text>
-          </View>
+            <Text style={styles.metaText}>
+              {Details?.pieces || Details?.serves || 'Standard'}
+            </Text>
+          </View> */}
+
+          {(() => {
+            const serveValue = Details?.variants?.length
+              ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
+              : Details?.serve ?? Details?.serves;
+
+            // Only display if serve value exists and is not 0
+            if (serveValue && serveValue !== 0) {
+              return (
+                <View style={styles.metaItem}>
+                  <Image
+                    source={require('../../assets/serve.png')}
+                    style={{width: 20, height: 20, marginRight: 6}}
+                  />
+                  <Text style={styles.metaText}>Serves {serveValue}</Text>
+                </View>
+              );
+            }
+            return null;
+          })()}
         </View>
 
         {/* DESCRIPTION */}
-        <View style={styles.section}>
-          <Text style={styles.desc}>
-            Lensun Chicken Curry Cut is a premium cut that includes the leg,
-            breast & wings. This smaller, tender cut has equal-sized pieces for
-            uniform cooking and the juiciest bites. Our meaty, juicy Chicken
-            Curry Cut is perfect for a family of 4.
-          </Text>
+        <View style={styles.section1}>
+          <Text style={styles.desc}>{Details?.item_description}</Text>
         </View>
 
-        {/* NUTRITION */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Nutritional Information (Approx values per 100 g)
-          </Text>
+        {/* ================= NUTRITION (UPDATED UI) ================= */}
+        {(() => {
+          // Check if there's any nutrition data available
+          const hasNutritionData = nutritionKeys.some(key => {
+            const nutritionValue = Details?.variants?.length
+              ? selectedVariant?.[key]
+              : Details?.[key];
+            return nutritionValue !== null && nutritionValue !== undefined && nutritionValue !== '';
+          });
 
-          <View style={styles.nutritionRow}>
-            {[
-              {label: 'Total Energy', value: '127', unit: 'Kcal'},
-              {label: 'Carbohydrate', value: '0', unit: 'g'},
-              {label: 'Fat', value: '4.5', unit: 'g'},
-              {label: 'Protein', value: '1', unit: 'g'},
-            ].map((item, index) => (
-              <View key={index} style={styles.nutritionItem}>
-                <Text style={styles.nutritionValue}>
-                  {item.value} {item.unit}
-                </Text>
-                <Text style={styles.nutritionLabel}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+          // Only render if nutrition data exists
+          if (!hasNutritionData) {
+            return null;
+          }
 
-        {/* STORAGE INFO */}
-        <View style={styles.section}>
-          <Text style={styles.infoText}>
-            LenSun meats are chilled between 0–4°C to maintain freshness.
-          </Text>
-        </View>
+          return (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Nutritional Information</Text>
 
-        {/* HIGHLIGHTS */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.nutritionScrollContent}>
+                <View style={styles.nutritionRow}>
+                  {nutritionKeys.map(key => {
+                    const nutritionValue = Details?.variants?.length
+                      ? selectedVariant?.[key]
+                      : Details?.[key];
+
+                    return nutritionValue !== null &&
+                      nutritionValue !== undefined &&
+                      nutritionValue !== '' ? (
+                      <View key={key} style={styles.nutritionItemContainer}>
+                        <View style={styles.nutritionItem}>
+                          <Text style={styles.nutritionValue}>
+                            {nutritionValue}
+                          </Text>
+                          <Text style={styles.nutritionUnit}>
+                            {getNutritionUnit(key)}
+                          </Text>
+                        </View>
+                        <Text style={styles.nutritionLabel}>
+                          {getNutritionLabel(key)}
+                        </Text>
+                      </View>
+                    ) : null;
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          );
+        })()}
+
+        {/* KEY HIGHLIGHTS */}
         <View style={styles.highlightBox}>
-          <Text style={styles.highlightTitle}>
-            Lensun Chicken – Key Highlights
-          </Text>
+          <View style={styles.highlightTitle}>
+            <Text style={{color: '#fff', fontWeight: '700'}}>
+              {Details?.item_name} - Key Highlights
+            </Text>
+          </View>
 
-          {[
-            'Hygienically Processed',
-            'Farm Fresh',
-            'Antibiotic-Free',
-            'Premium Quality Cuts',
-            'Temperature Controlled (0–4°C)',
-            'Vacuum Packed',
-            'Fast Delivery (120 mins)',
-            'Never Frozen',
-            'Hand-Selected',
-            'Best Value Pricing',
-          ].map((item, index) => (
+          {Details?.key_highlights?.map((item, index) => (
             <View key={index} style={styles.bulletRow}>
               <View style={styles.bullet} />
               <Text style={styles.bulletText}>{item}</Text>
@@ -419,48 +284,133 @@ const ProductDetails = () => {
         </View>
 
         {/* YOU MAY ALSO LIKE */}
-        <View style={styles.section}>
-          <View style={styles.likeHeader}>
-            <Text style={styles.sectionTitle}>You may also like</Text>
-            <Icon name="arrow-forward" size={20} />
-          </View>
+        <View style={styles.sectionWrapper}>
+          <Text style={styles.sectionTitle}>You may also like</Text>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {[1, 2, 3].map(i => (
-              <View key={i} style={styles.card}>
-                <Image
-                  source={require('../../assets/Chicken.png')}
-                  style={styles.cardImg}
-                />
+            {products && products.length > 0 ? (
+              products
+                .filter(p => p.unique_code !== Details?.unique_code)
+                .slice(0, 10)
+                .map(i => (
+                  <TouchableOpacity
+                    key={i.unique_code}
+                    activeOpacity={0.9}
+                    onPress={() =>
+                      navigation.navigate('productDetails', {
+                        UniqueCode: i.unique_code,
+                        categoryId: i.category_id,
+                        subCategoryId: i.sub_category_id,
+                      })
+                    }>
+                    <View style={styles.trendingCard}>
+                      {/* DISCOUNT BADGE */}
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountText}>
+                          ↓ {i.discount_percentage || 0}%
+                        </Text>
+                      </View>
 
-                <Text style={styles.cardTitle}>
-                  Chicken Curry Cut Small Pieces
-                </Text>
+                      {/* PRODUCT IMAGE */}
+                      <Image
+                        source={{uri: i.item_image}}
+                        style={styles.trendingImage}
+                      />
 
-                <View style={styles.priceRow}>
-                  <Text style={styles.cardPrice}>₹164</Text>
-                  <Text style={styles.cardMrp}>₹190</Text>
-                </View>
+                      {/* RATING BADGE */}
+                      <View style={styles.ratingBadge}>
+                        <Text style={styles.ratingValue}>
+                          {i.product_rating || 4.1} ↓
+                        </Text>
+                      </View>
 
-                <TouchableOpacity style={styles.plusBtn}>
-                  <Icon name="add" size={18} color="#fff" />
-                </TouchableOpacity>
+                      {/* ADD BUTTON */}
+                      <TouchableOpacity
+                        style={styles.plusBtn}
+                        onPress={e => {
+                          e.stopPropagation();
+                          handleAddToCart({
+                            id: i.id,
+                            name: i.item_name,
+                            image: i.item_image,
+                            price: i.selling_price,
+                            selling_price: i.selling_price,
+                            actual_price: i.actual_price,
+                            category_id: i.category_id,
+                            sub_category_id: i.sub_category_id,
+                            weight: i.weight,
+                            quantity: i.quantity,
+                            variants: i.variants,
+                          });
+                        }}>
+                        <Text style={styles.plusText}>+</Text>
+                      </TouchableOpacity>
+
+                      {/* WEIGHT */}
+                      <View style={styles.weightRow}>
+                        <Image
+                          source={require('../../assets/nv.png')}
+                          style={styles.weightDot}
+                        />
+                        <Text style={styles.weightText}>
+                          {i.quantity || i?.variants?.[0]?.quantity || 'Standard'}
+                        </Text>
+                      </View>
+
+                      {/* NAME */}
+                      <Text numberOfLines={1} style={styles.trendingName}>
+                        {i.item_name}
+                      </Text>
+
+                      {/* PRICE */}
+                      <View style={styles.priceRow}>
+                        <View style={styles.pricePill}>
+                          <Text style={styles.price}>₹{i.selling_price}</Text>
+                        </View>
+                        <Text style={styles.mrp}>₹{i.actual_price}</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                ))
+            ) : (
+              <View style={{padding: 20, alignItems: 'center'}}>
+                <Text style={{color: '#999'}}>No related products found</Text>
               </View>
-            ))}
+            )}
           </ScrollView>
         </View>
 
         <View style={{height: 120}} />
       </ScrollView>
 
+      {/* FLOATING CART */}
+      <FloatingCart />
+
       {/* BOTTOM BAR */}
       <View style={styles.bottomBar}>
         <View>
-          <Text style={styles.bottomPrice}>₹189</Text>
-          <Text style={styles.bottomMrp}>MRP ₹201 (incl. taxes)</Text>
+          <Text style={styles.bottomPrice}>₹{sellingPrice}</Text>
+          <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-        <TouchableOpacity style={styles.cartBtn}>
+        <TouchableOpacity
+          style={styles.cartBtn}
+          onPress={() => {
+            handleAddToCart({
+              id: `${Details?.id}-${selectedVariant?.quantity || Details?.id}`,
+              name: Details?.item_name,
+              image: Details?.images?.[0] || Details?.item_image,
+              price: sellingPrice,
+              selling_price: sellingPrice,
+              actual_price: actualPrice,
+              quantity: 1, // Cart quantity starts at 1
+              variant: selectedQuantity, // Product variant/weight
+              weight: Details?.weight,
+              variants: Details?.variants,
+              category_id: Details?.category_id,
+              sub_category_id: Details?.sub_category_id,
+            });
+          }}>
           <Text style={styles.cartText}>Add to cart</Text>
         </TouchableOpacity>
       </View>
@@ -470,11 +420,12 @@ const ProductDetails = () => {
 
 export default ProductDetails;
 
+/* ================= STYLES ================= */
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: '#fff'},
 
   imageContainer: {height: 300, backgroundColor: '#000'},
-  image: {width: '100%', height: '100%', resizeMode: 'cover'},
+  image: {width: '100%', height: '100%'},
 
   topIcons: {
     position: 'absolute',
@@ -484,123 +435,261 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  rightIcons: {flexDirection: 'row', gap: 16},
 
   dots: {
     position: 'absolute',
-    bottom: 16,
+    bottom: 15,
     flexDirection: 'row',
     alignSelf: 'center',
   },
   dot: {
-    width: 6,
-    height: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: '#aaa',
-    borderRadius: 3,
-    margin: 4,
+    marginHorizontal: 4,
   },
-  dotActive: {
-    width: 6,
-    height: 6,
-    backgroundColor: 'red',
-    borderRadius: 3,
-    margin: 4,
-  },
-
-  section: {padding: 16},
-
+  dotActive: {backgroundColor: '#fff'},
+  section1: {padding: 16},
+  section: {padding: 6, backgroundColor: '#F6F6F6'},
   title: {fontSize: 20, fontWeight: '800'},
   subTitle: {color: '#666', marginTop: 4},
 
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: '#eee',
   },
-  metaItem: {alignItems: 'center'},
+  metaItem: {flexDirection: 'row', alignItems: 'center'},
+  picker: {height: 60, width: 120, marginLeft: 6, color: '#000'},
   metaText: {marginTop: 4, fontSize: 12},
 
   desc: {lineHeight: 20, color: '#444'},
+  sectionWrapper: {
+    marginTop: 40,
+    padding: 10,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#000',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    marginBottom: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
-  sectionTitle: {fontSize: 16, fontWeight: '700', marginBottom: 10},
-
-  nutritionRow: {flexDirection: 'row', justifyContent: 'space-between'},
+  /* ===== NUTRITION (NEW) ===== */
+  nutritionScrollContent: {
+    paddingBottom: 50,
+    paddingHorizontal: 8,
+  },
+  nutritionRow: {
+    flexDirection: 'row',
+    paddingVertical: 8,
+    alignItems: 'flex-start',
+  },
+  nutritionItemContainer: {
+    alignItems: 'center',
+    marginRight: 13,
+    width: 100,
+  },
   nutritionItem: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    borderWidth: 3,
+    backgroundColor: '#FFFBDD',
+    borderWidth: 8,
     borderColor: '#FFD166',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 8,
   },
-  nutritionValue: {fontWeight: '700'},
-  nutritionLabel: {fontSize: 10, textAlign: 'center'},
-
-  infoText: {color: '#444'},
+  nutritionValue: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#000',
+  },
+  nutritionUnit: {
+    fontSize: 12,
+    color: '#000',
+    marginTop: 2,
+  },
+  nutritionLabel: {
+    width: 100,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#000',
+    marginTop: 4,
+  },
 
   highlightBox: {
     margin: 16,
     padding: 16,
+    marginTop: 36,
     backgroundColor: '#FFEDED',
     borderRadius: 12,
   },
   highlightTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#D32F2F',
+    width: '110%',
+    height: 30,
+    backgroundColor: '#D32F2F',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: -18,
+    marginTop: -18,
     marginBottom: 10,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
 
   bulletRow: {flexDirection: 'row', marginBottom: 6},
   bullet: {
     width: 6,
     height: 6,
-    backgroundColor: '#D32F2F',
+    backgroundColor: '#121111',
     borderRadius: 3,
     marginTop: 6,
     marginRight: 8,
   },
   bulletText: {color: '#333'},
 
-  likeHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  card: {
-    width: 160,
-    marginRight: 16,
+  trendingCard: {
+    width: 170,
     padding: 12,
-    borderRadius: 14,
-    backgroundColor: '#fff',
-    elevation: 4,
+    marginRight: 16,
+    marginLeft: 10,
   },
-  cardImg: {width: '100%', height: 90, borderRadius: 10},
-  cardTitle: {fontSize: 13, fontWeight: '600', marginVertical: 6},
 
-  priceRow: {flexDirection: 'row', alignItems: 'center'},
-  cardPrice: {fontWeight: '700'},
-  cardMrp: {
-    marginLeft: 6,
-    textDecorationLine: 'line-through',
-    color: '#888',
+  discountBadge: {
+    position: 'absolute',
+    left: 1.5,
+    backgroundColor: '#16A34A',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderTopLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    zIndex: 2,
+  },
+
+  discountText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 12,
+    padding: 2,
+  },
+
+  trendingImage: {
+    width: 166,
+    height: 170,
+    borderRadius: 24,
+    marginTop: -13,
+    marginLeft: -9,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+
+  ratingBadge: {
+    position: 'absolute',
+    bottom: 120,
+    left: 3,
+    backgroundColor: '#ffff',
+    elevation: 3,
+    width: 41,
+    height: 26,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    shadowColor: '#000',
+  },
+
+  ratingValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111',
   },
 
   plusBtn: {
     position: 'absolute',
-    bottom: 12,
-    right: 12,
-    backgroundColor: '#2ECC71',
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    right: 1,
+    bottom: 120,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+    borderColor: '#178F06',
+    shadowColor: '#000',
+    borderWidth: 1,
+    elevation: 4,
+  },
+
+  plusText: {
+    color: '#178F06',
+    fontSize: 22,
+    fontWeight: '800',
+  },
+
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+
+  weightDot: {
+    width: 18,
+    height: 18,
+  },
+
+  weightText: {
+    backgroundColor: '#F2F2F2',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 10,
+  },
+
+  trendingName: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+
+  pricePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  price: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#000',
+  },
+
+  mrp: {
+    fontSize: 14,
+    color: '#999',
+    marginLeft: 8,
+    textDecorationLine: 'line-through',
   },
 
   bottomBar: {
@@ -627,4 +716,3 @@ const styles = StyleSheet.create({
   },
   cartText: {color: '#fff', fontWeight: '700'},
 });
-

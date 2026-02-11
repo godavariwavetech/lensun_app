@@ -1,3 +1,4 @@
+import {useNavigation} from '@react-navigation/native';
 import React from 'react';
 import {
   View,
@@ -11,6 +12,14 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 
 const Profile = () => {
+  const navigation = useNavigation();
+
+  /* ===================== HANDLER ===================== */
+  const handleNavigate = screen => {
+    navigation.navigate(screen);
+  };
+
+  /* ===================== RENDER ITEM ===================== */
   const renderItem = (icon, title, onPress) => (
     <TouchableOpacity style={styles.item} onPress={onPress}>
       <View style={styles.itemLeft}>
@@ -25,58 +34,81 @@ const Profile = () => {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="light-content" backgroundColor="#B8631C" />
+      <StatusBar barStyle="light-content" backgroundColor="#C96A1B" />
 
-      {/* Header */}
+      {/* ===================== HEADER ===================== */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
 
         <View style={styles.headerContent}>
           <View style={{flex: 1}}>
-            <Text style={styles.name}>sarath</Text>
+            <Text style={styles.name}>Sarath</Text>
             <Text style={styles.subText}>
               +91 9505376423 | sarath@gmail.com
             </Text>
 
-            <TouchableOpacity style={styles.editRow}>
+            <TouchableOpacity
+              style={styles.editRow}
+              onPress={() => navigation.navigate('EditProfile')}>
               <Text style={styles.editText}>Edit Profile</Text>
               <Icon name="chevron-forward" size={14} color="#fff" />
             </TouchableOpacity>
           </View>
 
-          {/* Avatar Illustration */}
           <Image
-            source={require('../assets/sarath.jpeg')} // replace with your image
+            source={require('../assets/sarath.jpeg')}
             style={styles.avatar}
           />
         </View>
       </View>
 
-      {/* General */}
+      {/* ===================== GENERAL ===================== */}
       <Text style={styles.sectionTitle}>General</Text>
       <View style={styles.card}>
-        {renderItem('person-outline', 'My Accounts')}
-        {renderItem('bookmark-outline', 'Saved Lists')}
-        {renderItem('location-outline', 'Address')}
-        {renderItem('cube-outline', 'My Orders')}
+        {renderItem('person-outline', 'My Account', () =>
+          handleNavigate('Page'),
+        )}
+        {renderItem('bookmark-outline', 'Saved Lists', () =>
+          handleNavigate('Myorders'),
+        )}
+        {renderItem('location-outline', 'Address', () =>
+          handleNavigate('AddressList'),
+        )}
+        {renderItem('cube-outline', 'My Orders', () =>
+          handleNavigate('Myorders'),
+        )}
       </View>
 
-      {/* Earnings */}
-      <Text style={styles.sectionTitle}>Earnings</Text>
+      {/* ===================== EARNINGS ===================== */}
+      {/* <Text style={styles.sectionTitle}>Earnings</Text>
       <View style={styles.card}>
-        {renderItem('gift-outline', 'Refer & Earn')}
-      </View>
+        {renderItem('gift-outline', 'Refer & Earn', () =>
+          handleNavigate('Myorders'),
+        )}
+      </View> */}
 
-      {/* Help & Support */}
+      {/* ===================== HELP & SUPPORT ===================== */}
       <Text style={styles.sectionTitle}>Help & Support</Text>
       <View style={styles.card}>
-        {renderItem('headset-outline', 'Help & Support')}
-        {renderItem('information-circle-outline', 'About Us')}
-        {renderItem('document-text-outline', 'Terms & Conditions')}
-        {renderItem('shield-checkmark-outline', 'Privacy Policy')}
-        {renderItem('refresh-outline', 'Refund Policy')}
+        {renderItem('headset-outline', 'Help & Support', () =>
+          handleNavigate('Myorders'),
+        )}
+        {renderItem('information-circle-outline', 'About Us', () =>
+          handleNavigate('Myorders'),
+        )}
+        {renderItem('document-text-outline', 'Terms & Conditions', () =>
+          handleNavigate('Myorders'),
+        )}
+        {renderItem('shield-checkmark-outline', 'Privacy Policy', () =>
+          handleNavigate('Myorders'),
+        )}
+        {renderItem('refresh-outline', 'Refund Policy', () =>
+          handleNavigate('Myorders'),
+        )}
       </View>
 
       <View style={{height: 30}} />
@@ -85,6 +117,8 @@ const Profile = () => {
 };
 
 export default Profile;
+
+/* ===================== STYLES ===================== */
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -136,7 +170,6 @@ const styles = StyleSheet.create({
   avatar: {
     width: 90,
     height: 90,
-    // resizeMode: 'centre',
     borderRadius: 45,
     marginLeft: 12,
   },

@@ -10,100 +10,159 @@ import {
   StatusBar,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchProducts } from '../../redux/productSlice';
+import {useDispatch, useSelector} from 'react-redux';
+import Icon from 'react-native-vector-icons/Ionicons';
+import {fetchProducts} from '../../redux/productSlice';
+import SkeletonLoader from '../../components/SkeletonLoader';
+import FastImage from 'react-native-fast-image';
+import FloatingCart from '../../components/FloatingCart';
+import useAddToCart from '../../hooks/useAddToCart';
+import {
+  responsiveWidth,
+  responsiveHeight,
+  responsiveFontSize,
+} from 'react-native-responsive-dimensions';
 
-// const PRODUCTS = [
-//   {
-//     id: '1',
-//     name: 'Fresh Apples',
-//     price: '₹120 / kg',
-//     image: require('../../assets/fruits.png'),
-//   },
-//   {
-//     id: '2',
-//     name: 'Chicken Curry Cut',
-//     price: '₹280 / kg',
-//     image: require('../../assets/Page2.png'),
-//   },
-//   {
-//     id: '3',
-//     name: 'Tomatoes',
-//     price: '₹40 / kg',
-//     image: require('../../assets/fruits.png'),
-//   },
-//   {
-//     id: '4',
-//     name: 'Soft Drinks',
-//     price: '₹90',
-//     image: require('../../assets/softdrinks.png'),
-//   },
-// ];
+/* ⭐ RATING HELPER (NEW) */
+const renderStars = rating => {
+  const stars = [];
+  const value = Number(rating || 0);
+  const fullStars = Math.floor(value);
+  const hasHalfStar = value - fullStars >= 0.5;
 
-// const SubCategories = [
-//   {id: '0', name: 'All', image: require('../../assets/All.png')},
-//   {id: '1', name: 'Vegetables', image: require('../../assets/vegetables.png')},
-//   {id: '2', name: 'Fruits', image: require('../../assets/Fruit.png')},
-//   {id: '3', name: 'Dairy', image: require('../../assets/milk.png')},
-//   {id: '4', name: 'Bakery', image: require('../../assets/bread.png')},
-// ];
+  for (let i = 0; i < 5; i++) {
+    if (i < fullStars) {
+      stars.push(<Icon key={i} name="star" size={12} color="#FFC107" />);
+    } else if (i === fullStars && hasHalfStar) {
+      stars.push(<Icon key={i} name="star-half" size={12} color="#FFC107" />);
+    } else {
+      stars.push(
+        <Icon key={i} name="star-outline" size={12} color="#FFC107" />,
+      );
+    }
+  }
 
+  return stars;
+};
 
 const ProductsScreen = ({route}) => {
-const dispatch=useDispatch();
-const PRODUCTS = useSelector(state=>state.products.products);
-const categoryId=route?.params?.category_id
-const subCategoryId=route?.params?.subCategory
-// console.log(subCategoryId,"44444444444444444444444444444444444444444444444444")
-console.log(route?.params,"5555")
-useEffect(() => {
-  dispatch(fetchProducts({categoryId, subCategoryId}));
-}, [dispatch]);
-
-
-const SubCategories = useSelector(state=>state.subCategory.subCategories);
-// console.log(SubCategories,"55555555555555555555555555555555555555555555555555555")
-
+  const dispatch = useDispatch();
   const navigation = useNavigation();
-  const [activeCategory, setActiveCategory] = useState('1');
+  const {handleAddToCart} = useAddToCart();
 
-  /* Product Card */
+  const PRODUCTS = useSelector(state => state.products.products);
+  const productsLoading = useSelector(state => state.products.loading);
+  const subCategoriesLoading = useSelector(state => state.subCategory.loading);
+  const SubCategories = useSelector(state => state.subCategory.subCategories);
+  const banners = useSelector(state => state.banner.banners);
+
+  const categoryId = route?.params?.category_id;
+  const subCategoryId = route?.params?.subCategory;
+
+  const [activeCategory, setActiveCategory] = useState(categoryId);
+  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+
+  useEffect(() => {
+    dispatch(fetchProducts({categoryId, subCategoryId}));
+    if (subCategoryId) setActiveCategory(subCategoryId);
+  }, [dispatch]);
+
+  /* PRODUCT CARD */
   const renderProduct = ({item}) => (
     <View style={styles.productCard}>
       <TouchableOpacity
-        onPress={() => navigation.navigate('productDetails',{categoryId})}>
-        <Image source={{uri:item.item_image}} style={styles.productImage} />
-        <Text style={styles.productName}>{item.item_name}</Text>
-        <Text style={styles.productPrice}>{item.selling_price}</Text>
+        activeOpacity={0.9}
+        onPress={() =>
+          navigation.navigate('productDetails', {
+            UniqueCode: item.unique_code,
+            categoryId: item.category_id,
+            subCategoryId: item.sub_category_id,
+          })
+        }>
+        <Image source={{uri: item.item_image}} style={styles.productImage} />
 
-        <TouchableOpacity style={styles.addBtn}>
+        {/* ADD BUTTON */}
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={e => {
+            e.stopPropagation();
+            handleAddToCart({
+              id:  item.id,
+              name: item.item_name,
+              image: item.item_image,
+              price: item.selling_price,
+              selling_price: item.selling_price,
+              actual_price: item.actual_price,
+              category_id: item.category_id,
+              sub_category_id: item.sub_category_id,
+              weight: item.weight,
+              quantity: item.quantity,
+              variants: item.variants,
+            });
+          }}>
           <Text style={styles.addText}>ADD</Text>
         </TouchableOpacity>
+
+        {/* WEIGHT */}
+        {/* <View style={styles.weightRow}>
+          <View style={styles.radio} />
+          <Text style={styles.weightText}>
+            {item.weight || item?.variants?.[0]?.quantity || '5 kg'}
+          </Text>
+        </View> */}
+
+        <View style={styles.weightRow}>
+          <Image
+            source={require('../../assets/nv.png')}
+            style={styles.weightDot}
+          />
+          <Text style={styles.weightText}>
+            {item.quantity || item?.variants?.[0]?.quantity}
+          </Text>
+        </View>
+
+        {/* NAME */}
+        <Text numberOfLines={2} style={styles.productName}>
+          {item.item_name}
+        </Text>
+
+        {/* ⭐ RATING (FIXED) */}
+        <View style={styles.ratingRow}>
+          {renderStars(item.product_rating)}
+          <Text style={styles.ratingText}>({item.product_rating || 0})</Text>
+        </View>
+
+        {/* OFFER */}
+        <Text style={styles.offerText}>
+          {item.discount_percentage || 0}% OFF
+        </Text>
+
+        {/* PRICE */}
+        <View style={styles.priceRow}>
+          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
+          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
+        </View>
       </TouchableOpacity>
     </View>
   );
 
-  /* Sidebar Category */
+  /* SIDEBAR CATEGORY */
   const renderCategory = ({item}) => {
     const isActive = activeCategory === item.id;
 
     return (
       <TouchableOpacity
         onPress={() => {
-          dispatch(fetchProducts({categoryId,subCategoryId:item.id}))
-          setActiveCategory(item.id)
-       } }
-        style={[
-          styles.categoryItem,
-          isActive && styles.activeCategory,
-        ]}>
-          
-        <Image source={{uri:item.sub_category_image}} style={styles.categoryIcon} />
+          dispatch(fetchProducts({categoryId, subCategoryId: item.id}));
+          setActiveCategory(item.id);
+        }}
+        style={[styles.categoryItem, isActive && styles.activeCategory]}>
+        <Image
+          source={{uri: item.sub_category_image}}
+          style={styles.categoryIcon}
+        />
         <Text
-          style={[
-            styles.categoryText,
-            isActive && styles.activeCategoryText,
-          ]}>
+          style={[styles.categoryText, isActive && styles.activeCategoryText]}>
           {item.sub_category_name}
         </Text>
       </TouchableOpacity>
@@ -114,10 +173,16 @@ const SubCategories = useSelector(state=>state.subCategory.subCategories);
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
-      {/* Header */}
-      <Text style={styles.header}>Products</Text>
+      {/* HEADER */}
+      <View style={styles.headerContainer}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Icon name="arrow-back" size={24} />
+        </TouchableOpacity>
+        <Text style={styles.header}>Products</Text>
+        <View style={{width: 24}} />
+      </View>
 
-      {/* Search */}
+      {/* SEARCH */}
       <View style={styles.searchBox}>
         <TextInput
           placeholder="Search groceries..."
@@ -126,49 +191,65 @@ const SubCategories = useSelector(state=>state.subCategory.subCategories);
         />
       </View>
 
-      {/* MAIN CONTENT */}
+      {/* CONTENT */}
       <View style={styles.content}>
-        {/* LEFT SIDEBAR */}
+        {/* SIDEBAR */}
         <View style={styles.sidebar}>
-          <FlatList
-            data={SubCategories}
-            renderItem={renderCategory}
-            keyExtractor={item => item.id}
-            showsVerticalScrollIndicator={false}
-          />
+          {subCategoriesLoading ? (
+            <SkeletonLoader type="sidebarCategory" count={5} />
+          ) : (
+            <FlatList
+              data={SubCategories}
+              renderItem={renderCategory}
+              keyExtractor={item => item.id}
+              showsVerticalScrollIndicator={false}
+            />
+          )}
         </View>
 
-        {/* RIGHT PRODUCTS */}
+        {/* PRODUCTS */}
         <View style={styles.products}>
-          <FlatList
-            data={PRODUCTS}
-            renderItem={renderProduct}
-            keyExtractor={item => item.id}
-            numColumns={2}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{paddingBottom: 20}}
-          />
+          {productsLoading ? (
+            <SkeletonLoader type="productList" count={6} />
+          ) : PRODUCTS?.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Icon name="cube-outline" size={60} color="#ccc" />
+              <Text style={styles.emptyText}>No products found</Text>
+              <Text style={styles.emptySubText}>
+                Try selecting a different category
+              </Text>
+            </View>
+          ) : (
+            <FlatList
+              data={PRODUCTS}
+              renderItem={renderProduct}
+              keyExtractor={item => item.id}
+              numColumns={2}
+              showsVerticalScrollIndicator={false}
+              columnWrapperStyle={styles.row}
+              contentContainerStyle={styles.productsList}
+            />
+          )}
         </View>
       </View>
+
+      <FloatingCart />
     </View>
   );
 };
 
 export default ProductsScreen;
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
 
-  header: {
-    fontSize: 28,
-    fontWeight: '800',
+/* ================= STYLES (UNCHANGED) ================= */
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: '#fff', padding: 5, marginTop: 24},
+  headerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 14,
   },
-
+  header: {fontSize: 28, fontWeight: '800', textAlign: 'center', flex: 1},
   searchBox: {
     height: 46,
     borderRadius: 14,
@@ -177,22 +258,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
-
-  searchInput: {
-    fontSize: 16,
-  },
-
-  content: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-
-  /* SIDEBAR */
-  sidebar: {
-    width: 90,
-    marginRight: 10,
-  },
-
+  searchInput: {fontSize: 16},
+  content: {flex: 1, flexDirection: 'row'},
+  sidebar: {width: 90, marginRight: 10},
   categoryItem: {
     alignItems: 'center',
     paddingVertical: 14,
@@ -200,72 +268,95 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     backgroundColor: '#F5F5F5',
   },
-
-  activeCategory: {
-    backgroundColor: '#E8F7EC',
-  },
-
-  categoryIcon: {
-    width: 36,
-    height: 36,
-    resizeMode: 'contain',
-    marginBottom: 6,
-  },
-
+  activeCategory: {backgroundColor: '#E8F7EC'},
+  categoryIcon: {width: 46, height: 46, marginBottom: 6},
   categoryText: {
-    fontSize: 12,
+    fontSize: 9,
     color: '#555',
-    textAlign: 'center',
-  },
-
-  activeCategoryText: {
-    color: '#0A9F1C',
-    fontWeight: '700',
-  },
-
-  /* PRODUCTS */
-  products: {
-    flex: 1,
-  },
-
-  productCard: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 12,
-    margin: 6,
-    elevation: 4,
-  },
-
-  productImage: {
-    width: '100%',
-    height: 100,
-    resizeMode: 'contain',
-    marginBottom: 8,
-  },
-
-  productName: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
-  productPrice: {
-    fontSize: 13,
-    color: '#666',
-    marginVertical: 6,
-  },
-
-  addBtn: {
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#0A9F1C',
     justifyContent: 'center',
     alignItems: 'center',
   },
-
-  addText: {
-    color: '#0A9F1C',
-    fontWeight: '700',
+  activeCategoryText: {color: '#0A9F1C', fontWeight: '700'},
+  products: {flex: 1},
+  productsList: {
+    paddingBottom: 20,
   },
+  row: {
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  productCard: {
+    width: '48%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 15,
+    // elevation: 4,
+    gap: 10,
+  },
+  productImage: {
+    width: 132,
+    height: 140,
+    borderRadius: 12,
+    marginLeft: -12,
+    marginTop: -15,
+  },
+  addBtn: {
+    position: 'absolute',
+    top: 92,
+    right: -15,
+    borderWidth: 1.5,
+    borderColor: '#22C55E',
+    borderRadius: 10,
+    // paddingHorizontal: 16,
+    // paddingVertical: 6,
+    padding: 6,
+    backgroundColor: '#fff',
+  },
+  addText: {color: '#000', fontWeight: '700'},
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    gap: 8,
+  },
+
+  weightDot: {
+    width: 18,
+    height: 18,
+  },
+  weightText: {
+    backgroundColor: '#F2F2F2',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 10,
+  },
+
+  radio: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#eeeeee',
+    marginRight: 6,
+    backgroundColor: 'red',
+  },
+  weightText: {fontSize: 12, fontWeight: '600'},
+  productName: {fontSize: 13, fontWeight: '600', marginVertical: 6},
+  ratingRow: {flexDirection: 'row', alignItems: 'center'},
+  ratingText: {fontSize: 11, marginLeft: 4, color: '#666'},
+  offerText: {fontSize: 12, fontWeight: '700', color: '#3B82F6'},
+  priceRow: {flexDirection: 'row', alignItems: 'center', marginTop: 4},
+  productPrice: {fontSize: 16, fontWeight: '800'},
+  actualPrice: {
+    fontSize: 12,
+    marginLeft: 6,
+    textDecorationLine: 'line-through',
+    color: '#000',
+  },
+  emptyContainer: {flex: 1, justifyContent: 'center', alignItems: 'center'},
+  emptyText: {fontSize: 18, fontWeight: '700', marginTop: 12},
+  emptySubText: {fontSize: 14, color: '#888'},
 });

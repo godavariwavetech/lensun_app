@@ -10,14 +10,15 @@ import {
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import FloatingCart from '../components/FloatingCart';
 
 const SUBCATEGORIES = [
-  {id: 1, name: 'Basmati Rice', image: require('../../assets/rice.png')},
-  {id: 2, name: 'Atta & Flour', image: require('../../assets/atta.png')},
-  {id: 3, name: 'Pulses', image: require('../../assets/pulses.png')},
-  {id: 4, name: 'Masalas', image: require('../../assets/spices.png')},
-  {id: 5, name: 'Dry Fruits', image: require('../../assets/dryfruits.png')},
-  {id: 6, name: 'Cooking Oils', image: require('../../assets/oil.png')},
+  {id: 1, name: 'Basmati Rice', image: require('../assets/rice.png')},
+  {id: 2, name: 'Atta & Flour', image: require('../assets/atta.png')},
+  {id: 3, name: 'Pulses', image: require('../assets/pulses.png')},
+  {id: 4, name: 'Masalas', image: require('../assets/spices.png')},
+  {id: 5, name: 'Dry Fruits', image: require('../assets/dryfruits.png')},
+  {id: 6, name: 'Cooking Oils', image: require('../assets/oil.png')},
 ];
 
 const SubCategories = () => {
@@ -51,7 +52,8 @@ const SubCategories = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{paddingBottom: 20}}
       />
-
+      {/* FLOATING CART */}
+      <FloatingCart />
     </View>
   );
 };
@@ -115,4 +117,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-

@@ -26,6 +26,7 @@ const subCategorySlice = createSlice({
     loading: false,
     subCategories: [],
     error: null,
+    
   },
   reducers: {
     clearSubCategories: (state) => {
@@ -41,7 +42,7 @@ const subCategorySlice = createSlice({
       .addCase(fetchSubCategories.fulfilled, (state, action) => {
         state.loading = false;
         state.subCategories = action.payload.data;
-        console.log(state.subCategories,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
+        // console.log(state.subCategories,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
       })
       .addCase(fetchSubCategories.rejected, (state, action) => {
         state.loading = false;

@@ -21,9 +21,14 @@ const categorySlice = createSlice({
   initialState: {
     loading: false,
     categories: [],
+    selectedCategory:null,
     error: null,
   },
-  reducers: {},
+  reducers: {
+    UpdatingCategoryId:(state,action)=>{
+      state.selectedCategory =action.payload;
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchCategories.pending, (state) => {
@@ -33,7 +38,7 @@ const categorySlice = createSlice({
       .addCase(fetchCategories.fulfilled, (state, action) => {
         state.loading = false;
         state.categories = action.payload.data; // IMPORTANT
-      console.log(state.categories,"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}")
+      console.log(action.payload,"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}")
 
       })
       .addCase(fetchCategories.rejected, (state, action) => {
@@ -42,5 +47,7 @@ const categorySlice = createSlice({
       });
   },
 });
+
+export const {UpdatingCategoryId} = categorySlice.actions;
 
 export default categorySlice.reducer;

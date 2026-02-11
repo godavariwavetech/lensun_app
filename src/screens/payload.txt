@@ -1,0 +1,33 @@
+const payload = {
+      user_player_id: 'pid_sample',
+      shop_id: 1, 
+      location_id: selectedAddress.location_id || 1,
+      customer_id: customerId,
+      customer_name: customer?.name || selectedAddress?.customer_name || 'Customer',
+      customer_mobile_number: mobile || selectedAddress?.customer_mobile_number || '',
+      category_id: categoryId, 
+      deliveryType: '0',
+      payment_type: 'Cash on Delivery',
+      grand_total: grandTotal,
+      actual_total_amount: actualTotalAmount,
+      total_amount: totalAmount,
+      total_saving_amount: totalSavingAmount,
+      coupon_amount: 0,
+      delivery_charges: deliveryFee,
+      packing_charges: wareHouse.packing_charges, 
+      surcharges: 0, // You can make this dynamic if needed
+      tip_amount: 0, // You can make this dynamic if needed
+      platform_fee: 0, // You can make this dynamic if needed
+      item_count: totalItems,
+      order_instructions: orderInstructions || 'Leave at door',
+      coupon_type: 0,
+      coupon_id: 0,
+      delivery_address: selectedAddress.full_address || '',
+      order_latitude: String(selectedAddress.customer_latitude || '0'),
+      order_longitude: String(selectedAddress.customer_longitude || '0'),
+      order_distance: wareHouse.distance_km,
+      order_image:wareHouse.image, 
+      item_total_gst_fee: 0, // You can calculate this dynamically
+      packing_gst_fee:0, // You can calculate this dynamically
+      sub_order_array: buildSubOrderArray(cartItems),
+    };

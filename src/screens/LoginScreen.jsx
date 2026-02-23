@@ -12,14 +12,14 @@ import {useNavigation} from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useDispatch, useSelector } from 'react-redux';
 import { requestLoginOtp } from '../redux/reducers/auth';
+import ScreenLoader from '../components/ScreenLoader';
 
 const LoginScreen = () => {
   const [mobileNumber, setMobileNumber] = useState('9505376423');
   const navigation = useNavigation();
   const dispatch = useDispatch();
   
-  const { otp, status } = useSelector((state) => state.Auth);
-  // console.log(otp,"//////////////requestLoginOtp")
+  const { otp, status, loading } = useSelector((state) => state.Auth);
 
   const handleLogin = async  () => {
     if (mobileNumber.length !== 10) {
@@ -35,6 +35,10 @@ const LoginScreen = () => {
     // navigation.navigate('Otp', {mobileNumber});
   };
  
+
+  if (loading) {
+    return <ScreenLoader message="Sending OTP..." />;
+  }
 
   return (
     <View style={styles.container}>

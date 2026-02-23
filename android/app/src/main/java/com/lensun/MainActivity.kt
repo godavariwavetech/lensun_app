@@ -1,4 +1,4 @@
-package com.lensun
+package com.lensun.user
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

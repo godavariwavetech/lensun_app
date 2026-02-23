@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -27,13 +27,24 @@ const Splash = ({  }) => {
           width: '100%',
         }}
       >
-        <Text style={styles.brand}>LenSun</Text>
-        <Text style={styles.subtitle}>Login with your mobile number</Text>
+        <Image style={{
+
+          width: 200,
+          height: 80,
+          justifyContent:'center',
+          alignItems:'center',
+          alignContent:'center',
+          opacity: 1,
+          top:400,
+          zIndex:100
+
+        }} source={require('../assets/Logo.png')}/>
+        {/* <Text style={styles.subtitle}>Login with your mobile number</Text>
 
         <Text style={styles.subtitle1}>
           Fresh Groceries & Tasty Bites,{'\n'}
           Delivered Fast!
-        </Text>
+        </Text> */}
       </View>
     </View>
   );

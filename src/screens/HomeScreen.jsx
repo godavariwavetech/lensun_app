@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,60 +14,107 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchCategories, UpdatingCategoryId } from '../redux/categorySlice';
 import { useNavigation } from '@react-navigation/native';
 import { getCustomerAddresses } from '../redux/addressSlice';
-
+import SkeletonLoader from '../components/SkeletonLoader';
+import { fetchSubCategories } from '../redux/subcategorySlice';
 
 const HomeScreen = () => {
-      const {addressList, loading: addressLoading, error: addressError, selectedAddress: reduxSelectedAddress} = useSelector(state => state.address);
-  
-   
-    const navigation=useNavigation()
-    const dispatch=useDispatch()
-    const customer = useSelector(state => state.Auth?.customer);
-    const customerId = customer?.id || customer?.customer_id;
-      const MainCategories = useSelector(state => state?.category?.categories
-        
-);
+  const navigation = useNavigation();
+  const dispatch = useDispatch();
 
-      console.log(MainCategories,'****************')
-      useEffect(()=>{
-            dispatch(fetchCategories());
-            if (customerId) {
-              dispatch(getCustomerAddresses(customerId));
-            }
-      },[dispatch, customerId])
-    
-  const renderItem = ({ item }) => (
-    
-    <TouchableOpacity 
-    onPress={()=>{
-        dispatch(UpdatingCategoryId(item.id))
-        navigation.navigate('BottomTabs')
-        
-    }}
-    
-    style={styles.card}>
-      <View style={styles.cardContent}>
-        <Text style={styles.cardTitle}>{item.category_name}</Text>
-        {/* <Text style={styles.cardSubtitle}>{item.subtitle}</Text> */}
+  /* ---------------- REDUX SELECTORS ---------------- */
 
-        <View style={styles.offerBadge}>
-          <Text style={styles.offerText}>Up to 50% OFF</Text>
-        </View>
-
-        <Image source={{ uri: item.category_image }} style={styles.cardImage} />
-      </View>
-    </TouchableOpacity>
+  const { selectedAddress: reduxSelectedAddress } = useSelector(
+    state => state.address || {}
   );
+
+  const customer = useSelector(state => state?.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+
+  const MainCategories = useSelector(
+    state => state?.category?.categories || []
+  );
+  console.log(MainCategories,'>>>>>>>>>>>>>>>.')
+  const categoriesLoading = useSelector(state => state?.category?.loading);
+
+  /* ---------------- EFFECT ---------------- */
+
+  useEffect(() => {
+    dispatch(fetchCategories());
+
+    if (customerId) {
+      dispatch(getCustomerAddresses(customerId));
+    }
+  }, [dispatch, customerId]);
+
+  /* ---------------- RENDER ITEM ---------------- */
+
+  const renderItem = useCallback(({ item }) => {
+    if (!item) return null;
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => {
+          dispatch(UpdatingCategoryId(item?.id));
+          // dispatch(fetchSubCategories(item?.id))
+          navigation.navigate('BottomTabs');
+        }}
+        style={styles.card}
+      >
+        <View style={styles.cardContent}>
+          <Text style={styles.cardTitle}>
+            {item?.category_name || 'Category'}
+          </Text>
+
+          <Text style={styles.cardSubtitle}>
+            {item?.category_tag_name || ''}
+          </Text>
+
+          {item?.category_offer ? (
+            <View style={styles.offerBadge}>
+              <Text style={styles.offerText}>
+                {item?.category_offer}
+              </Text>
+            </View>
+          ) : null}
+
+          <Image
+            source={{ uri: item?.category_image }}
+            style={styles.cardImage}
+          />
+        </View>
+      </TouchableOpacity>
+    );
+  }, [dispatch, navigation]);
+
+  /* ---------------- UI ---------------- */
+
+  if (categoriesLoading && (!MainCategories || MainCategories.length === 0)) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header} />
+        <View style={styles.searchBox} />
+        <SkeletonLoader type="categoryGrid" count={6} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
+      
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.deliverText}>
-          Deliver to <Text style={styles.bold}>{reduxSelectedAddress?.address_type}</Text>{' '}
+          Deliver to{' '}
+          <Text style={styles.bold}>
+            {reduxSelectedAddress?.address_type || 'Home'}
+          </Text>{' '}
           <Ionicons name="chevron-down" size={16} />
         </Text>
-        <Text style={styles.address}>{reduxSelectedAddress?.full_address}</Text>
+
+        <Text style={styles.address}>
+          {reduxSelectedAddress?.full_address || 'Select Address'}
+        </Text>
       </View>
 
       {/* Search */}
@@ -83,7 +130,10 @@ const HomeScreen = () => {
       {/* Grid */}
       <FlatList
         data={MainCategories}
-        keyExtractor={item => item.id}
+        extraData={MainCategories}
+        keyExtractor={(item, index) =>
+          item?.id?.toString() || index.toString()
+        }
         renderItem={renderItem}
         numColumns={2}
         columnWrapperStyle={{ justifyContent: 'space-between' }}
@@ -95,13 +145,15 @@ const HomeScreen = () => {
 };
 
 export default HomeScreen;
+
+/* ---------------- STYLES ---------------- */
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFF5F5',
     paddingHorizontal: 16,
-    padding:25,
-   
+    paddingTop: 25,
   },
 
   header: {
@@ -146,12 +198,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     borderRadius: 20,
     marginBottom: 16,
+    marginTop: 30,
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
-    marginTop:30
   },
 
   cardContent: {

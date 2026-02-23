@@ -100,22 +100,35 @@ export const AuthSlice = createSlice({
   reducers: {
     actionLogout: state => {
       state.token = null;
+      state.customer = null;
     },
     actionLogin: state => {
       state.token = 'sampletoken';
     },
     setMobile:(state,action)=>{
       state.mobile=action.payload
-    }
+    },
+    updateCustomer: (state, action) => {
+      // Update customer data when profile is updated
+      if (state.customer) {
+        state.customer = {
+          ...state.customer,
+          ...action.payload,
+        };
+      }
+    },
   },
   extraReducers: builder => {
     builder.addCase(requestLoginOtp.pending, (state) => {
+      state.loading = true;
       state.message = null;
     });
     builder.addCase(requestLoginOtp.fulfilled, (state, action) => {
+      state.loading = false;
       state.message = null;
     });
     builder.addCase(requestLoginOtp.rejected, (state) => {
+      state.loading = false;
       state.message = 'Please try again!';
     })
           .addCase(customerLogin.pending, (state) => {
@@ -159,7 +172,8 @@ export const AuthSlice = createSlice({
 export const {
   actionLogout,
   actionLogin,
-  setMobile
+  setMobile,
+  updateCustomer,
 } = AuthSlice.actions;
 
 export default AuthSlice.reducer;

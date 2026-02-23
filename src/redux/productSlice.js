@@ -4,12 +4,13 @@ import api from '../utils/api';
 /* 🔹 FETCH PRODUCTS */
 export const fetchProducts = createAsyncThunk(
   'products/fetchProducts',
-  async ({ categoryId, subCategoryId }, { rejectWithValue }) => {
+  async ({ categoryId, subCategoryId,itemids="" }, { rejectWithValue }) => {
     console.log(categoryId, subCategoryId,"dataaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
     try {
       const response = await api.post('/public_app/getitemslist', {
         category_id: categoryId,
         sub_category_id: subCategoryId,
+        item_ids:itemids
       });
 
       return response.data; // { status: 200, data: [...] }

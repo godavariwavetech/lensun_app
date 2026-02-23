@@ -1,5 +1,5 @@
-import {useNavigation} from '@react-navigation/native';
-import React from 'react';
+import {useNavigation, CommonActions} from '@react-navigation/native';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -8,130 +8,234 @@ import {
   ScrollView,
   Image,
   StatusBar,
+  Linking,
+  Modal,
+  Alert,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import {useSelector, useDispatch} from 'react-redux';
+import LinearGradient from 'react-native-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {actionLogout} from '../redux/reducers/auth';
+import {getProfile} from '../redux/profileSlice';
+
+const GREEN = '#138A36';
 
 const Profile = () => {
   const navigation = useNavigation();
+  const dispatch = useDispatch();
+  const [settingsVisible, setSettingsVisible] = useState(false);
 
-  /* ===================== HANDLER ===================== */
-  const handleNavigate = screen => {
-    navigation.navigate(screen);
+  /* ===================== REDUX STATE ===================== */
+  const profileUser = useSelector(state => state.profile?.user);
+  const authCustomer = useSelector(state => state.Auth?.customer);
+  const {mobile} = useSelector(state => state.Auth);
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+
+  const customerData = profileUser || authCustomer;
+
+  const customerName = customerData?.customer_name || 'Name';
+
+  const customerEmail =
+    customerData?.customer_email || customerData?.email || 'sachin@gmail.com';
+
+  const customerMobile =
+    customerData?.customer_mobile_number || mobile || '9965841257';
+
+  const profileImage = customerData?.profile_image || null;
+
+  const displayText = `+91 ${customerMobile} | ${customerEmail}`;
+
+  //  const getProfile=useSelector(state=>state?.profile)
+  //   console.log(getProfile,">>>>>>>>>>>>>>>>>>>>>>>>>>pppppppprrrrrrrrr")
+
+  /* ===================== LOGOUT ===================== */
+  const handleLogout = async () => {
+    setSettingsVisible(false);
+    await AsyncStorage.clear();
+    dispatch(actionLogout());
+
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{name: 'Login'}],
+      }),
+    );
   };
 
-  /* ===================== RENDER ITEM ===================== */
+  useEffect(() => {
+    dispatch(getProfile(customerId));
+  }, [customerId, dispatch]);
+
+  /* ===================== DELETE ACCOUNT ===================== */
+  const handleDeleteAccount = () => {
+    setSettingsVisible(false);
+
+    Alert.alert(
+      'Delete Account',
+      'Are you sure you want to delete your account?',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await AsyncStorage.clear();
+            dispatch(clearState());
+            navigation.dispatch(
+              CommonActions.reset({
+                index: 0,
+                routes: [{name: 'Login'}],
+              }),
+            );
+          },
+        },
+      ],
+    );
+  };
+
+  /* ===================== NAVIGATION ITEM ===================== */
   const renderItem = (icon, title, onPress) => (
     <TouchableOpacity style={styles.item} onPress={onPress}>
       <View style={styles.itemLeft}>
-        <View style={styles.iconWrap}>
-          <Icon name={icon} size={18} color="#C96A1B" />
-        </View>
+        <Icon name={icon} size={20} color={GREEN} />
         <Text style={styles.itemText}>{title}</Text>
       </View>
-      <Icon name="chevron-forward" size={18} color="#C96A1B" />
+      <Icon name="chevron-forward" size={18} color={GREEN} />
     </TouchableOpacity>
   );
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="light-content" backgroundColor="#C96A1B" />
+    <>
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <StatusBar barStyle="light-content" backgroundColor="#0E8F2D" />
 
-      {/* ===================== HEADER ===================== */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => navigation.goBack()}>
-          <Icon name="arrow-back" size={22} color="#fff" />
-        </TouchableOpacity>
+        {/* ===================== HEADER ===================== */}
+        <LinearGradient
+          colors={['#A7DFB0', '#61C570', '#00A218']}
+          start={{x: 0, y: 0}}
+          end={{x: 0, y: 1}}
+          style={styles.header}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}>
+            <Icon name="arrow-back" size={22} color="#fff" />
+          </TouchableOpacity>
 
-        <View style={styles.headerContent}>
-          <View style={{flex: 1}}>
-            <Text style={styles.name}>Sarath</Text>
-            <Text style={styles.subText}>
-              +91 9505376423 | sarath@gmail.com
-            </Text>
+          <View style={styles.headerContent}>
+            <View style={{flex: 1}}>
+              <Text style={styles.name}>{customerName}</Text>
+              <Text style={styles.subText}>{displayText}</Text>
+            </View>
 
-            <TouchableOpacity
-              style={styles.editRow}
-              onPress={() => navigation.navigate('EditProfile')}>
-              <Text style={styles.editText}>Edit Profile</Text>
-              <Icon name="chevron-forward" size={14} color="#fff" />
-            </TouchableOpacity>
+            <View style={styles.avatarWrapper}>
+              <Image
+                source={
+                  profileImage
+                    ? {uri: profileImage}
+                    : require('../assets/avatar.png')
+                }
+                style={styles.avatar}
+              />
+            </View>
           </View>
+        </LinearGradient>
 
-          <Image
-            source={require('../assets/sarath.jpeg')}
-            style={styles.avatar}
-          />
+        {/* ===================== GENERAL ===================== */}
+        <Text style={styles.sectionTitle}>General</Text>
+        <View style={styles.card}>
+          {renderItem('person-outline', 'My Account', () =>
+            navigation.navigate('ProfileScreen'),
+          )}
+          {renderItem('cube-outline', 'My Orders', () =>
+            navigation.navigate('Myorders'),
+          )}
+          {renderItem('bookmark-outline', 'Saved Lists', () =>
+            navigation.navigate('savedList'),
+          )}
+          {renderItem('heart-outline', 'Wishlist', () =>
+            navigation.navigate('WishList'),
+          )}
+          {renderItem('location-outline', 'Address', () =>
+            navigation.navigate('AddressList'),
+          )}
         </View>
-      </View>
 
-      {/* ===================== GENERAL ===================== */}
-      <Text style={styles.sectionTitle}>General</Text>
-      <View style={styles.card}>
-        {renderItem('person-outline', 'My Account', () =>
-          handleNavigate('Page'),
-        )}
-        {renderItem('bookmark-outline', 'Saved Lists', () =>
-          handleNavigate('Myorders'),
-        )}
-        {renderItem('location-outline', 'Address', () =>
-          handleNavigate('AddressList'),
-        )}
-        {renderItem('cube-outline', 'My Orders', () =>
-          handleNavigate('Myorders'),
-        )}
-      </View>
+        {/* ===================== HELP & SUPPORT ===================== */}
+        <Text style={styles.sectionTitle}>Help & Support</Text>
+        <View style={styles.card}>
+          {renderItem('headset-outline', 'Help & Support', () =>
+            navigation.navigate('support'),
+          )}
+          {renderItem('information-circle-outline', 'About Us', () =>
+            Linking.openURL('https://lensun.in/about'),
+          )}
+          {renderItem('document-text-outline', 'Terms & Conditions', () =>
+            Linking.openURL('https://lensun.in/terms'),
+          )}
+          {renderItem('shield-checkmark-outline', 'Privacy Policy', () =>
+            Linking.openURL('https://lensun.in/privacypolicy'),
+          )}
+          {renderItem('settings-outline', 'Settings', () =>
+            setSettingsVisible(true),
+          )}
+        </View>
 
-      {/* ===================== EARNINGS ===================== */}
-      {/* <Text style={styles.sectionTitle}>Earnings</Text>
-      <View style={styles.card}>
-        {renderItem('gift-outline', 'Refer & Earn', () =>
-          handleNavigate('Myorders'),
-        )}
-      </View> */}
+        <View style={{height: 40}} />
+      </ScrollView>
 
-      {/* ===================== HELP & SUPPORT ===================== */}
-      <Text style={styles.sectionTitle}>Help & Support</Text>
-      <View style={styles.card}>
-        {renderItem('headset-outline', 'Help & Support', () =>
-          handleNavigate('Myorders'),
-        )}
-        {renderItem('information-circle-outline', 'About Us', () =>
-          handleNavigate('Myorders'),
-        )}
-        {renderItem('document-text-outline', 'Terms & Conditions', () =>
-          handleNavigate('Myorders'),
-        )}
-        {renderItem('shield-checkmark-outline', 'Privacy Policy', () =>
-          handleNavigate('Myorders'),
-        )}
-        {renderItem('refresh-outline', 'Refund Policy', () =>
-          handleNavigate('Myorders'),
-        )}
-      </View>
+      {/* ===================== BOTTOM SHEET MODAL ===================== */}
+      <Modal
+        transparent
+        animationType="slide"
+        visible={settingsVisible}
+        onRequestClose={() => setSettingsVisible(false)}>
+        <TouchableWithoutFeedback onPress={() => setSettingsVisible(false)}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.bottomSheet}>
+                <View style={styles.dragBar} />
 
-      <View style={{height: 30}} />
-    </ScrollView>
+                <TouchableOpacity
+                  style={styles.logoutBtn}
+                  onPress={handleLogout}>
+                  <Icon name="log-out-outline" size={20} color="#FF0000" />
+                  <Text style={styles.logoutText}>Logout</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={handleDeleteAccount}>
+                  <Icon name="trash-outline" size={20} color="#fff" />
+                  <Text style={styles.deleteText}>Delete Account</Text>
+                </TouchableOpacity>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+    </>
   );
 };
 
 export default Profile;
 
 /* ===================== STYLES ===================== */
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F6F6',
+    backgroundColor: '#F4F4F4',
   },
 
   header: {
-    backgroundColor: '#C96A1B',
     paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 25,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    paddingTop: 45,
+    paddingBottom: 30,
+    borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,
   },
 
   backBtn: {
@@ -150,35 +254,31 @@ const styles = StyleSheet.create({
   },
 
   subText: {
-    color: '#F2E3D8',
+    color: '#E8F5E9',
     fontSize: 13,
     marginVertical: 4,
   },
 
-  editRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-
-  editText: {
-    color: '#fff',
-    fontSize: 13,
-    marginRight: 4,
+  avatarWrapper: {
+    width: 95,
+    height: 95,
+    borderRadius: 50,
+    backgroundColor: '#fff',
+    padding: 4,
+    marginLeft: 12,
   },
 
   avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    marginLeft: 12,
+    width: '100%',
+    height: '100%',
+    borderRadius: 50,
   },
 
   sectionTitle: {
     marginTop: 20,
     marginBottom: 8,
     marginHorizontal: 16,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#333',
   },
@@ -188,7 +288,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#F0C29B',
+    borderColor: GREEN,
     overflow: 'hidden',
   },
 
@@ -196,29 +296,77 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
+    padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#F2E0CF',
+    borderBottomColor: '#E8F5E9',
   },
 
   itemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-
-  iconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFF3E8',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
+    gap: 14,
   },
 
   itemText: {
     fontSize: 15,
-    color: '#333',
+    color: '#222',
     fontWeight: '500',
+  },
+
+  /* ===== Bottom Sheet ===== */
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+
+  bottomSheet: {
+    backgroundColor: '#fff',
+    padding: 20,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+  },
+
+  dragBar: {
+    width: 50,
+    height: 5,
+    backgroundColor: '#ccc',
+    borderRadius: 5,
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F2DADA',
+    paddingVertical: 15,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FF2D2D',
+    paddingVertical: 15,
+    borderRadius: 12,
+  },
+
+  logoutText: {
+    color: '#FF0000',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+
+  deleteText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });

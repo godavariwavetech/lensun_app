@@ -12,15 +12,17 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const { width, height } = Dimensions.get('window');
+let timeoutId=null
 
 const Page = () => {
 
 
     const LoginDetails=useSelector(state=>state?.Auth.customer);
     const { rehydrated } = useSelector(state => state.Auth._persist);
-    // console.log(LoginDetails,"[[[[[[------------------sssssssssssss------------------------------")
+    console.log(rehydrated,"[[[[[[------------------sssssssssssss------------------------------")
   
     useEffect(() => {
       // const timer = setTimeout(() => {
@@ -30,7 +32,7 @@ const Page = () => {
   
       if (rehydrated) {
         console.log(LoginDetails,">>>>>>>>>>>>>>>>>>LoginDetails")
-        setTimeout(() => {
+       timeoutId= setTimeout(() => {
           if (LoginDetails) {
             navigation.replace('HomeScreen');
           }
@@ -38,19 +40,35 @@ const Page = () => {
         navigation.replace('Login'); 
   
           }
-        }, 500);
+        }, 2000);
       }
   
   
       
-    }, [rehydrated,LoginDetails]);
+    }, [rehydrated]);
   const screens = useSelector(state => state?.onboarding?.screens || []);
+  const onboardingLoading = useSelector(state => state?.onboarding?.loading);
   const navigation = useNavigation();
   const dispatch = useDispatch();
 
   useEffect(() => {
     dispatch(fetchOnboardingScreens());
   }, []);
+
+  if (!rehydrated) {
+    return (
+      <View style={styles.container}>
+        <SkeletonLoader type="onboarding" />
+      </View>
+    );
+  }
+  if (onboardingLoading && (!screens || screens.length === 0)) {
+    return (
+      <View style={styles.container}>
+        <SkeletonLoader type="onboarding" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -65,7 +83,14 @@ const Page = () => {
         {/* HEADER */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => navigation.navigate('Home')}
+          onPress={()=>{
+            if(LoginDetails){
+              navigation.navigate('HomeScreen')
+            }
+            else{
+              navigation.navigate('Login')
+            }
+          }}
             style={styles.skipBtn}
           >
             <Text style={styles.skipText}>Skip</Text>
@@ -108,7 +133,16 @@ const Page = () => {
   {/* NEXT BUTTON */}
   <TouchableOpacity
     style={styles.nextBtn}
-    onPress={() => navigation.navigate('Login')}
+    onPress={()=>{
+      clearTimeout(timeoutId)
+      if(LoginDetails){
+        navigation.navigate('HomeScreen')
+      }
+      else{
+        navigation.navigate('Login')
+      }
+    }}
+
   >
     <Text style={styles.nextText}>Next</Text>
   </TouchableOpacity>
@@ -126,6 +160,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+    marginTop:-22
+
   },
 
   bgImage: {
@@ -144,13 +180,16 @@ const styles = StyleSheet.create({
   },
 
   skipBtn: {
-    flexDirection: 'row',
+      flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 6,
     elevation: 5,
+    position:'absolute',
+    left:110,
+    top:60
   },
 
   skipText: {

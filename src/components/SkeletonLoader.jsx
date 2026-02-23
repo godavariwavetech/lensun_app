@@ -1,23 +1,161 @@
 import React from 'react';
-import {View, StyleSheet} from 'react-native';
+import {View, StyleSheet, Dimensions} from 'react-native';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
+
+// Themed skeleton colors: soft gray base + smooth shimmer
+const SKELETON_BG = '#E8ECF0';
+const SKELETON_HIGHLIGHT = '#F2F5F8';
+const SKELETON_SPEED = 1000;
+
+const skeletonProps = {
+  backgroundColor: SKELETON_BG,
+  highlightColor: SKELETON_HIGHLIGHT,
+  speed: SKELETON_SPEED,
+};
+
 /**
- * Universal Skeleton Loader Component
- * 
- * @param {string} type - Type of skeleton: 'category', 'subcategory', 'productCard', 
- *                        'productList', 'searchItem', 'banner', 'sidebarCategory'
+ * Universal Skeleton Loader – use with: loading ? <SkeletonLoader type="..." /> : <RealContent />
+ * - Show only when API/data loading (use Redux loading state).
+ * - Replace only the content area; keep headers, tabs, and layout structure.
+ * - Skeleton dimensions match real components (responsive) to prevent layout shift.
+ *
+ * @param {string} type - Type of skeleton: 'category', 'subcategory', 'productCard',
+ *                        'productList', 'searchItem', 'banner', 'homeBanner', 'sidebarCategory',
+ *                        'orderCard', 'couponCard', 'productDetail', 'categoryGrid', 'onboarding'
  * @param {number} count - Number of skeleton items to render (default: 3)
  * @param {object} style - Additional styles to apply
  */
 const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
   const renderSkeleton = () => {
     switch (type) {
+      case 'orderCard':
+        return (
+          <View style={[styles.orderCardContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={14} {...skeletonProps}>
+                <View style={styles.orderCard}>
+                  <View style={styles.orderCardImage} />
+                  <View style={styles.orderCardContent}>
+                    <View style={styles.orderCardLabel} />
+                    <View style={styles.orderCardId} />
+                    <View style={styles.orderCardStatus} />
+                    <View style={styles.orderCardMetaRow}>
+                      <View style={styles.orderCardMeta} />
+                      <View style={styles.orderCardMeta} />
+                    </View>
+                    <View style={styles.orderCardButtonRow}>
+                      <View style={styles.orderCardBtn} />
+                      <View style={styles.orderCardBtn} />
+                    </View>
+                  </View>
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
+      case 'couponCard':
+        return (
+          <View style={[styles.couponCardContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={12} {...skeletonProps}>
+                <View style={styles.couponCard}>
+                  <View style={styles.couponCardIcon} />
+                  <View style={styles.couponCardContent}>
+                    <View style={styles.couponCardLine1} />
+                    <View style={styles.couponCardLine2} />
+                    <View style={styles.couponCardLine3} />
+                  </View>
+                  <View style={styles.couponCardButton} />
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
+      case 'productDetail':
+        return (
+          <View style={[styles.productDetailContainer, style]}>
+            <SkeletonPlaceholder borderRadius={0} {...skeletonProps}>
+              <View style={styles.productDetailImage} />
+              <View style={styles.productDetailTitle} />
+              <View style={styles.productDetailMetaRow}>
+                <View style={styles.productDetailMeta} />
+                <View style={styles.productDetailMeta} />
+              </View>
+              <View style={styles.productDetailPriceRow}>
+                <View style={styles.productDetailPrice} />
+                <View style={styles.productDetailMrp} />
+              </View>
+              <View style={styles.productDetailDesc} />
+              <View style={styles.productDetailDesc} />
+              <View style={styles.productDetailDescShort} />
+            </SkeletonPlaceholder>
+          </View>
+        );
+
+      case 'categoryGrid':
+        return (
+          <View style={[styles.categoryGridContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={20} {...skeletonProps}>
+                <View style={styles.categoryGridCard}>
+                  <View style={styles.categoryGridImage} />
+                  <View style={styles.categoryGridTitle} />
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
+      case 'cart':
+        return (
+          <View style={[styles.cartContainer, style]}>
+            <SkeletonPlaceholder borderRadius={12} {...skeletonProps}>
+              <View style={styles.cartAddressBlock} />
+            </SkeletonPlaceholder>
+            <View style={{paddingHorizontal: 16, marginTop: 12}}>
+              {Array.from({length: Math.min(count, 4)}).map((_, index) => (
+                <SkeletonPlaceholder key={index} borderRadius={14} {...skeletonProps}>
+                  <View style={styles.cartItemRow}>
+                    <View style={styles.cartItemImage} />
+                    <View style={styles.cartItemContent}>
+                      <View style={styles.cartItemTitle} />
+                      <View style={styles.cartItemPrice} />
+                      <View style={styles.cartItemQty} />
+                    </View>
+                  </View>
+                </SkeletonPlaceholder>
+              ))}
+            </View>
+          </View>
+        );
+
+      case 'addressList':
+        return (
+          <View style={[styles.addressListContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={14} {...skeletonProps}>
+                <View style={styles.addressListCard}>
+                  <View style={styles.addressListIcon} />
+                  <View style={styles.addressListContent}>
+                    <View style={styles.addressListTitle} />
+                    <View style={styles.addressListLine} />
+                    <View style={styles.addressListLineShort} />
+                  </View>
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
       case 'category':
         return (
           <View style={[styles.categoryContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={12}>
+              <SkeletonPlaceholder key={index} borderRadius={12} {...skeletonProps}>
                 <View style={styles.categoryItem}>
                   <View style={styles.categoryIcon} />
                   <View style={styles.categoryLabel} />
@@ -31,7 +169,7 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
         return (
           <View style={[styles.subcategoryContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={16}>
+              <SkeletonPlaceholder key={index} borderRadius={16} {...skeletonProps}>
                 <View style={styles.subcategoryCard}>
                   <View style={styles.subcategoryImage} />
                   <View style={styles.subcategoryText} />
@@ -45,7 +183,7 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
         return (
           <View style={[styles.productCardContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={18}>
+              <SkeletonPlaceholder key={index} borderRadius={18} {...skeletonProps}>
                 <View style={styles.productCard}>
                   <View style={styles.discountBadge} />
                   <View style={styles.productImage} />
@@ -61,29 +199,41 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
           </View>
         );
 
-      case 'productList':
+      case 'productList': {
+        const rows = [];
+        for (let r = 0; r < count; r += 2) {
+          const rowItems = [r, r + 1].filter(i => i < count);
+          rows.push(
+            <View key={r} style={styles.productListRow}>
+              {rowItems.map(index => (
+                <View key={index} style={styles.productListCardWrap}>
+                  <SkeletonPlaceholder borderRadius={16} {...skeletonProps}>
+                    <View style={styles.productListItem}>
+                      <View style={styles.productListImage} />
+                      <View style={styles.productListContent}>
+                        <View style={styles.productListName} />
+                        <View style={styles.productListPrice} />
+                        <View style={styles.productListButton} />
+                      </View>
+                    </View>
+                  </SkeletonPlaceholder>
+                </View>
+              ))}
+            </View>
+          );
+        }
         return (
           <View style={[styles.productListContainer, style]}>
-            {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={18}>
-                <View style={styles.productListItem}>
-                  <View style={styles.productListImage} />
-                  <View style={styles.productListContent}>
-                    <View style={styles.productListName} />
-                    <View style={styles.productListPrice} />
-                    <View style={styles.productListButton} />
-                  </View>
-                </View>
-              </SkeletonPlaceholder>
-            ))}
+            {rows}
           </View>
         );
+      }
 
       case 'searchItem':
         return (
           <View style={[styles.searchContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={16}>
+              <SkeletonPlaceholder key={index} borderRadius={16} {...skeletonProps}>
                 <View style={styles.searchCard}>
                   <View style={styles.searchImage} />
                   <View style={styles.searchContent}>
@@ -102,7 +252,7 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
 
       case 'banner':
         return (
-          <SkeletonPlaceholder borderRadius={12}>
+          <SkeletonPlaceholder borderRadius={12} {...skeletonProps}>
             <View style={[styles.banner, style]}>
               <View style={styles.bannerLeft}>
                 <View style={styles.bannerText1} />
@@ -121,11 +271,29 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
           </SkeletonPlaceholder>
         );
 
+      case 'homeBanner':
+        return (
+          <View style={[styles.homeBannerWrapper, style]}>
+            <SkeletonPlaceholder borderRadius={0} {...skeletonProps}>
+              <View style={styles.homeBannerDeliver} />
+              <View style={styles.homeBannerImageBlock} />
+              <View style={styles.homeBannerCategoryBar}>
+                {[1, 2, 3, 4].map(i => (
+                  <View key={i} style={styles.homeBannerCategoryBtn}>
+                    <View style={styles.homeBannerCategoryIcon} />
+                    <View style={styles.homeBannerCategoryLabel} />
+                  </View>
+                ))}
+              </View>
+            </SkeletonPlaceholder>
+          </View>
+        );
+
       case 'sidebarCategory':
         return (
           <View style={[styles.sidebarContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={14}>
+              <SkeletonPlaceholder key={index} borderRadius={14} {...skeletonProps}>
                 <View style={styles.sidebarItem}>
                   <View style={styles.sidebarIcon} />
                   <View style={styles.sidebarText} />
@@ -135,11 +303,33 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
           </View>
         );
 
+      case 'onboarding':
+        return (
+          <View style={[styles.onboardingContainer, style]}>
+            <SkeletonPlaceholder borderRadius={0} {...skeletonProps}>
+              <View style={styles.onboardingHeader}>
+                <View style={styles.onboardingSkipBtn} />
+              </View>
+              <View style={styles.onboardingImageBlock} />
+              <View style={styles.onboardingContent}>
+                <View style={styles.onboardingTitle} />
+                <View style={styles.onboardingSubtitle1} />
+                <View style={styles.onboardingSubtitle2} />
+                <View style={styles.onboardingSubtitle3} />
+              </View>
+              <View style={styles.onboardingFooter}>
+                <View style={styles.onboardingDots} />
+                <View style={styles.onboardingNextBtn} />
+              </View>
+            </SkeletonPlaceholder>
+          </View>
+        );
+
       default:
         return (
           <View style={[styles.defaultContainer, style]}>
             {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={8}>
+              <SkeletonPlaceholder key={index} borderRadius={8} {...skeletonProps}>
                 <View style={styles.defaultItem} />
               </SkeletonPlaceholder>
             ))}
@@ -164,9 +354,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   categoryIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: Math.max(22, SCREEN_WIDTH * 0.055),
+    height: Math.max(22, SCREEN_WIDTH * 0.055),
+    borderRadius: Math.max(11, SCREEN_WIDTH * 0.028),
     marginBottom: 4,
   },
   categoryLabel: {
@@ -176,7 +366,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Subcategory (Grid)
+  // Subcategory (Grid) – match Home subcategory card
   subcategoryContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -184,11 +374,11 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   subcategoryCard: {
-    width: '30%',
+    width: '31%',
     backgroundColor: '#FFF5EA',
     borderRadius: 16,
     alignItems: 'center',
-    padding: 10,
+    padding: SCREEN_WIDTH * 0.02,
     marginBottom: 12,
   },
   subcategoryImage: {
@@ -204,13 +394,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 
-  // Product Card (Horizontal Scroll)
+  // Product Card (Horizontal Scroll) – match Home trendingCard
   productCardContainer: {
     flexDirection: 'row',
     paddingHorizontal: 0,
   },
   productCard: {
-    width: 160,
+    width: Math.max(150, SCREEN_WIDTH * 0.45),
     backgroundColor: '#fff',
     borderRadius: 18,
     padding: 12,
@@ -225,8 +415,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   productImage: {
-    width: 110,
-    height: 110,
+    width: '100%',
+    height: SCREEN_WIDTH * 0.42,
     borderRadius: 8,
     alignSelf: 'center',
     marginTop: 10,
@@ -260,29 +450,40 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
 
-  // Product List (Grid - 2 columns)
+  // Product List (Grid) – 2 columns per row, match ProductsScreen FlatList numColumns={2}
   productListContainer: {
     flex: 1,
     paddingHorizontal: 6,
+    paddingBottom: 20,
+  },
+  productListRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  productListCardWrap: {
+    width: '48%',
   },
   productListItem: {
-    flex: 1,
+    width: '100%',
     backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 12,
-    margin: 6,
-    flexDirection: 'row',
+    borderRadius: 16,
+    padding: 15,
+    flexDirection: 'column',
     elevation: 4,
   },
   productListImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 8,
-    marginRight: 12,
+    width: 132,
+    height: 140,
+    borderRadius: 12,
+    marginLeft: -12,
+    marginTop: -15,
+    alignSelf: 'flex-start',
   },
   productListContent: {
     flex: 1,
     justifyContent: 'space-between',
+    marginTop: 10,
   },
   productListName: {
     width: '80%',
@@ -297,7 +498,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   productListButton: {
-    width: 80,
+    width: 34,
     height: 34,
     borderRadius: 10,
   },
@@ -352,8 +553,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
 
-  // Banner
+  // Banner – match Home banner area (full width, image ~400x300 feel)
   banner: {
+    width: SCREEN_WIDTH,
+    minHeight: Math.min(300, SCREEN_HEIGHT * 0.28),
     backgroundColor: '#e78412',
     padding: 25,
     flexDirection: 'row',
@@ -393,8 +596,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   bannerImage: {
-    width: 100,
-    height: 120,
+    width: Math.min(120, SCREEN_WIDTH * 0.28),
+    height: Math.min(180, SCREEN_HEIGHT * 0.22),
     borderRadius: 8,
     marginHorizontal: 10,
   },
@@ -419,7 +622,51 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
 
-  // Sidebar Category
+  // Home banner – exact match to Home.jsx (deliver + image + category bar)
+  homeBannerWrapper: {
+    width: SCREEN_WIDTH,
+    overflow: 'hidden',
+  },
+  homeBannerDeliver: {
+    width: SCREEN_WIDTH,
+    paddingHorizontal: SCREEN_WIDTH * 0.05,
+    paddingTop: SCREEN_HEIGHT * 0.01,
+    paddingBottom: 8,
+    height: 52,
+  },
+  homeBannerImageBlock: {
+    width: SCREEN_WIDTH,
+    height: 300,
+    borderRadius: 12,
+    marginHorizontal: 0,
+  },
+  homeBannerCategoryBar: {
+    flexDirection: 'row',
+    width: SCREEN_WIDTH,
+    paddingVertical: 10,
+    paddingHorizontal: 0,
+    justifyContent: 'space-between',
+  },
+  homeBannerCategoryBtn: {
+    flex: 1,
+    minWidth: SCREEN_WIDTH * 0.25,
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  homeBannerCategoryIcon: {
+    width: Math.max(22, SCREEN_WIDTH * 0.055),
+    height: Math.max(22, SCREEN_WIDTH * 0.055),
+    borderRadius: Math.max(11, SCREEN_WIDTH * 0.028),
+    marginBottom: 4,
+  },
+  homeBannerCategoryLabel: {
+    width: 50,
+    height: 12,
+    borderRadius: 6,
+    marginTop: 4,
+  },
+
+  // Sidebar Category – match ProductsScreen sidebar 90px, icon 46x46
   sidebarContainer: {
     width: 90,
     marginRight: 10,
@@ -432,15 +679,368 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
   },
   sidebarIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     marginBottom: 6,
   },
   sidebarText: {
     width: 60,
     height: 12,
     borderRadius: 6,
+  },
+
+  // Order Card (My Orders)
+  orderCardContainer: {
+    padding: 16,
+    paddingTop: 8,
+  },
+  orderCard: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
+    elevation: 3,
+  },
+  orderCardImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 10,
+    marginRight: 12,
+  },
+  orderCardContent: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  orderCardLabel: {
+    width: 50,
+    height: 10,
+    borderRadius: 5,
+    marginBottom: 4,
+  },
+  orderCardId: {
+    width: 80,
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 8,
+  },
+  orderCardStatus: {
+    width: 70,
+    height: 22,
+    borderRadius: 11,
+    marginBottom: 8,
+  },
+  orderCardMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  orderCardMeta: {
+    width: 60,
+    height: 12,
+    borderRadius: 6,
+  },
+  orderCardButtonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  orderCardBtn: {
+    width: 70,
+    height: 20,
+    borderRadius: 6,
+  },
+
+  // Coupon Card
+  couponCardContainer: {
+    padding: 16,
+  },
+  couponCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 12,
+    elevation: 2,
+  },
+  couponCardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  couponCardContent: {
+    flex: 1,
+  },
+  couponCardLine1: {
+    width: '75%',
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 8,
+  },
+  couponCardLine2: {
+    width: '90%',
+    height: 12,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  couponCardLine3: {
+    width: 100,
+    height: 10,
+    borderRadius: 5,
+  },
+  couponCardButton: {
+    width: 56,
+    height: 32,
+    borderRadius: 8,
+    marginLeft: 10,
+  },
+
+  // Product Detail – match ProductDetails imageContainer height 300
+  productDetailContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  productDetailImage: {
+    width: '100%',
+    height: 300,
+    borderRadius: 0,
+  },
+  productDetailTitle: {
+    width: '85%',
+    height: 22,
+    borderRadius: 11,
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 12,
+  },
+  productDetailMetaRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    gap: 24,
+  },
+  productDetailMeta: {
+    width: 70,
+    height: 18,
+    borderRadius: 9,
+  },
+  productDetailPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginBottom: 16,
+    gap: 12,
+  },
+  productDetailPrice: {
+    width: 80,
+    height: 24,
+    borderRadius: 12,
+  },
+  productDetailMrp: {
+    width: 50,
+    height: 16,
+    borderRadius: 8,
+  },
+  productDetailDesc: {
+    width: '92%',
+    height: 12,
+    borderRadius: 6,
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
+  productDetailDescShort: {
+    width: '60%',
+    height: 12,
+    borderRadius: 6,
+    marginHorizontal: 16,
+    marginBottom: 24,
+  },
+
+  // Category Grid – match HomeScreen 47%, card height 160
+  categoryGridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    padding: 12,
+  },
+  categoryGridCard: {
+    width: '47%',
+    height: 160,
+    backgroundColor: '#fff',
+    marginBottom: 16,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+  },
+  categoryGridImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    marginBottom: 10,
+  },
+  categoryGridTitle: {
+    width: 70,
+    height: 14,
+    borderRadius: 7,
+  },
+
+  // Cart – match CartScreen image (SCREEN_WIDTH * 0.18) and rowBox
+  cartContainer: {
+    flex: 1,
+    paddingTop: 12,
+  },
+  cartAddressBlock: {
+    marginHorizontal: 16,
+    padding: 14,
+    minHeight: 50,
+    borderRadius: 12,
+  },
+  cartItemRow: {
+    flexDirection: 'row',
+    padding: SCREEN_WIDTH * 0.03,
+    marginBottom: 10,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  cartItemImage: {
+    width: Math.max(70, SCREEN_WIDTH * 0.18),
+    height: Math.max(70, SCREEN_WIDTH * 0.18),
+    borderRadius: 12,
+    marginRight: 12,
+  },
+  cartItemContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  cartItemTitle: {
+    width: '70%',
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 8,
+  },
+  cartItemPrice: {
+    width: 60,
+    height: 16,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  cartItemQty: {
+    width: Math.max(90, SCREEN_WIDTH * 0.23),
+    height: 30,
+    borderRadius: 8,
+  },
+
+  // Address List
+  addressListContainer: {
+    padding: 16,
+  },
+  addressListCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    marginBottom: 12,
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    elevation: 2,
+  },
+  addressListIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    marginRight: 12,
+  },
+  addressListContent: {
+    flex: 1,
+  },
+  addressListTitle: {
+    width: 100,
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 8,
+  },
+  addressListLine: {
+    width: '90%',
+    height: 12,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  addressListLineShort: {
+    width: '60%',
+    height: 10,
+    borderRadius: 5,
+  },
+
+  // Onboarding – full-screen image + bottom content + footer (match page.jsx / Page2.jsx)
+  onboardingContainer: {
+    flex: 1,
+    width: SCREEN_WIDTH,
+    minHeight: SCREEN_HEIGHT,
+    backgroundColor: '#fff',
+  },
+  onboardingHeader: {
+    paddingTop: 60,
+    paddingHorizontal: 20,
+    alignItems: 'flex-end',
+  },
+  onboardingSkipBtn: {
+    width: 90,
+    height: 38,
+    borderRadius: 18,
+  },
+  onboardingImageBlock: {
+    width: '100%',
+    height: SCREEN_HEIGHT * 0.55,
+    borderRadius: 0,
+  },
+  onboardingContent: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
+  },
+  onboardingTitle: {
+    width: '85%',
+    height: 40,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  onboardingSubtitle1: {
+    width: '100%',
+    height: 18,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  onboardingSubtitle2: {
+    width: '92%',
+    height: 18,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  onboardingSubtitle3: {
+    width: '70%',
+    height: 18,
+    borderRadius: 6,
+  },
+  onboardingFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    paddingBottom: 30,
+  },
+  onboardingDots: {
+    width: 52,
+    height: 8,
+    borderRadius: 4,
+  },
+  onboardingNextBtn: {
+    width: 100,
+    height: 44,
+    borderRadius: 16,
   },
 
   // Default

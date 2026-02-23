@@ -12,17 +12,27 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const { width, height } = Dimensions.get('window');
 
 const Page = () => {
   const screens = useSelector(state => state?.onboarding?.screens || []);
+  const onboardingLoading = useSelector(state => state?.onboarding?.loading);
   const navigation = useNavigation();
   const dispatch = useDispatch();
 
   useEffect(() => {
     dispatch(fetchOnboardingScreens());
   }, []);
+
+  if (onboardingLoading && (!screens || screens.length === 0)) {
+    return (
+      <View style={styles.container}>
+        <SkeletonLoader type="onboarding" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -98,6 +108,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+    marginTop:-22
   },
 
   bgImage: {
@@ -124,8 +135,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     elevation: 5,
     position:'absolute',
-    left:100,
-    top:50
+    left:110,
+    top:60
   },
 
   skipText: {

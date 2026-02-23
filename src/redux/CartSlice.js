@@ -38,6 +38,7 @@ const cartSlice = createSlice({
           sub_category_id: product.sub_category_id || null,
           actual_price: product.actual_price || product.mrp || price,
           mrp: product.actual_price || product.mrp || price,
+          ...product
         };
         state.items.push(newItem);
       }
@@ -46,6 +47,7 @@ const cartSlice = createSlice({
     incrementQuantity: (state, action) => {
       const id = action.payload;
       const item = state.items.find(i => i.id === id);
+      console.log(item,"iiiiiiiiiiiiiitemmmmmmmmmmmmmmmmmm")
 
       if (item) {
         item.quantity += 1;
@@ -97,6 +99,7 @@ export const {
 
 // Selectors for derived values
 export const selectCartItems = state => state.cart.items;
+console.log(selectCartItems,'*****')
 
 export const selectCartTotalItems = createSelector([selectCartItems], items =>
   items.reduce((total, item) => total + item.quantity, 0),

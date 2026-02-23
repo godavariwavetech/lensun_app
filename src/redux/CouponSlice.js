@@ -12,6 +12,7 @@ export const fetchCoupons = createAsyncThunk(
         '/public_app/getcouponlist',
         { location_id }
       );
+      console.log(response,location_id,"&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&")
 
       if (response.data?.status === 200) {
         return response.data.data;
@@ -43,7 +44,7 @@ const couponSlice = createSlice({
       state.selectedCoupon = action.payload;
     },
 
-    removeCoupon: state => {
+    removeCoupon: (state) => {
       state.selectedCoupon = null;
     },
   },

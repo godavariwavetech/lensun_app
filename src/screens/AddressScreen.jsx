@@ -20,6 +20,7 @@ import {
   postCustomerAddress,
   clearAddressState,
 } from '../redux/addressSlice';
+import ScreenLoader from '../components/ScreenLoader';
 
 const GREEN = '#1fa24a';
 
@@ -145,7 +146,7 @@ const AddressScreen = () => {
       ]);
     }
 
-    if (error) {
+    else if (error) {
       const errorMessage = 
         error?.message || 
         error?.error || 
@@ -160,6 +161,10 @@ const AddressScreen = () => {
       ]);
     }
   }, [address, error, dispatch, navigation]);
+
+  if (loading) {
+    return <ScreenLoader message="Saving address..." color={GREEN} />;
+  }
 
   return (
     <SafeAreaView style={styles.container}>

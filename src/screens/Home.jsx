@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useRef} from 'react';
 import {
   View,
   Text,
@@ -31,6 +31,7 @@ import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 import LocationService from '../utils/LocationService';
+import { getBulkOrders } from '../redux/bulkOrderSlice';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -44,10 +45,10 @@ const Home = () => {
   } = useSelector(state => state.address);
 
   const categoryId = useSelector(state => state?.category?.selectedCategory);
-  console.log(
-    reduxSelectedAddress,
-    'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
-  );
+  // console.log(
+  //   reduxSelectedAddress,
+  //   'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+  // );
   const [refresh, setrefresh] = useState(false);
   const [colour, setcolour] = useState('red');
   const dispatch = useDispatch();
@@ -59,17 +60,23 @@ const Home = () => {
   //   {id: 3, label: 'Meat ', icon: 'food-turkey'},
   //   {id: 4, label: 'Sea Food', icon: 'fish'},
   // ];
-  const MainCategories = useSelector(state => state.category.categories);
-  const categoriesLoading = useSelector(state => state.category.loading);
-  const subCategoriesLoading = useSelector(state => state.subCategory.loading);
-  const {mobile} = useSelector(state => state.Auth);
-  const customer = useSelector(state => state.Auth?.customer);
+  const MainCategories = useSelector(state => state?.category?.categories);
+  const categoriesLoading = useSelector(state => state?.category?.loading);
+  const subCategoriesLoading = useSelector(
+    state => state?.subCategory?.loading,
+  );
+  const {mobile} = useSelector(state => state?.Auth);
+  const customer = useSelector(state => state?.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
   // console.log(mobile,"+++")
-  const SubCategories = useSelector(state => state.subCategory.subCategories);
-  const bannerss = useSelector(state => state.banner.banners);
+  const SubCategories = useSelector(state => state?.subCategory?.subCategories);
+  const bannerss = useSelector(state => state.banner?.banners);
   const [selectedCategory, setSelectedCategory] = useState();
-  const {trendingOffers, bestSellers} = useSelector(state => state.specialTags);
+  const {
+    trendingOffers,
+    bestSellers,
+    loading: specialTagsLoading,
+  } = useSelector(state => state?.specialTags);
   const cartItems = useSelector(selectCartItems);
   const cartTotalItems = useSelector(selectCartTotalItems);
   const cartTotalAmount = useSelector(selectCartTotalAmount);
@@ -92,12 +99,13 @@ const Home = () => {
         }),
       );
     } catch (error) {
-      console.log('Location Error:', error);
+      // console.log('Location Error:', error);
     }
   };
 
   useEffect(() => {
     locateMe();
+    dispatch(getBulkOrders(1))
 
     dispatch(fetchCategories());
     dispatch(fetchSubCategories(1));
@@ -127,9 +135,9 @@ const Home = () => {
       {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
       <StatusBar barStyle="light-content" backgroundColor="#A8651E" />
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* 🔶 Header Banner */}
+        {/* 🔶 Banner section – skeleton only when categories (banner) loading */}
         {categoriesLoading ? (
-          <SkeletonLoader type="banner" />
+          <SkeletonLoader type="homeBanner" />
         ) : (
           <View style={[styles.banner]}>
             <View style={styles.bannerContent}>
@@ -150,89 +158,74 @@ const Home = () => {
               </View>
 
               <View style={styles.bannerImageContainer}>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('Category')}>
-                  {(() => {
-                    const filteredBanners = bannerss.filter(
-                      item =>
-                        item.banner_type == '1' &&
-                        item.category_id == selectedCategory,
-                    );
-                    // Sort by id descending to get the latest, then take the first one
-                    const latestBanner = filteredBanners.sort(
-                      (a, b) => (b.id || 0) - (a.id || 0),
-                    )[0];
-
-                    return latestBanner ? (
+                {bannerss
+                  ?.filter(
+                    item =>
+                      item?.banner_type == 1 &&
+                      item?.category_id == selectedCategory,
+                  )
+                  ?.map((item, index) => (
+                    <TouchableOpacity
+                      key={item?.id || index}
+                      onPress={() => {
+                         if (item?.product_assign == 1) {
+                          navigation.navigate('products', {
+                            item_id: item?.item_id,
+                            category_id: item?.category_id,
+                            ...item,
+                          });
+                        }
+                      }}>
                       <FastImage
-                        key={latestBanner.id}
-                        source={{uri: latestBanner?.banner_image}}
-                        resizeMode="contain"
+                        source={{uri: item?.banner_image}}
+                        resizeMode="cover"
                         style={{
-                          width: SCREEN_WIDTH,
-                          height: SCREEN_HEIGHT * 0.35, // Responsive height based on screen
+                          width: 400,
+                          height: 300,
                           borderRadius: 12,
-                          marginTop: -SCREEN_HEIGHT * 0.19, // Responsive negative margin
-                          alignSelf: 'center',
+                          marginTop: -105,
+                          marginLeft: -2,
                         }}
                       />
-                    ) : null;
-                  })()}
-                </TouchableOpacity>
+                    </TouchableOpacity>
+                  ))}
 
-                {/* 🔶 Top Tabs */}
-                {categoriesLoading ? (
-                  <SkeletonLoader
-                    type="category"
-                    count={MainCategories.length || 4}
-                  />
-                ) : (
-                  <View style={styles.categoryBar}>
-                    {MainCategories.map(category => {
-                      const isSelected = selectedCategory === category.id;
-
-                      return (
-                        <TouchableOpacity
-                          key={category.id}
-                          onPress={() => {
-                            setSelectedCategory(category.id);
-                            // setcolour(category?.color_code);
-                            dispatch(fetchSubCategories(category.id));
+                <View style={styles.categoryBar}>
+                  {MainCategories?.map(category => {
+                    const isSelected = selectedCategory === category?.id;
+                    return (
+                      <TouchableOpacity
+                        key={category.id}
+                        onPress={() => {
+                          setSelectedCategory(category?.id);
+                          dispatch(fetchSubCategories(category?.id));
+                        }}
+                        style={[
+                          styles.categoryButton,
+                          isSelected && styles.categoryButtonActive,
+                        ]}>
+                        <Image
+                          source={{uri: category?.category_image}}
+                          resizeMode="contain"
+                          style={{
+                            width: SCREEN_WIDTH * 0.055,
+                            height: SCREEN_WIDTH * 0.055,
+                            minWidth: 22,
+                            minHeight: 22,
+                            aspectRatio: 1,
                           }}
+                        />
+                        <Text
                           style={[
-                            styles.categoryButton,
-                            isSelected && styles.categoryButtonActive,
+                            styles.categoryLabel,
+                            isSelected && styles.categoryLabelSelected,
                           ]}>
-                          {/* <Icon
-                  name={category.category_image
-}
-                  size={22}
-                  color={isSelected ? '#ffffff' : '#888888'}
-                /> */}
-                          <Image
-                            source={{uri: category.category_image}}
-                            resizeMode="contain"
-                            style={{
-                              width: SCREEN_WIDTH * 0.055, // Responsive width
-                              height: SCREEN_WIDTH * 0.055, // Responsive height
-                              minWidth: 22, // Minimum size
-                              minHeight: 22,
-                              aspectRatio: 1, // Maintain square
-                            }}
-                          />
-
-                          <Text
-                            style={[
-                              styles.categoryLabel,
-                              isSelected && styles.categoryLabelSelected,
-                            ]}>
-                            {category.category_name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
+                          {category?.category_name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
             </View>
           </View>
@@ -277,32 +270,42 @@ const Home = () => {
 
         {/* banner */}
 
-        <View>
-          {(() => {
-            const filteredBanners = bannerss.filter(
-              item =>
-                item.banner_type == '0' && item.category_id == selectedCategory,
-            );
-            // Sort by id descending to get the latest, then take the first one
-            const latestBanner = filteredBanners.sort(
-              (a, b) => (b.id || 0) - (a.id || 0),
-            )[0];
-
-            return latestBanner ? (
-              <FastImage
-                key={latestBanner.id}
-                source={{uri: latestBanner?.banner_image}}
-                resizeMode="cover"
-                style={{
-                  width: SCREEN_WIDTH * 0.95, // Responsive width
-                  height: SCREEN_HEIGHT * 0.23, // Responsive height
-                  borderRadius: 12,
-                  marginTop: 16,
-                  alignSelf: 'center',
-                }}
-              />
-            ) : null;
-          })()}
+        <View style={{marginTop: 16}}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{paddingHorizontal: 10}}>
+            {bannerss
+              ?.filter(
+                item =>
+                  item?.banner_type == 0 &&
+                  item?.category_id == selectedCategory,
+              )
+              ?.map((item, index) => (
+                <TouchableOpacity
+                   key={item?.id || index}
+                      onPress={() => {
+                        if (item?.product_assign == 1) {
+                          navigation.navigate('products', {
+                            item_id: item?.item_id,
+                            category_id: item?.category_id,
+                            ...item,
+                          });
+                        }
+                      }}
+                  style={{marginRight: 12}}>
+                  <FastImage
+                    source={{uri: item?.banner_image}}
+                    resizeMode='center'
+                    style={{
+                      width: 390,
+                      height: 200,
+                      borderRadius: 12,
+                    }}
+                  />
+                </TouchableOpacity>
+              ))}
+          </ScrollView>
         </View>
 
         {/* 🔶 Categories */}
@@ -339,7 +342,7 @@ const Home = () => {
                     />
                   </View>
                   <Text style={styles.categoryText}>
-                    {item.sub_category_name}
+                    {item?.sub_category_name}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -347,11 +350,10 @@ const Home = () => {
           )}
         </View>
 
-        {/* 🔶 Section Header */}
+        {/* 🔶 Best seller – skeleton only when special tags loading */}
         <View style={styles.sectionWrapper}>
           <Text style={styles.sectionTitle}>Best seller Products</Text>
-
-          {categoriesLoading ? (
+          {specialTagsLoading ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <SkeletonLoader type="productCard" count={3} />
             </ScrollView>
@@ -362,7 +364,9 @@ const Home = () => {
                   key={index}
                   activeOpacity={0.9}
                   onPress={() =>
-                    navigation.navigate('products', {
+                    navigation.navigate('productDetails', {
+                      UniqueCode: item.unique_code,
+
                       category_id: item.category_id,
                       subCategory: item.sub_category_id,
                     })
@@ -439,10 +443,10 @@ const Home = () => {
             </ScrollView>
           )}
         </View>
+        {/* 🔶 Trending – skeleton only when special tags loading */}
         <View style={styles.sectionWrapper}>
           <Text style={styles.sectionTitle}>Trending Products</Text>
-
-          {categoriesLoading ? (
+          {specialTagsLoading ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <SkeletonLoader type="productCard" count={3} />
             </ScrollView>
@@ -453,7 +457,8 @@ const Home = () => {
                   key={index}
                   activeOpacity={0.9}
                   onPress={() =>
-                    navigation.navigate('products', {
+                    navigation.navigate('productDetails', {
+                      UniqueCode: item.unique_code,
                       category_id: item.category_id,
                       subCategory: item.sub_category_id,
                     })
@@ -485,7 +490,7 @@ const Home = () => {
                       onPress={e => {
                         e.stopPropagation();
                         handleAddToCart({
-                          id:  item.id,
+                          id: item.id,
                           name: item.item_name,
                           image: item.item_image,
                           price: item.selling_price,

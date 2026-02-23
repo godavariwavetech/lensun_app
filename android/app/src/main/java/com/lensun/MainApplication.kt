@@ -1,4 +1,4 @@
-package com.lensun
+package com.lensun.user
 
 import android.app.Application
 import com.facebook.react.PackageList

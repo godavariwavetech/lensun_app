@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
+  Alert,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
@@ -22,6 +23,12 @@ import {
   responsiveHeight,
   responsiveFontSize,
 } from 'react-native-responsive-dimensions';
+import {
+  addToWishlist,
+  deleteWishlistItem,
+  fetchWishlist,
+} from '../../redux/wishlistSlice';
+import { clearCart } from '../../redux/CartSlice';
 
 /* ⭐ RATING HELPER (NEW) */
 const renderStars = rating => {
@@ -49,12 +56,17 @@ const ProductsScreen = ({route}) => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+  console.log(customer, '||||||||||||||||||||||');
 
   const PRODUCTS = useSelector(state => state.products.products);
+  console.log(PRODUCTS, '>>>>>>>>>>>>>>>>>>>>>.pppppppp');
   const productsLoading = useSelector(state => state.products.loading);
   const subCategoriesLoading = useSelector(state => state.subCategory.loading);
   const SubCategories = useSelector(state => state.subCategory.subCategories);
   const banners = useSelector(state => state.banner.banners);
+  const {items:cartItems} = useSelector(state => state.cart);
 
   const categoryId = route?.params?.category_id;
   const subCategoryId = route?.params?.subCategory;
@@ -62,89 +74,191 @@ const ProductsScreen = ({route}) => {
   const [activeCategory, setActiveCategory] = useState(categoryId);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
 
+  console.log(route.params, '<<<<<<<<<<<<<<<<<ROUTE PAEAMS');
+  const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
+  console.log(
+    wishlistItems,
+    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlists',
+  );
+
   useEffect(() => {
-    dispatch(fetchProducts({categoryId, subCategoryId}));
+    dispatch(
+      fetchProducts({
+        categoryId,
+        subCategoryId,
+        itemids: route?.params?.item_id,
+      }),
+    );
     if (subCategoryId) setActiveCategory(subCategoryId);
+    dispatch(fetchWishlist({customer_id: customerId}));
   }, [dispatch]);
 
   /* PRODUCT CARD */
-  const renderProduct = ({item}) => (
-    <View style={styles.productCard}>
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() =>
-          navigation.navigate('productDetails', {
-            UniqueCode: item.unique_code,
-            categoryId: item.category_id,
-            subCategoryId: item.sub_category_id,
-          })
-        }>
-        <Image source={{uri: item.item_image}} style={styles.productImage} />
-
-        {/* ADD BUTTON */}
+  const renderProduct = ({item}) => {
+    const filterItem = wishlistItems?.find(wish => wish.id == item.id);
+    const isWishlisted = !!filterItem;
+    console.log(
+      wishlistItems,
+      '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>filterItem',
+    );
+    return (
+      <View style={styles.productCard}>
         <TouchableOpacity
-          style={styles.addBtn}
-          onPress={e => {
-            e.stopPropagation();
-            handleAddToCart({
-              id:  item.id,
-              name: item.item_name,
-              image: item.item_image,
-              price: item.selling_price,
-              selling_price: item.selling_price,
-              actual_price: item.actual_price,
-              category_id: item.category_id,
-              sub_category_id: item.sub_category_id,
-              weight: item.weight,
-              quantity: item.quantity,
-              variants: item.variants,
-            });
-          }}>
-          <Text style={styles.addText}>ADD</Text>
-        </TouchableOpacity>
+          activeOpacity={0.9}
+          onPress={() =>
+            navigation.navigate('productDetails', {
+              UniqueCode: item.unique_code,
+              categoryId: item.category_id,
+              subCategoryId: item.sub_category_id,
+            })
+          }>
+          <Image source={{uri: item.item_image}} style={styles.productImage} />
+          {item.prebookingstatus === 1 && (
+            <Text
+              style={[
+                {
+                  width: 80,
+                  height: 24,
+                  borderTopLeftRadius: 12,
+                  borderBottomRightRadius: 12,
+                  backgroundColor: '#861527',
+                  padding: 2,
+                  gap: 8,
+                  position: 'absolute',
+                  top: -14.5,
+                  left: -12,
+                  color: '#fff',
+                },
+                {},
+              ]}>
+              {'Pre booking'}
+            </Text>
+          )}
+          <TouchableOpacity
+            onPress={async () => {
+              const WishPayload = {
+                item_id: item?.id,
+                customer_id: customerId,
+              };
+              console.log(
+                WishPayload,
+                '>>>>>>>>>>PPPPPPPPPPaaaaaaaaaaaaYYYYYYYYYYLLLLLLLLLLLLoooooooooaaaaaaaaaaddddddddd',
+              );
+              await dispatch(
+                isWishlisted
+                  ? deleteWishlistItem(WishPayload)
+                  : addToWishlist(WishPayload),
+              );
+              dispatch(fetchWishlist({customer_id: customerId}));
+            }}
+            style={styles.heartBtn}>
+            <Icon
+              name={isWishlisted ? 'heart' : 'heart-outline'}
+              size={18}
+              color="#fa0c0c"
+            />
+          </TouchableOpacity>
 
-        {/* WEIGHT */}
-        {/* <View style={styles.weightRow}>
+          {/* ADD BUTTON */}
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={e => {
+              console.log(item, '>>>>>>>>>>>>>>>>ITEMM');
+              e.stopPropagation();
+
+              if(cartItems.length==0 || cartItems[0].prebookingstatus==item.prebookingstatus){
+              handleAddToCart({
+                id: item.id,
+                name: item.item_name,
+                image: item.item_image,
+                price: item.selling_price,
+                selling_price: item.selling_price,
+                actual_price: item.actual_price,
+                category_id: item.category_id,
+                sub_category_id: item.sub_category_id,
+                weight: item.weight,
+                quantity: item.quantity,
+                variants: item.variants,
+                ...item,
+              })}
+              else{
+              Alert.alert("Failed", "Do you want to clear the cart and add this item?", [
+                {
+                  text: "Cancel",
+                  style: "cancel"
+                },
+                {
+                  text: "Clear Cart",
+                  onPress: () => {
+                    dispatch(clearCart())
+                    handleAddToCart({
+                      id: item.id,
+                      name: item.item_name,
+                      image: item.item_image,
+                      price: item.selling_price,
+                      selling_price: item.selling_price,
+                      actual_price: item.actual_price,
+                      category_id: item.category_id,
+                      sub_category_id: item.sub_category_id,
+                      weight: item.weight,
+                      quantity: item.quantity,
+                      variants: item.variants,
+                      ...item,
+                    }, true) // Pass true to indicate cart should be cleared
+                  }
+                }
+              ])
+
+              }
+            }}>
+            <Text style={styles.addText}>ADD</Text>
+          </TouchableOpacity>
+
+          {/* WEIGHT */}
+          {/* <View style={styles.weightRow}>
           <View style={styles.radio} />
           <Text style={styles.weightText}>
             {item.weight || item?.variants?.[0]?.quantity || '5 kg'}
           </Text>
         </View> */}
 
-        <View style={styles.weightRow}>
-          <Image
-            source={require('../../assets/nv.png')}
-            style={styles.weightDot}
-          />
-          <Text style={styles.weightText}>
-            {item.quantity || item?.variants?.[0]?.quantity}
+          <View style={styles.weightRow}>
+            <Image
+              source={item.filter_two==1 ? require('../../assets/nv.png') : require('../../assets/veg.png')}
+              style={styles.weightDot}
+            />
+            <Text style={styles.weightText}>
+              {item.quantity || item?.variants?.[0]?.quantity}
+            </Text>
+
+            <Text></Text>
+          </View>
+
+          {/* NAME */}
+          <Text numberOfLines={2} style={styles.productName}>
+            {item.item_name}
           </Text>
-        </View>
 
-        {/* NAME */}
-        <Text numberOfLines={2} style={styles.productName}>
-          {item.item_name}
-        </Text>
+          {/* ⭐ RATING (FIXED) */}
+          <View style={styles.ratingRow}>
+            {renderStars(item.product_rating)}
+            <Text style={styles.ratingText}>({item.product_rating || 0})</Text>
+          </View>
 
-        {/* ⭐ RATING (FIXED) */}
-        <View style={styles.ratingRow}>
-          {renderStars(item.product_rating)}
-          <Text style={styles.ratingText}>({item.product_rating || 0})</Text>
-        </View>
+          {/* OFFER */}
+          <Text style={styles.offerText}>
+            {item.discount_percentage || 0}% OFF
+          </Text>
 
-        {/* OFFER */}
-        <Text style={styles.offerText}>
-          {item.discount_percentage || 0}% OFF
-        </Text>
-
-        {/* PRICE */}
-        <View style={styles.priceRow}>
-          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
-          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
-        </View>
-      </TouchableOpacity>
-    </View>
-  );
+          {/* PRICE */}
+          <View style={styles.priceRow}>
+            <Text style={styles.productPrice}>₹{item.selling_price}</Text>
+            <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   /* SIDEBAR CATEGORY */
   const renderCategory = ({item}) => {
@@ -191,9 +305,9 @@ const ProductsScreen = ({route}) => {
         />
       </View>
 
-      {/* CONTENT */}
+      {/* CONTENT – only this area shows skeletons; header/search unchanged */}
       <View style={styles.content}>
-        {/* SIDEBAR */}
+        {/* SIDEBAR – skeleton only when subcategories loading */}
         <View style={styles.sidebar}>
           {subCategoriesLoading ? (
             <SkeletonLoader type="sidebarCategory" count={5} />
@@ -207,7 +321,7 @@ const ProductsScreen = ({route}) => {
           )}
         </View>
 
-        {/* PRODUCTS */}
+        {/* PRODUCTS – skeleton grid (2 cols) only when products loading; matches FlatList layout */}
         <View style={styles.products}>
           {productsLoading ? (
             <SkeletonLoader type="productList" count={6} />
@@ -300,6 +414,21 @@ const styles = StyleSheet.create({
     marginLeft: -12,
     marginTop: -15,
   },
+  heartBtn: {
+    position: 'absolute',
+    top: -12,
+    right: -12,
+    backgroundColor: '#fff',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    borderColor: '#000',
+    borderWidth: 1,
+  },
+
   addBtn: {
     position: 'absolute',
     top: 92,

@@ -8,6 +8,7 @@ const useAddToCart = () => {
   const cartItems = useSelector(selectCartItems);
 
   const handleAddToCart = product => {
+    console.log(product,"?>>>>>>>>>>>>>>>>>>PRIDUCT")
     // Normalize product data for all categories (grocery, meat, fish, vegetable)
     const price = Number(product.price) || Number(product.selling_price) || 0;
     const productId = product.id 
@@ -37,6 +38,7 @@ const useAddToCart = () => {
 
     // Prepare normalized product for cart
     const normalizedProduct = {
+      ...product,
       id: productId,
       name: productName,
       image: productImage,
@@ -48,6 +50,8 @@ const useAddToCart = () => {
       category_id: product.category_id || null,
       sub_category_id: product.sub_category_id || null,
     };
+
+    console.log(normalizedProduct,">>>>>>>>>>>>>>>>>normalizedProduct")
 
     // Check if product already exists in cart
     const existingItem = cartItems.find(item => item.id === normalizedProduct.id);

@@ -17,6 +17,8 @@ import {Dimensions} from 'react-native';
 import {Picker} from '@react-native-picker/picker';
 import FloatingCart from '../../components/FloatingCart';
 import useAddToCart from '../../hooks/useAddToCart';
+import SkeletonLoader from '../../components/SkeletonLoader';
+import LinearGradient from 'react-native-linear-gradient';
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -61,6 +63,9 @@ const ProductDetails = ({route}) => {
   const {width} = Dimensions.get('window');
 
   const Details = useSelector(state => state.productDetails.product);
+  const productDetailsLoading = useSelector(
+    state => state.productDetails.loading,
+  );
 
   const products = useSelector(state => state.products.products);
 
@@ -118,6 +123,14 @@ const ProductDetails = ({route}) => {
     ? selectedVariant?.quantity
     : Details?.weight || Details?.quantity || '1';
 
+  if (productDetailsLoading && !Details) {
+    return (
+      <View style={styles.container}>
+        <SkeletonLoader type="productDetail" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
@@ -161,33 +174,125 @@ const ProductDetails = ({route}) => {
         </View>
 
         {/* META INFO */}
-        <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Icon name="scale-outline" size={18} />
-            {Details?.variants?.length > 0 ? (
-              <Picker
-                selectedValue={weight}
-                style={styles.picker}
-                dropdownIconColor="#000"
-                onValueChange={val => setWeight(val)}>
-                {Details.variants.map((v, i) => (
-                  <Picker.Item key={i} label={v.quantity} value={v.quantity} />
-                ))}
-              </Picker>
-            ) : (
-              <Text style={styles.metaText}>
-                {Details?.weight || Details?.quantity || 'Standard'}
-              </Text>
-            )}
-          </View>
 
-          {/* <View style={styles.metaItem}>
-            <Icon name="restaurant-outline" size={18} />
-            <Text style={styles.metaText}>
-              {Details?.pieces || Details?.serves || 'Standard'}
-            </Text>
-          </View> */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{paddingHorizontal: 10,paddingVertical:10}}>
+          {Details?.variants?.map((v, i) => {
+            const isSelected = weight === v.quantity;
 
+            const pricePerKg =
+              v.selling_price && v.quantity
+                ? (v.selling_price / parseFloat(v.quantity)).toFixed(1)
+                : null;
+
+            const CardWrapper = isSelected ? LinearGradient : View;
+
+            return (
+              <TouchableOpacity
+                key={i}
+                activeOpacity={0.9}
+                onPress={() => setWeight(v.quantity)}
+                style={{marginRight: 12}}>
+                <CardWrapper
+                  {...(isSelected && {
+                    colors: ['#5e8bc6', '#DCEBFF'], 
+                    start: {x: 0, y: 0},
+                    end: {x: 1, y: 1},
+                  })}
+                  style={{
+                    width: 150,
+                    borderWidth: 1,
+                    borderColor: isSelected ? '#DCEBFF' : '#E0E0E0',
+                    borderRadius: 16,
+                    padding: 14,
+                    backgroundColor: isSelected ? undefined : '#FFFFFF',
+                    position: 'relative',
+                  }}>
+                  {/* Discount Badge */}
+                  {v.discount_percentage > 0 && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        // top: -1,
+                        // left: -1,
+                        backgroundColor: isSelected? '#5e8bc6':'#0000',
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderTopLeftRadius: 16,
+                        borderBottomRightRadius: 12,
+                        // borderTopRightRadius: 16,
+                        // width:148
+                      }}>
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 8,
+                          fontWeight: '700',
+                        }}>
+                        {v.discount_percentage}% OFF
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Quantity */}
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: '#000',
+                      marginTop:5
+                    }}>
+                    {v.quantity}
+                  </Text>
+
+                  {/* Price + MRP */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      marginTop: 6,
+                    }}>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '700',
+                        color: '#000',
+                      }}>
+                      ₹{v.selling_price}
+                    </Text>
+
+                    {v.actual_price && (
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          color: '#e60707',
+                          textDecorationLine: 'line-through',
+                          marginLeft: 6,
+                        }}>
+                        MRP ₹{v.actual_price}
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Price Per Kg */}
+                  {pricePerKg && (
+                    <Text
+                      style={{
+                        marginTop: 4,
+                        fontSize: 13,
+                        color: '#444',
+                      }}>
+                      ₹{pricePerKg}/kg
+                    </Text>
+                  )}
+                </CardWrapper>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+        <View style={{marginTop: 14}}>
           {(() => {
             const serveValue = Details?.variants?.length
               ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
@@ -221,7 +326,11 @@ const ProductDetails = ({route}) => {
             const nutritionValue = Details?.variants?.length
               ? selectedVariant?.[key]
               : Details?.[key];
-            return nutritionValue !== null && nutritionValue !== undefined && nutritionValue !== '';
+            return (
+              nutritionValue !== null &&
+              nutritionValue !== undefined &&
+              nutritionValue !== ''
+            );
           });
 
           // Only render if nutrition data exists
@@ -284,107 +393,108 @@ const ProductDetails = ({route}) => {
         </View>
 
         {/* YOU MAY ALSO LIKE */}
-        <View style={styles.sectionWrapper}>
-          <Text style={styles.sectionTitle}>You may also like</Text>
+        {products &&
+          products.filter(p => p.unique_code !== Details?.unique_code).length >
+            0 && (
+            <View style={styles.sectionWrapper}>
+              <Text style={styles.sectionTitle}>You may also like</Text>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {products && products.length > 0 ? (
-              products
-                .filter(p => p.unique_code !== Details?.unique_code)
-                .slice(0, 10)
-                .map(i => (
-                  <TouchableOpacity
-                    key={i.unique_code}
-                    activeOpacity={0.9}
-                    onPress={() =>
-                      navigation.navigate('productDetails', {
-                        UniqueCode: i.unique_code,
-                        categoryId: i.category_id,
-                        subCategoryId: i.sub_category_id,
-                      })
-                    }>
-                    <View style={styles.trendingCard}>
-                      {/* DISCOUNT BADGE */}
-                      <View style={styles.discountBadge}>
-                        <Text style={styles.discountText}>
-                          ↓ {i.discount_percentage || 0}%
-                        </Text>
-                      </View>
-
-                      {/* PRODUCT IMAGE */}
-                      <Image
-                        source={{uri: i.item_image}}
-                        style={styles.trendingImage}
-                      />
-
-                      {/* RATING BADGE */}
-                      <View style={styles.ratingBadge}>
-                        <Text style={styles.ratingValue}>
-                          {i.product_rating || 4.1} ↓
-                        </Text>
-                      </View>
-
-                      {/* ADD BUTTON */}
-                      <TouchableOpacity
-                        style={styles.plusBtn}
-                        onPress={e => {
-                          e.stopPropagation();
-                          handleAddToCart({
-                            id: i.id,
-                            name: i.item_name,
-                            image: i.item_image,
-                            price: i.selling_price,
-                            selling_price: i.selling_price,
-                            actual_price: i.actual_price,
-                            category_id: i.category_id,
-                            sub_category_id: i.sub_category_id,
-                            weight: i.weight,
-                            quantity: i.quantity,
-                            variants: i.variants,
-                          });
-                        }}>
-                        <Text style={styles.plusText}>+</Text>
-                      </TouchableOpacity>
-
-                      {/* WEIGHT */}
-                      <View style={styles.weightRow}>
-                        <Image
-                          source={require('../../assets/nv.png')}
-                          style={styles.weightDot}
-                        />
-                        <Text style={styles.weightText}>
-                          {i.quantity || i?.variants?.[0]?.quantity || 'Standard'}
-                        </Text>
-                      </View>
-
-                      {/* NAME */}
-                      <Text numberOfLines={1} style={styles.trendingName}>
-                        {i.item_name}
-                      </Text>
-
-                      {/* PRICE */}
-                      <View style={styles.priceRow}>
-                        <View style={styles.pricePill}>
-                          <Text style={styles.price}>₹{i.selling_price}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {products
+                  .filter(p => p.unique_code !== Details?.unique_code)
+                  .slice(0, 10)
+                  .map(i => (
+                    <TouchableOpacity
+                      key={i.unique_code}
+                      activeOpacity={0.9}
+                      onPress={() =>
+                        navigation.navigate('productDetails', {
+                          UniqueCode: i.unique_code,
+                          categoryId: i.category_id,
+                          subCategoryId: i.sub_category_id,
+                        })
+                      }>
+                      <View style={styles.trendingCard}>
+                        {/* DISCOUNT BADGE */}
+                        <View style={styles.discountBadge}>
+                          <Text style={styles.discountText}>
+                            ↓ {i.discount_percentage || 0}%
+                          </Text>
                         </View>
-                        <Text style={styles.mrp}>₹{i.actual_price}</Text>
+
+                        {/* PRODUCT IMAGE */}
+                        <Image
+                          source={{uri: i.item_image}}
+                          style={styles.trendingImage}
+                        />
+
+                        {/* RATING BADGE */}
+                        <View style={styles.ratingBadge}>
+                          <Text style={styles.ratingValue}>
+                            {i.product_rating || 4.1} ★
+                          </Text>
+                        </View>
+
+                        {/* ADD BUTTON */}
+                        <TouchableOpacity
+                          style={styles.plusBtn}
+                          onPress={e => {
+                            e.stopPropagation();
+                            handleAddToCart({
+                              id: i.id,
+                              name: i.item_name,
+                              image: i.item_image,
+                              price: i.selling_price,
+                              selling_price: i.selling_price,
+                              actual_price: i.actual_price,
+                              category_id: i.category_id,
+                              sub_category_id: i.sub_category_id,
+                              weight: i.weight,
+                              quantity: i.quantity,
+                              variants: i.variants,
+                            });
+                          }}>
+                          <Text style={styles.plusText}>+</Text>
+                        </TouchableOpacity>
+
+                        {/* WEIGHT */}
+                        <View style={styles.weightRow}>
+                          <Image
+                            source={require('../../assets/nv.png')}
+                            style={styles.weightDot}
+                          />
+                          <Text style={styles.weightText}>
+                            {i.quantity ||
+                              i?.variants?.[0]?.quantity ||
+                              'Standard'}
+                          </Text>
+                        </View>
+
+                        {/* NAME */}
+                        <Text numberOfLines={1} style={styles.trendingName}>
+                          {i.item_name}
+                        </Text>
+
+                        {/* PRICE */}
+                        <View style={styles.priceRow}>
+                          <View style={styles.pricePill}>
+                            <Text style={styles.price}>₹{i.selling_price}</Text>
+                          </View>
+                          <Text style={styles.mrp}>₹{i.actual_price}</Text>
+                        </View>
                       </View>
-                    </View>
-                  </TouchableOpacity>
-                ))
-            ) : (
-              <View style={{padding: 20, alignItems: 'center'}}>
-                <Text style={{color: '#999'}}>No related products found</Text>
-              </View>
-            )}
-          </ScrollView>
-        </View>
+                    </TouchableOpacity>
+                  ))}
+              </ScrollView>
+            </View>
+          )}
 
         <View style={{height: 120}} />
       </ScrollView>
 
       {/* FLOATING CART */}
-      <FloatingCart />
+      <FloatingCart  />
+
 
       {/* BOTTOM BAR */}
       <View style={styles.bottomBar}>
@@ -413,7 +523,9 @@ const ProductDetails = ({route}) => {
           }}>
           <Text style={styles.cartText}>Add to cart</Text>
         </TouchableOpacity>
+        
       </View>
+
     </View>
   );
 };
@@ -464,6 +576,7 @@ const styles = StyleSheet.create({
     borderColor: '#eee',
   },
   metaItem: {flexDirection: 'row', alignItems: 'center'},
+
   picker: {height: 60, width: 120, marginLeft: 6, color: '#000'},
   metaText: {marginTop: 4, fontSize: 12},
 

@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   StatusBar,
 } from 'react-native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { requestLoginOtp } from '../redux/reducers/auth';
 import { CommonActions } from '@react-navigation/native';
 import {customerLogin} from '../redux/reducers/auth';
+import ScreenLoader from '../components/ScreenLoader';
 
 const Otp = ({navigation, route}) => {
   const mobile = route?.params?.mobile ;
@@ -29,7 +30,7 @@ const Otp = ({navigation, route}) => {
       navigation.dispatch(
                 CommonActions.reset({
                   index: 0,
-                  routes: [{ name: 'HomeScreen' }],
+                  routes: [{ name: 'BottomTabs' }],
                 })
               )
 
@@ -47,13 +48,18 @@ const Otp = ({navigation, route}) => {
   }, [timer,otp]);
 
 
+  const authLoading = useSelector(state => state.Auth?.loading);
+
   const reSend = async () => {
     const response = await dispatch(requestLoginOtp(mobile));
     if (response.payload?.status === 200 ) {
-      console.log(response,"======================")
       setotpValue(response.payload.loginotp);
       setTimer(5);
     }
+  }
+
+  if (authLoading && otp.length !== 4) {
+    return <ScreenLoader message="Verifying..." />;
   }
 
   return (

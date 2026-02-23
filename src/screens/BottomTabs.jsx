@@ -6,7 +6,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import Home from '../screens/Home';
 import SubCategories from './SubCategories';
 import Profile from '../screens/Profile';
-import Categories from './Categories';
+import Categories from './BulkOrders';
 
 const Tab = createBottomTabNavigator();
 
@@ -61,9 +61,9 @@ const BottomTabs = () => {
       />
 
       <Tab.Screen
-        name="Cart"
+        name="Bulk Orders"
         component={Categories}
-        options={{tabBarLabel: 'Categories'}}
+        options={{tabBarLabel: 'BulkOrders'}}
       />
 
       <Tab.Screen

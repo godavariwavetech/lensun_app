@@ -19,6 +19,11 @@ import FloatingCart from '../../components/FloatingCart';
 import useAddToCart from '../../hooks/useAddToCart';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import LinearGradient from 'react-native-linear-gradient';
+import {
+  addToWishlist,
+  deleteWishlistItem,
+  fetchWishlist,
+} from '../../redux/wishlistSlice';
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -69,9 +74,17 @@ const ProductDetails = ({route}) => {
 
   const products = useSelector(state => state.products.products);
 
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
+
+    const wishlistItems=useSelector(state=>state?.wishlist?.wishlistItems)
+     const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
+    const isWishlisted = !!filterItem;
+  
 
   /* ================= FETCH ================= */
   useEffect(() => {
@@ -131,6 +144,20 @@ const ProductDetails = ({route}) => {
     );
   }
 
+  const handleWish = async () => {
+     
+    const wishPayload = {
+      customer_id: customerId,
+      item_id: Details?.id,
+    };
+    await dispatch(
+      isWishlisted
+        ? deleteWishlistItem(wishPayload)
+        : addToWishlist(wishPayload),
+    );
+    dispatch(fetchWishlist({customer_id: customerId}));
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
@@ -153,6 +180,13 @@ const ProductDetails = ({route}) => {
         <View style={styles.topIcons}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleWish}>
+            <Icon
+              name={isWishlisted ? 'heart' : 'heart-outline'}
+              size={28}
+              color="#fa0c0c"
+            />
           </TouchableOpacity>
         </View>
 
@@ -178,7 +212,7 @@ const ProductDetails = ({route}) => {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{paddingHorizontal: 10,paddingVertical:10}}>
+          contentContainerStyle={{paddingHorizontal: 10, paddingVertical: 10}}>
           {Details?.variants?.map((v, i) => {
             const isSelected = weight === v.quantity;
 
@@ -197,7 +231,7 @@ const ProductDetails = ({route}) => {
                 style={{marginRight: 12}}>
                 <CardWrapper
                   {...(isSelected && {
-                    colors: ['#5e8bc6', '#DCEBFF'], 
+                    colors: ['#5e8bc6', '#DCEBFF'],
                     start: {x: 0, y: 0},
                     end: {x: 1, y: 1},
                   })}
@@ -217,7 +251,7 @@ const ProductDetails = ({route}) => {
                         position: 'absolute',
                         // top: -1,
                         // left: -1,
-                        backgroundColor: isSelected? '#5e8bc6':'#0000',
+                        backgroundColor: isSelected ? '#5e8bc6' : '#0000',
                         paddingHorizontal: 10,
                         paddingVertical: 4,
                         borderTopLeftRadius: 16,
@@ -242,7 +276,7 @@ const ProductDetails = ({route}) => {
                       fontSize: 14,
                       fontWeight: '600',
                       color: '#000',
-                      marginTop:5
+                      marginTop: 5,
                     }}>
                     {v.quantity}
                   </Text>
@@ -271,7 +305,7 @@ const ProductDetails = ({route}) => {
                           textDecorationLine: 'line-through',
                           marginLeft: 6,
                         }}>
-                        MRP ₹{v.actual_price}
+                        ₹{v.actual_price}
                       </Text>
                     )}
                   </View>
@@ -292,27 +326,30 @@ const ProductDetails = ({route}) => {
             );
           })}
         </ScrollView>
-        <View style={{marginTop: 14}}>
-          {(() => {
-            const serveValue = Details?.variants?.length
-              ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
-              : Details?.serve ?? Details?.serves;
+       <View style={styles.metaWrapper}>
+  {(() => {
+    const serveValue = Details?.variants?.length
+      ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
+      : Details?.serve ?? Details?.serves;
 
-            // Only display if serve value exists and is not 0
-            if (serveValue && serveValue !== 0) {
-              return (
-                <View style={styles.metaItem}>
-                  <Image
-                    source={require('../../assets/serve.png')}
-                    style={{width: 20, height: 20, marginRight: 6}}
-                  />
-                  <Text style={styles.metaText}>Serves {serveValue}</Text>
-                </View>
-              );
-            }
-            return null;
-          })()}
+    if (serveValue && serveValue !== 0) {
+      return (
+        <View style={styles.serveCard}>
+          <View style={styles.iconContainer}>
+            <Image
+              source={require('../../assets/serve.png')}
+              style={styles.serveIcon}
+            />
+          </View>
+          <Text style={styles.serveText}>
+            Serves <Text style={styles.serveHighlight}>{serveValue}</Text>
+          </Text>
         </View>
+      );
+    }
+    return null;
+  })()}
+</View>
 
         {/* DESCRIPTION */}
         <View style={styles.section1}>
@@ -493,8 +530,7 @@ const ProductDetails = ({route}) => {
       </ScrollView>
 
       {/* FLOATING CART */}
-      <FloatingCart  />
-
+      <FloatingCart />
 
       {/* BOTTOM BAR */}
       <View style={styles.bottomBar}>
@@ -523,9 +559,7 @@ const ProductDetails = ({route}) => {
           }}>
           <Text style={styles.cartText}>Add to cart</Text>
         </TouchableOpacity>
-        
       </View>
-
     </View>
   );
 };
@@ -575,7 +609,51 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#eee',
   },
-  metaItem: {flexDirection: 'row', alignItems: 'center'},
+ metaWrapper: {
+  marginTop: 16,
+  alignItems: 'flex-start',
+},
+
+serveCard: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  backgroundColor: '#FFF5F2',
+  paddingVertical: 10,
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  elevation: 2, // Android shadow
+  shadowColor: '#000', // iOS shadow
+  shadowOpacity: 0.1,
+  shadowRadius: 4,
+  shadowOffset: { width: 0, height: 2 },
+  left: "4%",
+  // right: "50%",
+},
+
+iconContainer: {
+  backgroundColor: '#FFE3DB',
+  padding: 6,
+  borderRadius: 8,
+  marginRight: 10,
+},
+
+serveIcon: {
+  width: 18,
+  height: 18,
+  tintColor: '#FF6B4A',
+},
+
+serveText: {
+  fontSize: 14,
+  color: '#444',
+  fontWeight: '500',
+},
+
+serveHighlight: {
+  color: '#FF6B4A',
+  fontWeight: '700',
+  fontSize: 15,
+},
 
   picker: {height: 60, width: 120, marginLeft: 6, color: '#000'},
   metaText: {marginTop: 4, fontSize: 12},

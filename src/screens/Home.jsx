@@ -9,6 +9,7 @@ import {
   StatusBar,
   TextInput,
   Dimensions,
+  RefreshControl,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useNavigation} from '@react-navigation/native';
@@ -31,7 +32,7 @@ import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 import LocationService from '../utils/LocationService';
-import { getBulkOrders } from '../redux/bulkOrderSlice';
+import {getBulkOrders} from '../redux/bulkOrderSlice';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -49,7 +50,7 @@ const Home = () => {
   //   reduxSelectedAddress,
   //   'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
   // );
-  const [refresh, setrefresh] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [colour, setcolour] = useState('red');
   const dispatch = useDispatch();
   const navigation = useNavigation();
@@ -105,10 +106,10 @@ const Home = () => {
 
   useEffect(() => {
     locateMe();
-    dispatch(getBulkOrders(1))
+    dispatch(getBulkOrders(1));
 
     dispatch(fetchCategories());
-    dispatch(fetchSubCategories(1));
+    dispatch(fetchSubCategories(categoryId));
     dispatch(getBanners());
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
@@ -130,11 +131,43 @@ const Home = () => {
       // setcolour(MainCategories[0]?.color_code);
     }
   }, [MainCategories]);
+
+  const onRefresh = async () => {
+    try {
+      setRefreshing(true);
+
+      await locateMe();
+
+      await dispatch(getBulkOrders(1));
+      await dispatch(fetchCategories());
+      await dispatch(fetchSubCategories(categoryId));
+      await dispatch(getBanners());
+      await dispatch(fetchSpecialTagItems());
+
+      if (customerId) {
+        await dispatch(getCustomerAddresses(customerId));
+      }
+    } catch (error) {
+      console.log('Refresh error:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <View style={styles.container}>
+      <StatusBar backgroundColor={"transparent"} translucent />
       {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
-      <StatusBar barStyle="light-content" backgroundColor="#A8651E" />
-      <ScrollView showsVerticalScrollIndicator={false}>
+      {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#FF5900']} // Android spinner color
+            tintColor="#FF5900" // iOS spinner color
+          />
+        }>
         {/* 🔶 Banner section – skeleton only when categories (banner) loading */}
         {categoriesLoading ? (
           <SkeletonLoader type="homeBanner" />
@@ -168,7 +201,7 @@ const Home = () => {
                     <TouchableOpacity
                       key={item?.id || index}
                       onPress={() => {
-                         if (item?.product_assign == 1) {
+                        if (item?.product_assign == 1) {
                           navigation.navigate('products', {
                             item_id: item?.item_id,
                             category_id: item?.category_id,
@@ -180,11 +213,11 @@ const Home = () => {
                         source={{uri: item?.banner_image}}
                         resizeMode="cover"
                         style={{
-                          width: 400,
+                          width: '103%',
                           height: 300,
                           borderRadius: 12,
-                          marginTop: -105,
-                          marginLeft: -2,
+                          marginTop: -50,
+                          // marginLeft: -2,
                         }}
                       />
                     </TouchableOpacity>
@@ -270,43 +303,40 @@ const Home = () => {
 
         {/* banner */}
 
-        <View style={{marginTop: 16}}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{paddingHorizontal: 10}}>
-            {bannerss
-              ?.filter(
-                item =>
-                  item?.banner_type == 0 &&
-                  item?.category_id == selectedCategory,
-              )
-              ?.map((item, index) => (
-                <TouchableOpacity
-                   key={item?.id || index}
-                      onPress={() => {
-                        if (item?.product_assign == 1) {
-                          navigation.navigate('products', {
-                            item_id: item?.item_id,
-                            category_id: item?.category_id,
-                            ...item,
-                          });
-                        }
-                      }}
-                  style={{marginRight: 12}}>
-                  <FastImage
-                    source={{uri: item?.banner_image}}
-                    resizeMode='center'
-                    style={{
-                      width: 390,
-                      height: 200,
-                      borderRadius: 12,
-                    }}
-                  />
-                </TouchableOpacity>
-              ))}
-          </ScrollView>
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{paddingHorizontal: 10}}>
+          {bannerss
+            ?.filter(
+              item =>
+                item?.banner_type == 0 && item?.category_id == selectedCategory,
+            )
+            ?.map((item, index) => (
+              <TouchableOpacity
+                key={item?.id || index}
+                onPress={() => {
+                  if (item?.product_assign == 1) {
+                    navigation.navigate('products', {
+                      item_id: item?.item_id,
+                      category_id: item?.category_id,
+                      ...item,
+                    });
+                  }
+                }}
+                style={{marginRight: 12}}>
+                <FastImage
+                  source={{uri: item?.banner_image}}
+                  resizeMode="center"
+                  style={{
+                    width: SCREEN_WIDTH * 0.9,
+                    height: SCREEN_HEIGHT * 0.25,
+                    borderRadius: 12,
+                  }}
+                />
+              </TouchableOpacity>
+            ))}
+        </ScrollView>
 
         {/* 🔶 Categories */}
         <View style={styles.sectionWrapper}>
@@ -372,52 +402,59 @@ const Home = () => {
                     })
                   }>
                   <View style={styles.trendingCard}>
-                    {/* DISCOUNT BADGE */}
-                    <View style={styles.discountBadge}>
-                      <Text style={styles.discountText}>
-                        ↓ {item.discount_percentage}%
-                      </Text>
+                    <View>
+                      {/* DISCOUNT BADGE */}
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountText}>
+                          ↓ {item.discount_percentage}%
+                        </Text>
+                      </View>
+
+                      {/* PRODUCT IMAGE */}
+                      <Image
+                        source={{uri: item.item_image}}
+                        style={styles.trendingImage}
+                      />
+
+                      {/* RATING BADGE */}
+                      <View style={styles.ratingBadge}>
+                        <Text style={styles.ratingValue}>
+                          {item.product_rating || 4.1} ↓
+                        </Text>
+                      </View>
+
+                      {/* ADD BUTTON */}
+                      <TouchableOpacity
+                        style={styles.plusBtn}
+                        onPress={e => {
+                          e.stopPropagation();
+                          handleAddToCart({
+                            id: item.id,
+                            name: item.item_name,
+                            image: item.item_image,
+                            price: item.selling_price,
+                            selling_price: item.selling_price,
+                            actual_price: item.actual_price,
+                            category_id: item.category_id,
+                            sub_category_id: item.sub_category_id,
+                            weight: item.weight,
+                            quantity: item.quantity,
+                            variants: item.variants,
+                            ...item,
+                          });
+                        }}>
+                        <Text style={styles.plusText}>+</Text>
+                      </TouchableOpacity>
                     </View>
-
-                    {/* PRODUCT IMAGE */}
-                    <Image
-                      source={{uri: item.item_image}}
-                      style={styles.trendingImage}
-                    />
-
-                    {/* RATING BADGE */}
-                    <View style={styles.ratingBadge}>
-                      <Text style={styles.ratingValue}>
-                        {item.product_rating || 4.1} ↓
-                      </Text>
-                    </View>
-
-                    {/* ADD BUTTON */}
-                    <TouchableOpacity
-                      style={styles.plusBtn}
-                      onPress={e => {
-                        e.stopPropagation();
-                        handleAddToCart({
-                          id: item.id,
-                          name: item.item_name,
-                          image: item.item_image,
-                          price: item.selling_price,
-                          selling_price: item.selling_price,
-                          actual_price: item.actual_price,
-                          category_id: item.category_id,
-                          sub_category_id: item.sub_category_id,
-                          weight: item.weight,
-                          quantity: item.quantity,
-                          variants: item.variants,
-                        });
-                      }}>
-                      <Text style={styles.plusText}>+</Text>
-                    </TouchableOpacity>
 
                     {/* WEIGHT */}
                     <View style={styles.weightRow}>
                       <Image
-                        source={require('../assets/nv.png')}
+                        source={
+                          item.filter_two == 1
+                            ? require('../assets/nv.png')
+                            : require('../assets/veg.png')
+                        }
                         style={styles.weightDot}
                       />
                       <Text style={styles.weightText}>
@@ -464,52 +501,59 @@ const Home = () => {
                     })
                   }>
                   <View style={styles.trendingCard}>
-                    {/* DISCOUNT BADGE */}
-                    <View style={styles.discountBadge}>
-                      <Text style={styles.discountText}>
-                        ↓ {item.discount_percentage}%
-                      </Text>
+                    <View>
+                      {/* DISCOUNT BADGE */}
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountText}>
+                          ↓ {item.discount_percentage}%
+                        </Text>
+                      </View>
+
+                      {/* PRODUCT IMAGE */}
+                      <Image
+                        source={{uri: item.item_image}}
+                        style={styles.trendingImage}
+                      />
+
+                      {/* RATING BADGE */}
+                      <View style={styles.ratingBadge}>
+                        <Text style={styles.ratingValue}>
+                          {item.product_rating || 4.1} ↓
+                        </Text>
+                      </View>
+
+                      {/* ADD BUTTON */}
+                      <TouchableOpacity
+                        style={styles.plusBtn}
+                        onPress={e => {
+                          e.stopPropagation();
+                          handleAddToCart({
+                            id: item.id,
+                            name: item.item_name,
+                            image: item.item_image,
+                            price: item.selling_price,
+                            selling_price: item.selling_price,
+                            actual_price: item.actual_price,
+                            category_id: item.category_id,
+                            sub_category_id: item.sub_category_id,
+                            weight: item.weight,
+                            quantity: item.quantity,
+                            variants: item.variants,
+                               ...item,
+                          });
+                        }}>
+                        <Text style={styles.plusText}>+</Text>
+                      </TouchableOpacity>
                     </View>
-
-                    {/* PRODUCT IMAGE */}
-                    <Image
-                      source={{uri: item.item_image}}
-                      style={styles.trendingImage}
-                    />
-
-                    {/* RATING BADGE */}
-                    <View style={styles.ratingBadge}>
-                      <Text style={styles.ratingValue}>
-                        {item.product_rating || 4.1} ↓
-                      </Text>
-                    </View>
-
-                    {/* ADD BUTTON */}
-                    <TouchableOpacity
-                      style={styles.plusBtn}
-                      onPress={e => {
-                        e.stopPropagation();
-                        handleAddToCart({
-                          id: item.id,
-                          name: item.item_name,
-                          image: item.item_image,
-                          price: item.selling_price,
-                          selling_price: item.selling_price,
-                          actual_price: item.actual_price,
-                          category_id: item.category_id,
-                          sub_category_id: item.sub_category_id,
-                          weight: item.weight,
-                          quantity: item.quantity,
-                          variants: item.variants,
-                        });
-                      }}>
-                      <Text style={styles.plusText}>+</Text>
-                    </TouchableOpacity>
 
                     {/* WEIGHT */}
                     <View style={styles.weightRow}>
                       <Image
-                        source={require('../assets/nv.png')}
+                          source={
+                          item.filter_two == 1
+                            ? require('../assets/nv.png')
+                            : require('../assets/veg.png')
+                        }
                         style={styles.weightDot}
                       />
                       <Text style={styles.weightText}>
@@ -561,9 +605,9 @@ const styles = StyleSheet.create({
   },
   deliverContainer: {
     position: 'relative',
-    top: SCREEN_HEIGHT * 0.01, // Responsive top position
+    top: SCREEN_HEIGHT * 0.03, // Responsive top position
     zIndex: 1,
-    padding: SCREEN_WIDTH * 0.05, // Responsive padding
+    // padding: SCREEN_WIDTH * 0.05, // Responsive padding
   },
   deliverText: {
     color: '#0b0b0b',
@@ -577,11 +621,11 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    // padding: 12,
   },
   activeTab: {
     backgroundColor: '#A8651E',
-    padding: 10,
+    // padding: 10,
     borderRadius: 12,
     marginRight: 10,
     alignItems: 'center',
@@ -594,28 +638,22 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between', // Layout fix: Space between items for 3 per row
     padding: SCREEN_WIDTH * 0.025, // Responsive padding
-    paddingHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Add horizontal padding
+    // paddingHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Add horizontal padding
   },
   categoryCard: {
     width: '31%', // Layout fix: 31% width for 3 items per row (accounts for gaps)
     borderRadius: 16,
     alignItems: 'center',
-    padding: SCREEN_WIDTH * 0.02, // Layout fix: Responsive padding
+    // padding: SCREEN_WIDTH * 0.02, // Layout fix: Responsive padding
     marginBottom: 12,
   },
   categoryImg: {
-    width: '80%', // Responsive width
-    height: '80%', // Responsive height
+    width: SCREEN_WIDTH * 0.25, // Responsive width
+    height: SCREEN_WIDTH * 0.25 * 0.7, // Responsive height (maintaining aspect ratio)
     resizeMode: 'contain', // Fixed resizeMode
     alignSelf: 'center',
   },
   categoryText: {fontSize: 12, textAlign: 'center', marginTop: 6},
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 16,
-  },
 
   price: {fontSize: 16, fontWeight: '700'},
 
@@ -679,12 +717,8 @@ const styles = StyleSheet.create({
   },
 
   sectionWrapper: {
-    marginTop: SCREEN_HEIGHT * 0.05, // Responsive margin
-    padding: SCREEN_WIDTH * 0.025, // Responsive padding
-  },
-  sectionWrapper1: {
-    marginTop: 0,
-    padding: 10,
+    // marginTop: SCREEN_HEIGHT * 0.05, // Responsive margin
+    // padding: SCREEN_WIDTH * 0.025, // Responsive padding
   },
 
   sectionTitle: {
@@ -693,12 +727,6 @@ const styles = StyleSheet.create({
     color: '#000',
     marginHorizontal: SCREEN_WIDTH * 0.04, // Responsive margin
     marginBottom: 12,
-  },
-
-  rating: {
-    fontSize: 13,
-    color: '#444',
-    marginBottom: 6,
   },
 
   priceRow: {
@@ -778,8 +806,8 @@ const styles = StyleSheet.create({
 
   discountBadge: {
     position: 'absolute',
-    // top: 10,
-    left: 1.5,
+    top: -12,
+    left: -10,
     backgroundColor: '#16A34A',
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -797,7 +825,7 @@ const styles = StyleSheet.create({
   },
 
   trendingImage: {
-    width: '100%', // Responsive width
+    width: SCREEN_WIDTH * 0.45, // Responsive width
     height: SCREEN_WIDTH * 0.42, // Responsive height based on card width
     borderRadius: 24,
     marginTop: -13,
@@ -810,8 +838,10 @@ const styles = StyleSheet.create({
 
   ratingBadge: {
     position: 'absolute',
-    bottom: SCREEN_WIDTH * 0.326, // Responsive bottom position
-    left: 3,
+    // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
+    left: -SCREEN_WIDTH * 0.025,
+    top: SCREEN_WIDTH * 0.313, // Responsive top position
+
     backgroundColor: '#ffff',
     elevation: 3,
     width: SCREEN_WIDTH * 0.11, // Responsive width
@@ -836,10 +866,12 @@ const styles = StyleSheet.create({
 
   plusBtn: {
     position: 'absolute',
-    // right: ,
-    left: 129,
-    bottom: SCREEN_WIDTH * 0.325, // Responsive bottom position
-    width: SCREEN_WIDTH * 0.09, // Responsive width
+    top: SCREEN_WIDTH * 0.285, // Responsive top position
+    // Responsive top position
+    // right: SCREEN_WIDTH * 0.010, // Responsive right position
+    left: SCREEN_WIDTH * 0.29,
+    // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
+    width: SCREEN_WIDTH * 0.1, // Responsive width
     height: SCREEN_WIDTH * 0.09, // Responsive height (square)
     borderRadius: 10,
     backgroundColor: '#fff',

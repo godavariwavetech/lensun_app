@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   Alert,
-  SafeAreaView,
   TextInput,
   StatusBar,
 } from 'react-native';
@@ -71,7 +70,7 @@ const CouponScreen = ({ route, navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#F3F3F3" />
 
       {/* Header – always visible */}
@@ -115,7 +114,7 @@ const CouponScreen = ({ route, navigation }) => {
           />
         </>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 

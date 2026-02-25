@@ -10,165 +10,203 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
-import { deleteWishlistItem, fetchWishlist } from '../redux/wishlistSlice';
+import {
+  deleteWishlistItem,
+  fetchWishlist,
+} from '../redux/wishlistSlice';
 import { useNavigation } from '@react-navigation/native';
 
 const GREEN = '#138A36';
 
-
-const products = [
-  {
-    id: '1',
-    name: 'Chicken Curry Cut Pieces',
-    weight: '25 kg',
-    price: 90,
-    mrp: 499,
-    rating: 4,
-    reviews: '5,357',
-    image: 'https://picsum.photos/400/400?1',
-  },
-  {
-    id: '2',
-    name: 'Chicken Curry Cut Pieces',
-    weight: '25 kg',
-    price: 90,
-    mrp: 499,
-    rating: 4,
-    reviews: '5,357',
-    image: 'https://picsum.photos/400/400?2',
-  },
-  {
-    id: '3',
-    name: 'Chicken Curry Cut Pieces',
-    weight: '40 kg',
-    price: 90,
-    mrp: 499,
-    rating: 4,
-    reviews: '5,357',
-    image: 'https://picsum.photos/400/400?3',
-  },
-  {
-    id: '4',
-    name: 'Chicken Curry Cut Pieces',
-    weight: '50 kg',
-    price: 90,
-    mrp: 499,
-    rating: 4,
-    reviews: '5,357',
-    image: 'https://picsum.photos/400/400?4',
-  },
-];
-
 const Wishlist = () => {
   const navigation = useNavigation();
-     const customer = useSelector(state => state.Auth?.customer);
-      const customerId = customer?.id || customer?.customer_id;
-  
-  const dispatch=useDispatch()
-  const wishlistItems=useSelector(state=>state?.wishlist?.wishlistItems)
-  console.log(wishlistItems,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>")
+  const dispatch = useDispatch();
 
-  useEffect(()=>{
-    dispatch(fetchWishlist({customer_id:customerId}))
-  },[customerId])
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId =
+    customer?.id || customer?.customer_id;
 
-  const renderItem = ({item}) => (
-    <TouchableOpacity 
-     onPress={() =>
-          navigation.navigate('productDetails', {
-            UniqueCode: item.unique_code,
-            categoryId: item.category_id,
-            subCategoryId: item.sub_category_id,
-          })
-        }
-    style={styles.card}>
-      
-      {/* Image Section */}
+  const wishlistItems =
+    useSelector(state => state?.wishlist?.wishlistItems) || [];
+
+  useEffect(() => {
+    if (customerId) {
+      dispatch(fetchWishlist({ customer_id: customerId }));
+    }
+  }, [customerId]);
+
+  const isEmpty = wishlistItems.length === 0;
+
+  // ------------------ PRODUCT CARD ------------------
+  const renderItem = ({ item }) => (
+    <TouchableOpacity
+      onPress={() =>
+        navigation.navigate('productDetails', {
+          UniqueCode: item.unique_code,
+          categoryId: item.category_id,
+          subCategoryId: item.sub_category_id,
+        })
+      }
+      style={styles.card}
+    >
       <View style={styles.imageWrapper}>
-        <Image source={{uri: item.item_image}} style={styles.image} />
+        <Image
+          source={{ uri: item.item_image }}
+          style={styles.image}
+        />
 
-        <TouchableOpacity 
-        onPress={() => {
-                   const WishPayload = {
-                     item_id: item?.id,
-                     customer_id: customerId,
-                   };
-                   console.log(WishPayload,">>>>>>>>>>PPPPPPPPPPaaaaaaaaaaaaYYYYYYYYYYLLLLLLLLLLLLoooooooooaaaaaaaaaaddddddddd")
-                   dispatch(deleteWishlistItem(WishPayload))
-                   dispatch(fetchWishlist({customer_id:customerId}))
-                 }}
-        style={styles.heartBtn}>
-          <Icon name="heart" size={18} color="#fa0c0c" />
+        {/* Remove Wishlist */}
+        <TouchableOpacity
+          onPress={() => {
+            const WishPayload = {
+              item_id: item?.id,
+              customer_id: customerId,
+            };
+
+            dispatch(deleteWishlistItem(WishPayload))
+              .unwrap()
+              .then(() => {
+                dispatch(
+                  fetchWishlist({
+                    customer_id: customerId,
+                  })
+                );
+              });
+          }}
+          style={styles.heartBtn}
+        >
+          <Icon
+            name="heart"
+            size={18}
+            color="#fa0c0c"
+          />
         </TouchableOpacity>
+      </View>
 
-      {/* Weight Row */}
-      <View style={styles.weightRow}>
-        <View style={styles.vegDot} />
-        <View style={styles.weightBadge}>
-          <Text style={styles.weightText}>{item.quantity}</Text>
+      <View style={{ paddingHorizontal: 4 }}>
+        <View style={styles.weightRow}>
+          <View style={styles.vegDot} />
+          <View style={styles.weightBadge}>
+            <Text style={styles.weightText}>
+              {item.quantity}
+            </Text>
+          </View>
+        </View>
+
+        <Text
+          style={styles.title}
+          numberOfLines={2}
+        >
+          {item.item_name}
+        </Text>
+
+        <View style={styles.ratingRow}>
+          {[1, 2, 3, 4, 5].map(star => (
+            <Icon
+              key={star}
+              name="star"
+              size={14}
+              color="#FFB400"
+            />
+          ))}
+          <Text style={styles.reviewText}>
+            ({item.product_rating})
+          </Text>
+        </View>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.price}>
+            ₹{item.selling_price}
+          </Text>
+          <Text style={styles.mrp}>
+            ₹{item.actual_price}
+          </Text>
         </View>
       </View>
-
-      {/* Title */}
-      <Text style={styles.title} numberOfLines={2}>
-        {item.item_name}
-      </Text>
-
-      {/* Rating */}
-      <View style={styles.ratingRow}>
-        {[1, 2, 3, 4, 5].map(star => (
-          <Icon
-            key={star}
-            name="star"
-            size={14}
-            color="#FFB400"
-          />
-        ))}
-        <Text style={styles.reviewText}>
-          ({item.product_rating})
-        </Text>
-      </View>
-
-      {/* Price */}
-      <View style={styles.priceRow}>
-        <Text style={styles.price}>₹{item.selling_price}</Text>
-        <Text style={styles.mrp}>MRP ₹{item.actual_price}</Text>
-      </View>
-    </View>
     </TouchableOpacity>
   );
 
+  // ------------------ MAIN RETURN ------------------
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="#fff"
+      />
 
-      {/* Header */}
+      {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity >
-          <Icon name="arrow-back" size={22} color="#000" />
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+        >
+          <Icon
+            name="arrow-back"
+            size={22}
+            color="#000"
+          />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Wishlist</Text>
-        <View style={{width: 22}} />
+
+        <Text style={styles.headerTitle}>
+          Wishlist
+        </Text>
+
+        <View style={{ width: 22 }} />
       </View>
 
-      <FlatList
-        data={wishlistItems}
-        renderItem={renderItem}
-        keyExtractor={item => item.id}
-        numColumns={2}
-        columnWrapperStyle={{
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-        }}
-        contentContainerStyle={{paddingTop: 10}}
-        showsVerticalScrollIndicator={false}
-        
-      />
+      {/* EMPTY STATE */}
+      {isEmpty ? (
+        <View style={styles.emptyContainer}>
+          <Icon
+            name="heart-outline"
+            size={80}
+            color="#ccc"
+          />
+          <Text style={styles.emptyTitle}>
+            Your Wishlist is Empty
+          </Text>
+          <Text style={styles.emptySubText}>
+            Save items you like to view them here.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.shopButton}
+            onPress={() =>
+              navigation.navigate('Home')
+            }
+          >
+            <Text style={styles.shopButtonText}>
+              Start Shopping
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={wishlistItems}
+          renderItem={renderItem}
+          keyExtractor={(item, index) =>
+            index.toString()
+          }
+          numColumns={2}
+          columnWrapperStyle={{
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+          }}
+          contentContainerStyle={{
+            paddingTop: 10,
+            paddingBottom: 20,
+          }}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
     </View>
   );
 };
 
 export default Wishlist;
+
+// ------------------ STYLES ------------------
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -184,6 +222,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderColor: '#eee',
+    paddingTop:45
   },
 
   headerTitle: {
@@ -283,5 +322,42 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#777',
     textDecorationLine: 'line-through',
+  },
+
+  // -------- EMPTY UI --------
+
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 30,
+  },
+
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginTop: 15,
+    color: '#333',
+  },
+
+  emptySubText: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+
+  shopButton: {
+    marginTop: 20,
+    backgroundColor: GREEN,
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+
+  shopButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

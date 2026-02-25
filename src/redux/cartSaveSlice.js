@@ -124,6 +124,7 @@ const cartSaveSlice = createSlice({
         state.loading = false;
         state.success = true;
         state.response = action.payload;
+        console.log(action.payload,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>saved cart <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<")
       })
       .addCase(saveCart.rejected, (state, action) => {
         state.loading = false;

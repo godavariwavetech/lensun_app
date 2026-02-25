@@ -9,6 +9,8 @@ import {
   TextInput,
   StatusBar,
   Alert,
+  RefreshControl,
+  ImageBackground,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
@@ -28,7 +30,7 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../../redux/wishlistSlice';
-import { clearCart } from '../../redux/CartSlice';
+import {clearCart} from '../../redux/CartSlice';
 
 /* ⭐ RATING HELPER (NEW) */
 const renderStars = rating => {
@@ -53,6 +55,8 @@ const renderStars = rating => {
 };
 
 const ProductsScreen = ({route}) => {
+  const [refreshing, setRefreshing] = useState(false);
+
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
@@ -66,7 +70,7 @@ const ProductsScreen = ({route}) => {
   const subCategoriesLoading = useSelector(state => state.subCategory.loading);
   const SubCategories = useSelector(state => state.subCategory.subCategories);
   const banners = useSelector(state => state.banner.banners);
-  const {items:cartItems} = useSelector(state => state.cart);
+  const {items: cartItems} = useSelector(state => state.cart);
 
   const categoryId = route?.params?.category_id;
   const subCategoryId = route?.params?.subCategory;
@@ -80,6 +84,26 @@ const ProductsScreen = ({route}) => {
     wishlistItems,
     '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlists',
   );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+
+    try {
+      await dispatch(
+        fetchProducts({
+          categoryId,
+          subCategoryId: activeCategory,
+          itemids: route?.params?.item_id,
+        }),
+      );
+
+      await dispatch(fetchWishlist({customer_id: customerId}));
+    } catch (error) {
+      console.log('Refresh error:', error);
+    }
+
+    setRefreshing(false);
+  };
 
   useEffect(() => {
     dispatch(
@@ -104,6 +128,7 @@ const ProductsScreen = ({route}) => {
     return (
       <View style={styles.productCard}>
         <TouchableOpacity
+
           activeOpacity={0.9}
           onPress={() =>
             navigation.navigate('productDetails', {
@@ -112,21 +137,33 @@ const ProductsScreen = ({route}) => {
               subCategoryId: item.sub_category_id,
             })
           }>
-          <Image source={{uri: item.item_image}} style={styles.productImage} />
+            <View
+            style={{borderRadius:12,overflow:"hidden", width: responsiveWidth(32),
+    height: responsiveWidth(33),}}
+            
+            >
+  
+
+          <ImageBackground source={{uri: item.item_image}} style={styles.productImage} >
           {item.prebookingstatus === 1 && (
             <Text
               style={[
                 {
-                  width: 80,
-                  height: 24,
+                  width: responsiveWidth(17),
+                  fontSize: responsiveFontSize(1.2),
+                  fontWeight: '700',
+                  textAlign: 'center',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  // height: 24,
                   borderTopLeftRadius: 12,
                   borderBottomRightRadius: 12,
                   backgroundColor: '#861527',
-                  padding: 2,
-                  gap: 8,
-                  position: 'absolute',
-                  top: -14.5,
-                  left: -12,
+                  paddingVertical: 5,
+                  // gap: 8,
+                  // position: 'absolute',
+                  // top: -14.5,
+                  // left: -12,
                   color: '#fff',
                 },
                 {},
@@ -166,53 +203,66 @@ const ProductsScreen = ({route}) => {
               console.log(item, '>>>>>>>>>>>>>>>>ITEMM');
               e.stopPropagation();
 
-              if(cartItems.length==0 || cartItems[0].prebookingstatus==item.prebookingstatus){
-              handleAddToCart({
-                id: item.id,
-                name: item.item_name,
-                image: item.item_image,
-                price: item.selling_price,
-                selling_price: item.selling_price,
-                actual_price: item.actual_price,
-                category_id: item.category_id,
-                sub_category_id: item.sub_category_id,
-                weight: item.weight,
-                quantity: item.quantity,
-                variants: item.variants,
-                ...item,
-              })}
-              else{
-              Alert.alert("Failed", "Do you want to clear the cart and add this item?", [
-                {
-                  text: "Cancel",
-                  style: "cancel"
-                },
-                {
-                  text: "Clear Cart",
-                  onPress: () => {
-                    dispatch(clearCart())
-                    handleAddToCart({
-                      id: item.id,
-                      name: item.item_name,
-                      image: item.item_image,
-                      price: item.selling_price,
-                      selling_price: item.selling_price,
-                      actual_price: item.actual_price,
-                      category_id: item.category_id,
-                      sub_category_id: item.sub_category_id,
-                      weight: item.weight,
-                      quantity: item.quantity,
-                      variants: item.variants,
-                      ...item,
-                    }, true) // Pass true to indicate cart should be cleared
-                  }
-                }
-              ])
-
+              if (
+                cartItems.length == 0 ||
+                cartItems[0].prebookingstatus == item.prebookingstatus
+              ) {
+                handleAddToCart({
+                  id: item.id,
+                  name: item.item_name,
+                  image: item.item_image,
+                  price: item.selling_price,
+                  selling_price: item.selling_price,
+                  actual_price: item.actual_price,
+                  category_id: item.category_id,
+                  sub_category_id: item.sub_category_id,
+                  weight: item.weight,
+                  quantity: item.quantity,
+                  variants: item.variants,
+                  ...item,
+                });
+              } else {
+                Alert.alert(
+                  'Failed',
+                  'Do you want to clear the cart and add this item?',
+                  [
+                    {
+                      text: 'Cancel',
+                      style: 'cancel',
+                    },
+                    {
+                      text: 'Clear Cart',
+                      onPress: () => {
+                        dispatch(clearCart());
+                        handleAddToCart(
+                          {
+                            id: item.id,
+                            name: item.item_name,
+                            image: item.item_image,
+                            price: item.selling_price,
+                            selling_price: item.selling_price,
+                            actual_price: item.actual_price,
+                            category_id: item.category_id,
+                            sub_category_id: item.sub_category_id,
+                            weight: item.weight,
+                            quantity: item.quantity,
+                            variants: item.variants,
+                            ...item,
+                          },
+                          true,
+                        ); // Pass true to indicate cart should be cleared
+                      },
+                    },
+                  ],
+                );
               }
             }}>
             <Text style={styles.addText}>ADD</Text>
           </TouchableOpacity>
+          </ImageBackground>
+            </View>
+
+
 
           {/* WEIGHT */}
           {/* <View style={styles.weightRow}>
@@ -224,7 +274,11 @@ const ProductsScreen = ({route}) => {
 
           <View style={styles.weightRow}>
             <Image
-              source={item.filter_two==1 ? require('../../assets/nv.png') : require('../../assets/veg.png')}
+              source={
+                item.filter_two == 1
+                  ? require('../../assets/nv.png')
+                  : require('../../assets/veg.png')
+              }
               style={styles.weightDot}
             />
             <Text style={styles.weightText}>
@@ -306,6 +360,7 @@ const ProductsScreen = ({route}) => {
       </View>
 
       {/* CONTENT – only this area shows skeletons; header/search unchanged */}
+
       <View style={styles.content}>
         {/* SIDEBAR – skeleton only when subcategories loading */}
         <View style={styles.sidebar}>
@@ -337,11 +392,19 @@ const ProductsScreen = ({route}) => {
             <FlatList
               data={PRODUCTS}
               renderItem={renderProduct}
-              keyExtractor={item => item.id}
+              keyExtractor={item => item.id.toString()}
               numColumns={2}
               showsVerticalScrollIndicator={false}
               columnWrapperStyle={styles.row}
               contentContainerStyle={styles.productsList}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={['#22C55E']} // Android
+                  tintColor="#22C55E" // iOS
+                />
+              }
             />
           )}
         </View>
@@ -374,7 +437,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {fontSize: 16},
   content: {flex: 1, flexDirection: 'row'},
-  sidebar: {width: 90, marginRight: 10},
+  sidebar: {width: responsiveWidth(22), marginRight: 10},
   categoryItem: {
     alignItems: 'center',
     paddingVertical: 14,
@@ -408,19 +471,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   productImage: {
-    width: 132,
-    height: 140,
+    width: responsiveWidth(32),
+    height: responsiveWidth(33),
     borderRadius: 12,
-    marginLeft: -12,
-    marginTop: -15,
+    // marginLeft: -12,
+    // marginTop: -15,
+    resizeMode: 'cover',
   },
   heartBtn: {
     position: 'absolute',
-    top: -12,
-    right: -12,
+    // top: -12,
+    right: 0,
     backgroundColor: '#fff',
-    width: 34,
-    height: 34,
+    width: responsiveWidth(9),
+    height: responsiveWidth(9),
+    alignSelf:"flex-end",
+    marginRight:5,
     borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
@@ -431,8 +497,9 @@ const styles = StyleSheet.create({
 
   addBtn: {
     position: 'absolute',
-    top: 92,
-    right: -15,
+    // top: 92,
+    bottom:0,
+    right:0,
     borderWidth: 1.5,
     borderColor: '#22C55E',
     borderRadius: 10,

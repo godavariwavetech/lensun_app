@@ -7,11 +7,13 @@ import api from '../utils/api';
 
 export const getProfile = createAsyncThunk(
   'profile/getProfile',
-  async (customer_id, { rejectWithValue }) => {
+  async ({customer_id}, { rejectWithValue }) => {
     try {
       const response = await api.post('/public_app/getprofiledata', {
         customer_id,
       });
+
+      console.log(response,">>>>>>>>>>>>>REP PROFILE")
 
       if (response.data?.status === 200) {
         // API returns array inside data

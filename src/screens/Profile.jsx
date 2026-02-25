@@ -66,7 +66,7 @@ const Profile = () => {
   };
 
   useEffect(() => {
-    dispatch(getProfile(customerId));
+    dispatch(getProfile({customer_id:customerId}));
   }, [customerId, dispatch]);
 
   /* ===================== DELETE ACCOUNT ===================== */
@@ -109,8 +109,8 @@ const Profile = () => {
 
   return (
     <>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        <StatusBar barStyle="light-content" backgroundColor="#0E8F2D" />
+      <ScrollView style={styles.container} showsVerticalScrobbuillIndicator={false}>
+        {/* <StatusBar barStyle="light-content" backgroundColor="#0E8F2D" /> */}
 
         {/* ===================== HEADER ===================== */}
         <LinearGradient

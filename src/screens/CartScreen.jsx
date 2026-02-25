@@ -6,7 +6,7 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
-  SafeAreaView,
+  
   ScrollView,
   TextInput,
   Alert,
@@ -46,19 +46,21 @@ const CartScreen = ({}) => {
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
 
-  const getNextSevenDays = () => {
-    const today = new Date();
-    let days = [];
+const getNextSevenDays = () => {
+  const today = new Date();
+  let days = [];
 
-    for (let i = 0; i < 7; i++) {
-      const nextDate = new Date();
-      nextDate.setDate(today.getDate() + i);
-      days.push(nextDate);
-    }
+  for (let i = 1; i <= 7; i++) {
+    const nextDate = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + i
+    );
+    days.push(nextDate);
+  }
 
-    return days;
-  };
-
+  return days;
+};
   const nextSevenDays = getNextSevenDays();
 
   /* ================= CART ================= */
@@ -166,7 +168,11 @@ const CartScreen = ({}) => {
   console.log(Slots, 'SlotsSlotsSlotsSlotsSlotsSlotsSlotsSlots>>>>>>>>');
 
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return tomorrow;
+});
 
   /* ================= FETCH ADDRESSES ================= */
   useEffect(() => {
@@ -234,41 +240,44 @@ const CartScreen = ({}) => {
   };
 
   /* ================= BUILD SUB ORDER ARRAY ================= */
+
   const buildSubOrderArray = items =>
     items.map(item => {
       const actualPrice = Number(item.actual_price || item.mrp || item.price);
       const sellingPrice = Number(item.price);
       const quantity = item.quantity;
       const savingsPerItem = actualPrice - sellingPrice;
-      console.log(
-        items,
-        '+++++++++++++++++++++++++++++++++//////////////////////////////////',
-      );
+      // const filter_two=item.filter_two
+      console.log(item,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>itemmmmmmmmmmmmmmmmmmmmmmmm',item?.filter_two)
 
       return {
         item_id: item.id,
-        item_name: item.name || 'Unknown Product',
+        item_name: item.name ,
         item_image: item.image || '',
         category_id: item.category_id,
-        sub_category_id: item.sub_category_id || 1,
+        sub_category_id: item.sub_category_id || '',
         category_name: item.category_name || '',
         sub_category_name: item.sub_category_name || '',
         actual_price: actualPrice,
         selling_price: sellingPrice,
-        item_size: quantity,
+        itemscount: quantity,
         itemsamount: sellingPrice * quantity,
-        filterone: item.variant || item.filterone || '',
-        item_description: item.description || '',
+        filterone: item.filterone || '',
+        filter_two: item?.filter_two,
+        item_size: item.variant,
+        item_description: item?.item_description ,
         savingsamount: savingsPerItem * quantity,
-        shop_id: item.shop_id || 1,
-        filter_one: item.variant || item.filter_one || '',
+        shop_id: item.shop_id || '',
+        filter_one:item.filter_one || '',
         item_gst_amount: Number(item.item_gst_amount || 0),
         item_gst: Number(item.item_gst || 0),
       };
     });
+    console.log(buildSubOrderArray,">>>>>>>>>>>>>>>>>>>>>>>>>>.suborder")
+
 
   /* ================= PLACE ORDER ================= */
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async() => {
     // Validation
     if (!selectedAddress) {
       Alert.alert('Address Required', 'Please select a delivery address');
@@ -312,6 +321,7 @@ const CartScreen = ({}) => {
       Alert.alert('Phone Required', 'Please enter your phone number');
       return;
     }
+    const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
     // Build payload according to API spec
     const payload = {
@@ -334,8 +344,7 @@ const CartScreen = ({}) => {
       surcharges: warehouse?.surcharges || 0,
       tip_amount: 0,
       platform_fee: warehouse?.platform_fee || 0,
-      sub_item_count: totalItems,
-      item_size: cartItems?.variant,
+      item_count: totalItems,
       order_instructions: orderInstructions || 'Leave at door',
       coupon_type: 0,
       coupon_id: 0,
@@ -354,13 +363,16 @@ const CartScreen = ({}) => {
       slot_date: selectedDate.toISOString().split('T')[0], 
       sub_order_array: buildSubOrderArray(cartItems),
     };
-    // console.log("pppppppppppppppppppppppppppppppppp",payload)
+    console.log("pppppppppppppppppppppppppppppppppp",payload)
+    
 
-    dispatch(placeOrder(payload));
+   const res= await dispatch(placeOrder(payload));
+   console.log(res,">>>>>>>>>>>>>>>.reOrder")
   };
   const handleSaveCart = async () => {
     console.log(cartItems, '><<<<<<<<<<<<<<<<<<<<<<<cartItems');
-    const saveLaterPayload = cartItems?.map(item => {
+
+    const cartPayload = cartItems?.map(item => {
       return {
         item_id: item?.id,
         item_name: item?.name,
@@ -371,24 +383,26 @@ const CartScreen = ({}) => {
         sub_category_name: item?.sub_category_name,
         actual_price: item?.mrp,
         selling_price: item?.price,
-        itemscount: item?.quantity,
-        item_size: item?.variant,
+        sub_item_count: item?.quantity,
         itemsamount: item?.selling_price * item?.quantity,
         filterone: item?.filter_one,
         item_description: item?.item_description,
         savingsamount: item?.discount_amount,
         shop_id: warehouse?.id,
-        filter_one: item?.filter_two,
+        filter_one: item?.filter_one,
         item_gst_amount: 0,
         item_gst: 0,
         customer_id: customerId,
         slot_timings: selectedSlot?.slot_timings || '',
        slot_date: selectedDate.toISOString().split('T')[0], 
+       filter_two: item?.filter_two ,
+       item_size:item?.variant
       };
     });
 
-    console.log(saveLaterPayload, '>>>>>>>>>>>>>>>>>saveLaterPayload');
-    const response = await dispatch(saveCart(saveLaterPayload));
+    console.log(cartPayload, '>>>>>>>>>>>>>>>>>saveLaterPayload');
+    const response = await dispatch(saveCart(cartPayload));
+    console.log(response,"********************")
     if (response?.payload?.status == 200) {
       Alert.alert('Success', 'Successfully added to cart', [{text: 'OK'}]);
 
@@ -453,15 +467,15 @@ const CartScreen = ({}) => {
     (!addressList || addressList.length === 0)
   ) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <SkeletonLoader type="cart" count={3} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (cartItems.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.emptyContainer}>
           <View style={styles.iconWrapper}>
             <Ionicons name="cart-outline" size={70} color="#008314" />
@@ -479,12 +493,12 @@ const CartScreen = ({}) => {
             <Text style={styles.shopButtonText}>Start Shopping</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <ScrollView contentContainerStyle={{paddingBottom: SCREEN_HEIGHT * 0.15}}>
         {' '}
         {/* Layout fix: Responsive padding */}
@@ -503,8 +517,7 @@ const CartScreen = ({}) => {
           style={styles.addMore}>
           <Text style={styles.addMoreText}>+ Add more items</Text>
         </TouchableOpacity>
-        {/* DELIVERY SLOT TIMINGS */}
-        {/* DELIVERY SLOT TIMINGS */}
+        
         {/* DELIVERY SLOT TIMINGS */}
         {cartItems[0]?.prebookingstatus == 1 && (
           <View style={styles.slotContainer}>
@@ -780,7 +793,7 @@ const CartScreen = ({}) => {
           </View>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 

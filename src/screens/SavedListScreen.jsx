@@ -6,98 +6,37 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useDispatch, useSelector } from 'react-redux';
-import { getSavedCart, removeCartItem, removeTotalCartItems, saveCart } from '../redux/cartSaveSlice';
+import {
+  getSavedCart,
+  removeCartItem,
+  removeTotalCartItems,
+} from '../redux/cartSaveSlice';
 
+const SavedListScreen = ({ navigation }) => {
+  const dispatch = useDispatch();
 
-const DATA = [
-  {
-    id: '1',
-    itemsCount: 3,
-    products: [
-      {
-        id: 'p1',
-        name:
-          'Chicken Curry Cut Small - Value Pack 1000 g (24-36 pcs) - Fresh, Antibiotic Residue Free',
-        price: 351.53,
-        oldPrice: 1299,
-        weight: '5 kg',
-        image:
-          'https://i.imgur.com/8Km9tLL.jpg',
-      },
-      {
-        id: 'p2',
-        name:
-          'Chicken Curry Cut Small - Value Pack 1000 g (24-36 pcs) - Fresh, Antibiotic Residue Free',
-        price: 351.53,
-        oldPrice: 1299,
-        weight: '5 kg',
-        image:
-          'https://i.imgur.com/8Km9tLL.jpg',
-      },
-      {
-        id: 'p3',
-        name: 'Daawat Rozana Gold Basmati Rice Tibar (Extr..)',
-        price: 351.53,
-        oldPrice: 1299,
-        weight: '5 kg',
-        image:
-          'https://i.imgur.com/zYxDCQT.png',
-      },
-    ],
-  },
-  {
-    id: '2',
-    itemsCount: 2,
-    products: [
-      {
-        id: 'p4',
-        name:
-          'Chicken Curry Cut Small - Value Pack 1000 g (24-36 pcs) - Fresh, Antibiotic Residue Free',
-        price: 351.53,
-        oldPrice: 1299,
-        weight: '5 kg',
-        image:
-          'https://i.imgur.com/8Km9tLL.jpg',
-      },
-      {
-        id: 'p5',
-        name: 'Daawat Rozana Gold Basmati Rice Tibar (Extr..)',
-        price: 351.53,
-        oldPrice: 1299,
-        weight: '5 kg',
-        image:
-          'https://i.imgur.com/zYxDCQT.png',
-      },
-    ],
-  },
-];
+  const {
+    savedCartData,
+    fetchLoading,
+  } = useSelector(state => state.cartSave);
 
-const SavedListScreen = () => {
-    const dispatch =useDispatch()
-const {
-  savedCartData,
-  fetchLoading,
-  removeLoading,
-} = useSelector(state => state.cartSave);
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
 
+  useEffect(() => {
+    if (customerId) {
+      dispatch(getSavedCart({ customer_id: customerId }));
+    }
+  }, [customerId]);
 
+  const SavedCart = savedCartData;
+  const isEmpty = !SavedCart?.data || SavedCart?.data.length === 0;
 
-    const customer = useSelector(state => state.Auth?.customer);
-          const customerId = customer?.id || customer?.customer_id;
-      
-    
-      useEffect(()=>{
-        dispatch(getSavedCart({customer_id:customerId}))
-      },[customerId])
-    
-
-    const SavedCart=useSelector((state)=>state?.cartSave?.savedCartData)
-    console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>saced',SavedCart)
+  // ------------------ PRODUCT CARD ------------------
   const renderProduct = item => (
     <View style={styles.productCard}>
       <View style={{ flex: 1 }}>
@@ -120,52 +59,50 @@ const {
             <Icon key={i} name="star" size={14} color="#f4b400" />
           ))}
           <Icon name="star" size={14} color="#ddd" />
-          {/* <Text style={styles.reviewText}>(200)</Text> */}
         </View>
       </View>
 
       <View style={styles.imageWrapper}>
         <Image source={{ uri: item.item_image }} style={styles.productImage} />
+
         <TouchableOpacity
-        onPress={()=>{
-          const id=item.id
-          console.log(id,'????????????????????????')
-          dispatch(removeCartItem({id})).unwrap()
-      .then(() => {
-        dispatch(getSavedCart({ customer_id: customerId }));
-      });
-        
-        }}
-        
-        style={styles.deleteIcon}>
+          onPress={() => {
+            dispatch(removeCartItem({ id: item.id }))
+              .unwrap()
+              .then(() => {
+                dispatch(getSavedCart({ customer_id: customerId }));
+              });
+          }}
+          style={styles.deleteIcon}
+        >
           <Icon name="trash-2" size={16} color="red" />
         </TouchableOpacity>
       </View>
     </View>
   );
 
+  // ------------------ LIST CARD ------------------
   const renderList = ({ item }) => (
     <View style={styles.listCard}>
       <View style={styles.listHeader}>
-        <Text style={styles.itemsText}>Items {item.itemsCount || 0}</Text>
-        <TouchableOpacity
-        onPress={()=>{
-          const orderid=item.order_id
-          console.log(orderid,'????????????????????????')
-          dispatch(removeTotalCartItems({order_id:orderid})).unwrap()
-      .then(() => {
-        dispatch(getSavedCart({ customer_id: customerId }));
-      });
-          
+        <Text style={styles.itemsText}>
+          Items {item.items?.length || 0}
+        </Text>
 
-        }}
-         
+        <TouchableOpacity
+          onPress={() => {
+            dispatch(removeTotalCartItems({ order_id: item.order_id }))
+              .unwrap()
+              .then(() => {
+                dispatch(getSavedCart({ customer_id: customerId }));
+              });
+          }}
         >
           <Text style={styles.removeList}>Remove List</Text>
         </TouchableOpacity>
       </View>
 
-      {item.items.map(product => (
+      {item.items?.map(product => (
         <View key={product.id}>{renderProduct(product)}</View>
       ))}
 
@@ -175,25 +112,50 @@ const {
     </View>
   );
 
+  // ------------------ MAIN RETURN ------------------
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
+
       <View style={styles.header}>
-        <Icon name="arrow-left" size={22} />
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Icon name="arrow-left" size={22} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Saved List</Text>
       </View>
 
-      <FlatList
-        data={SavedCart.data}
-        keyExtractor={item => item.id}
-        renderItem={renderList}
-        showsVerticalScrollIndicator={false}
-      />
-    </SafeAreaView>
+      {isEmpty ? (
+        <View style={styles.emptyContainer}>
+          <Icon name="shopping-cart" size={70} color="#ccc" />
+          <Text style={styles.emptyTitle}>No Saved Products</Text>
+          <Text style={styles.emptySubText}>
+            You haven't saved any products yet.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.shopButton}
+            onPress={() => navigation.navigate('Home')}
+          >
+            <Text style={styles.shopButtonText}>Start Shopping</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={SavedCart?.data}
+          keyExtractor={item => item.id?.toString()}
+          renderItem={renderList}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 20 }}
+        />
+      )}
+    </View>
   );
 };
 
 export default SavedListScreen;
+
+// ------------------ STYLES ------------------
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -205,6 +167,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#fff',
+    paddingTop: 30,
   },
 
   headerTitle: {
@@ -297,12 +260,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  reviewText: {
-    marginLeft: 6,
-    fontSize: 12,
-    color: '#666',
-  },
-
   imageWrapper: {
     width: 90,
     height: 90,
@@ -336,6 +293,43 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: '#fff',
     fontSize: 16,
+    fontWeight: '600',
+  },
+
+  // -------- EMPTY UI --------
+
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 30,
+  },
+
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginTop: 15,
+    color: '#333',
+  },
+
+  emptySubText: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+
+  shopButton: {
+    marginTop: 20,
+    backgroundColor: 'green',
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+
+  shopButtonText: {
+    color: '#fff',
+    fontSize: 15,
     fontWeight: '600',
   },
 });

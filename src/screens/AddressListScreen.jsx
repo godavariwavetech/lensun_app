@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
   Alert,
   StatusBar,
   Modal,
@@ -99,7 +98,7 @@ const handleSaveAddress = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* ================= HEADER ================= */}
@@ -116,7 +115,7 @@ const handleSaveAddress = () => {
       {/* ================= ADD NEW ADDRESS ================= */}
       <TouchableOpacity
         style={styles.addNewBtn}
-        onPress={() => setModalVisible(true)}>
+        onPress={() => navigation.navigate('Address')}>
         <Icon name="add" size={22} color={GREEN} />
         <Text style={styles.addNewText}>Add New Address</Text>
       </TouchableOpacity>
@@ -221,7 +220,7 @@ const handleSaveAddress = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

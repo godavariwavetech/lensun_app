@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   FlatList,
   Image,
@@ -19,6 +18,7 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../redux/wishlistSlice';
+import {useNavigation} from '@react-navigation/native';
 
 const GREEN = '#16A34A';
 const LIGHT_GRAY = '#F3F4F6';
@@ -27,10 +27,11 @@ const BulkOrders = () => {
   const [selectedCategory, setSelectedCategory] = useState(0);
 
   const BulkProducts = useSelector(state => state?.bulk);
-  const customer = useSelector(state => state.Auth?.customer);
+ const customer = useSelector(state => state.Auth?.customer);
+   const customerId = customer?.id || customer?.customer_id;
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
+  const navigation = useNavigation();
 
-  const customerId = customer?.id || customer?.customer_id;
   const dispatch = useDispatch();
   const {handleAddToCart} = useAddToCart();
 
@@ -76,60 +77,65 @@ const BulkOrders = () => {
   ========================== */
 
   const renderItem = ({item}) => {
+    console.log(item,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>')
+    
     const filterItem = wishlistItems?.find(wish => wish.item_id == item.id);
     const isWishlisted = !!filterItem;
-
+console.log(isWishlisted,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist")
     return (
       <View style={styles.card}>
-        <View style={styles.imageWrapper}>
-          <Image source={{uri: item?.item_image}} style={styles.image} />
+        <TouchableOpacity
+          >
+          <View style={styles.imageWrapper}>
+            <Image source={{uri: item?.item_image}} style={styles.image} />
 
-          {item?.prebookingstatus == 1 && (
-            <View style={styles.preBooking}>
-              <Text style={styles.preBookingText}>Pre Booking</Text>
-            </View>
-          )}
+            {item?.prebookingstatus == 1 && (
+              <View style={styles.preBooking}>
+                <Text style={styles.preBookingText}>Pre Booking</Text>
+              </View>
+            )}
 
-          <TouchableOpacity
-            onPress={async () => {
-              const WishPayload = {
-                item_id: item?.id,
-                customer_id: customerId,
-              };
+            <TouchableOpacity
+              onPress={async () => {
+                const WishPayload = {
+                  item_id: item?.id,
+                  customer_id: customerId,
+                };
 
-              await dispatch(
-                isWishlisted
-                  ? deleteWishlistItem(WishPayload)
-                  : addToWishlist(WishPayload),
-              );
+                await dispatch(
+                  isWishlisted
+                    ? deleteWishlistItem(WishPayload)
+                    : addToWishlist(WishPayload),
+                );
 
-              dispatch(fetchWishlist({customer_id: customerId}));
-            }}
-            style={styles.heartBtn}>
-            <Icon
-              name={isWishlisted ? 'heart' : 'heart-outline'}
-              size={18}
-              color="#fa0c0c"
-            />
-          </TouchableOpacity>
+                dispatch(fetchWishlist({customer_id: customerId}));
+              }}
+              style={styles.heartBtn}>
+              <Icon
+                name={isWishlisted ? 'heart' : 'heart-outline'}
+                size={18}
+                color="#fa0c0c"
+              />
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={e => {
-              e.stopPropagation();
-              handleAddToCart({
-                ...item,
-                id: item.id,
-                name: item.item_name,
-                image: item.item_image,
-                price: item.selling_price,
-                selling_price: item.selling_price,
-                actual_price: item.actual_price,
-              });
-            }}
-            style={styles.addButton}>
-            <Text style={styles.addText}>ADD</Text>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              onPress={e => {
+                e.stopPropagation();
+                handleAddToCart({
+                  ...item,
+                  id: item.id,
+                  name: item.item_name,
+                  image: item.item_image,
+                  price: item.selling_price,
+                  selling_price: item.selling_price,
+                  actual_price: item.actual_price,
+                });
+              }}
+              style={styles.addButton}>
+              <Text style={styles.addText}>ADD</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
 
         <View style={styles.weightRow}>
           <View style={styles.vegIndicator} />
@@ -157,8 +163,8 @@ const BulkOrders = () => {
   ========================== */
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+    <View style={styles.container}>
+      {/* <StatusBar barStyle="dark-content" backgroundColor="#fff" /> */}
 
       {/* Header */}
       <View style={styles.header}>
@@ -187,8 +193,7 @@ const BulkOrders = () => {
               onPress={() => setSelectedCategory(cat.category_id)}
               style={[
                 styles.categoryButton,
-                selectedCategory === cat.category_id &&
-                  styles.activeCategory,
+                selectedCategory === cat.category_id && styles.activeCategory,
               ]}>
               <Text
                 style={[
@@ -217,7 +222,7 @@ const BulkOrders = () => {
           </View>
         }
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

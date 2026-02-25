@@ -6,6 +6,7 @@ export const placeOrder = createAsyncThunk(
   'order/placeOrder',
   async (orderData, {rejectWithValue}) => {
     try {
+      console.log(orderData,"order payload")
       const response = await api.post('/public_app/orderplaced', orderData);
       return response.data;
     } catch (error) {

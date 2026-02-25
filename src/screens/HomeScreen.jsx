@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   TextInput,
   FlatList,
   Image,
@@ -91,16 +90,16 @@ const HomeScreen = () => {
 
   if (categoriesLoading && (!MainCategories || MainCategories.length === 0)) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.header} />
         <View style={styles.searchBox} />
         <SkeletonLoader type="categoryGrid" count={6} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       
       {/* Header */}
       <View style={styles.header}>
@@ -140,7 +139,7 @@ const HomeScreen = () => {
         contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -1,4 +1,4 @@
-import React, {useEffect, useState, useCallback, useRef} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,10 @@ import {
   TouchableOpacity,
   Image,
   TextInput,
-  SafeAreaView,
   ScrollView,
   ActivityIndicator,
   Alert,
-  Platform,
+  RefreshControl,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -19,322 +18,226 @@ import {launchImageLibrary} from 'react-native-image-picker';
 import {
   updateProfile,
   clearProfileStatus,
-  setUserProfile,
+  getProfile,
 } from '../redux/profileSlice';
 import {updateCustomer, customerLogin} from '../redux/reducers/auth';
 import {Calendar} from 'react-native-calendars';
 import Modal from 'react-native-modal';
-import {Picker} from '@react-native-picker/picker';
-import { get } from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
 
 const GREEN = '#58A773';
 
-// Memoized InputField component to prevent unnecessary re-renders
-const InputField = React.memo(({label, icon, inputStyle, ...props}) => (
+const InputField = ({
+  label,
+  icon,
+  value,
+  onChangeText,
+  editable = true,
+  ...props
+}) => (
   <View style={styles.fieldContainer}>
     <Text style={styles.label}>{label}</Text>
     <View style={styles.inputBox}>
       <Ionicons name={icon} size={20} color="#999" />
       <TextInput
-        style={[styles.input, inputStyle]}
+        style={styles.input}
+        value={value}
+        editable={editable}
+        onChangeText={onChangeText}
         placeholderTextColor="#999"
         {...props}
       />
     </View>
   </View>
-));
+);
 
 const ProfileScreen = () => {
-  const getProfile=useSelector(state=>state.profile?.user)
-  console.log(getProfile,">>>>>>>>>>>>>>>>>>>>>>>>>>pppppppprrrrrrrrr")
   const navigation = useNavigation();
   const dispatch = useDispatch();
-  const [showCalendar, setShowCalendar] = useState(false);
-  const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [showYearPicker, setShowYearPicker] = useState(false);
 
-  const today = new Date();
-  const [selectedMonth, setSelectedMonth] = useState(today.getMonth());
-  const [selectedYear, setSelectedYear] = useState(today.getFullYear());
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  const currentYear = today.getFullYear();
-  const years = Array.from({length: 80}, (_, i) => currentYear - i);
-
-  /* ================= REDUX STATE ================= */
-  const {user, loading, success, error} = useSelector(state => state.profile);
+  const {user, loading, success, error} = useSelector(
+    state => state.profile,
+  );
   const customer = useSelector(state => state.Auth?.customer);
-  const customerId = customer?.id || customer?.customer_id;
-  console.log(customerId,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>ci')
-  const {mobile: authMobile} = useSelector(state => state.Auth);
+  const authMobile = useSelector(state => state.Auth?.mobile);
   const locationId = useSelector(
     state =>
       state?.warehouse?.warehouses?.[0]?.location_id ||
       state?.warehouse?.warehouses?.[0]?.id,
   );
 
-  /* ================= LOCAL STATE ================= */
+  const customerId = customer?.id || customer?.customer_id;
+
+  /* ================= STATE ================= */
   const [name, setName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [email, setEmail] = useState('');
   const [dob, setDob] = useState('');
-  const [imageUri, setImageUri] = useState(''); // For local image preview (URI)
-  const [imageBase64, setImageBase64] = useState(''); // Base64 string for API
-  const [previousImageUrl, setPreviousImageUrl] = useState(''); // Previous image URL from server
-  const [imageChanged, setImageChanged] = useState(false); // Track if image was changed
-  const isInitialized = useRef(false); // Prevent re-initialization on every render
-  const successHandled = useRef(false); // Prevent multiple success alerts
-  const processedUserRef = useRef(null); // Track which user data we've already processed
+  const [imageUri, setImageUri] = useState('');
+  const [imageBase64, setImageBase64] = useState('');
+  const [imageChanged, setImageChanged] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [imageKey, setImageKey] = useState(Date.now());
 
-  /* ================= INITIALIZE FROM CUSTOMER DATA ================= */
+  /* ================= INITIAL LOAD ================= */
   useEffect(() => {
-    // Only initialize once on mount
-    if (!isInitialized.current) {
-      const sourceData = user || customer;
-      if (sourceData) {
-        setName(sourceData.customer_name || sourceData.name || '');
-        setMobileNumber(
-          sourceData.customer_mobile_number ||
-            sourceData.mobile ||
-            authMobile ||
-            '',
-        );
-        setEmail(sourceData.customer_email || sourceData.email || '');
-        setDob(sourceData.customer_dob || '');
-        const profileImg = sourceData.profile_image || '';
-        setImageUri(profileImg);
-        setPreviousImageUrl(profileImg);
-        isInitialized.current = true;
-      } else if (authMobile) {
-        // If no user/customer data but we have mobile, initialize mobile
-        setMobileNumber(authMobile);
-        isInitialized.current = true;
+    const source = user || customer;
+
+    if (source) {
+      setName(source.customer_name || '');
+      setMobileNumber(
+        source.customer_mobile_number || authMobile || '',
+      );
+      setEmail(source.customer_email || '');
+      setDob(source.customer_dob || '');
+
+      if (source.profile_image) {
+        setImageUri(source.profile_image);
+        setImageKey(Date.now());
       }
     }
-  }, []); // Only run once on mount
+  }, []);
 
-  /* ================= SUCCESS HANDLER ================= */
+  /* ================= SYNC IMAGE FROM REDUX ================= */
   useEffect(() => {
-    // Reset flag when success becomes false
-    if (!success) {
-      successHandled.current = false;
-      processedUserRef.current = null;
-      return;
+    const latestImage =
+      user?.profile_image ||
+      customer?.profile_image ||
+      '';
+
+    if (!imageChanged && latestImage) {
+      setImageUri(latestImage);
+      setImageKey(Date.now());
     }
+  }, [user?.profile_image, customer?.profile_image]);
 
-    // Only handle success once per success event and only if user data changed
-    if (success && user && processedUserRef.current !== user) {
-      successHandled.current = true;
-      processedUserRef.current = user; // Mark this user data as processed
-
-      // Capture current values to avoid stale closures
-      const currentCustomer = customer;
-      const currentCustomerId = customerId;
-      const currentAuthMobile = authMobile;
-      const currentLocationId = locationId;
-      const currentImageChanged = imageChanged;
-
-      // Use functional updates to avoid dependency on state values
-      setName(prev =>
-        user.customer_name && user.customer_name !== prev
-          ? user.customer_name
-          : prev,
-      );
-      setMobileNumber(prev =>
-        user.customer_mobile_number && user.customer_mobile_number !== prev
-          ? user.customer_mobile_number
-          : prev,
-      );
-      setEmail(prev =>
-        user.customer_email !== prev ? user.customer_email || '' : prev,
-      );
-      setDob(prev =>
-        user.customer_dob !== prev ? user.customer_dob || '' : prev,
+  /* ================= SUCCESS ================= */
+  useEffect(() => {
+    if (success && user) {
+      dispatch(
+        updateCustomer({
+          ...customer,
+          customer_name: user.customer_name,
+          customer_mobile_number: user.customer_mobile_number,
+          customer_email: user.customer_email,
+          customer_dob: user.customer_dob,
+          profile_image: user.profile_image,
+        }),
       );
 
-      // Update image handling - check current imageChanged state
-      if (currentImageChanged && user.profile_image) {
-        setImageUri(user.profile_image);
-        setPreviousImageUrl(user.profile_image);
-        setImageChanged(false);
-        setImageBase64('');
-      } else if (user.profile_image) {
-        // Check if image URL changed from server response (not from our change)
-        setPreviousImageUrl(prev => {
-          if (user.profile_image !== prev) {
-            setImageUri(user.profile_image);
-            return user.profile_image;
-          }
-          return prev;
-        });
+      Alert.alert('Success', 'Profile updated successfully');
+      dispatch(clearProfileStatus());
+
+      setImageChanged(false);
+      setImageBase64('');
+
+      if (authMobile && locationId) {
+        dispatch(customerLogin({mobile: authMobile, locationId}));
       }
-
-      // Sync with Auth customer state for Profile.jsx display
-      const updatedCustomerData = currentCustomer
-        ? {
-            ...currentCustomer,
-            customer_name: user.customer_name,
-            customer_mobile_number: user.customer_mobile_number,
-            customer_email: user.customer_email,
-            customer_dob: user.customer_dob,
-            profile_image: user.profile_image,
-          }
-        : {
-            id: currentCustomerId,
-            customer_name: user.customer_name,
-            customer_mobile_number: user.customer_mobile_number,
-            customer_email: user.customer_email,
-            customer_dob: user.customer_dob,
-            profile_image: user.profile_image,
-          };
-
-      dispatch(updateCustomer(updatedCustomerData));
-
-      Alert.alert('Success', 'Profile updated successfully', [
-        {
-          text: 'OK',
-          onPress: () => {
-            dispatch(clearProfileStatus());
-            // Refetch customer data from server after delay to sync
-            setTimeout(() => {
-              if (currentAuthMobile && currentLocationId) {
-                dispatch(
-                  customerLogin({
-                    mobile: currentAuthMobile,
-                    locationId: currentLocationId,
-                  }),
-                );
-              }
-            }, 500);
-          },
-        },
-      ]);
     }
-  }, [success, user]);
+  }, [success]);
 
-  /* ================= ERROR HANDLER ================= */
+  /* ================= ERROR ================= */
   useEffect(() => {
     if (error) {
-      Alert.alert(
-        'Error',
-        error || 'Failed to update profile. Please try again.',
-      );
+      Alert.alert('Error', error);
       dispatch(clearProfileStatus());
     }
-  }, [error, dispatch]);
+  }, [error]);
+
+  /* ================= PULL TO REFRESH ================= */
+  const onRefresh = useCallback(() => {
+    if (!authMobile || !locationId) return;
+
+    setRefreshing(true);
+
+    dispatch(customerLogin({mobile: authMobile, locationId}))
+      .finally(() => setRefreshing(false));
+  }, [authMobile, locationId]);
 
   /* ================= IMAGE PICKER ================= */
   const handleImagePicker = useCallback(() => {
-    const options = {
-      mediaType: 'photo',
-      quality: 0.8,
-      maxWidth: 800,
-      maxHeight: 800,
-      includeBase64: true, // Include base64 for API
-    };
+    launchImageLibrary(
+      {
+        mediaType: 'photo',
+        quality: 0.7,
+        includeBase64: true,
+        maxWidth: 600,
+        maxHeight: 600,
+      },
+      response => {
+        if (response.didCancel) return;
 
-    launchImageLibrary(options, response => {
-      if (response.didCancel) {
-        console.log('User cancelled image picker');
-      } else if (response.errorCode) {
-        Alert.alert('Error', 'Failed to pick image');
-      } else if (response.assets && response.assets[0]) {
-        const asset = response.assets[0];
-        // Set local URI for preview
+        if (response.errorCode) {
+          Alert.alert('Error', response.errorMessage);
+          return;
+        }
+
+        const asset = response?.assets?.[0];
+        if (!asset) return;
+
         setImageUri(asset.uri);
-        // Store base64 string for API
+        setImageKey(Date.now());
+        setImageChanged(true);
+
         if (asset.base64) {
           setImageBase64(asset.base64);
-          setImageChanged(true);
         }
-      }
-    });
+      },
+    );
   }, []);
 
   /* ================= VALIDATION ================= */
-  const validateForm = useCallback(() => {
+  const validateForm = () => {
     if (!name.trim()) {
-      Alert.alert('Validation Error', 'Please enter your name');
+      Alert.alert('Please enter your name');
       return false;
     }
     if (!mobileNumber.trim()) {
-      Alert.alert('Validation Error', 'Please enter your mobile number');
-      return false;
-    }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      Alert.alert('Validation Error', 'Please enter a valid email address');
-      return false;
-    }
-    if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-      Alert.alert(
-        'Validation Error',
-        'Please enter date of birth in YYYY-MM-DD format',
-      );
+      Alert.alert('Please enter mobile number');
       return false;
     }
     return true;
-  }, [name, mobileNumber, email, dob]);
+  };
 
-  /* ================= UPDATE PROFILE ================= */
-  const handleUpdate = useCallback(() => {
-    if (!validateForm()) {
-      return;
-    }
+  /* ================= UPDATE ================= */
+  const handleUpdate = async() => {
+    if (!validateForm()) return;
 
     if (!customerId) {
-      Alert.alert('Error', 'Customer ID not found. Please login again.');
+      Alert.alert('Customer not found. Login again.');
       return;
     }
 
-    // Build payload according to API spec
-    const profileData = {
-      id: customerId,
-      customer_id: customerId,
-      customer_name: name.trim(),
-      customer_mobile_number: mobileNumber.trim(),
-      customer_email: email.trim() || '',
-      customer_dob: dob.trim() || '',
-      profile_image: previousImageUrl || '', // Previous image URL
-      pervious_image: previousImageUrl || '', // Backend spelling
-      imageevent: imageChanged ? 1 : 0, // 1 if new image, 0 if not changed
-      image: imageChanged && imageBase64 ? imageBase64 : '', // Base64 string or empty
-    };
-    console.log(profileData,">>>>>>>>>>>>>>>>>>>>>>>>>>>>")
+    await dispatch(
+      updateProfile({
+        id: customerId,
+        customer_id: customerId,
+        customer_name: name.trim(),
+        customer_mobile_number: mobileNumber.trim(),
+        customer_email: email.trim(),
+        customer_dob: dob.trim(),
+        imageevent: imageChanged ? 1 : 0,
+        image: imageChanged ? imageBase64 : '',
+      }),
+    );
 
-    dispatch(updateProfile(profileData));
-  }, [
-    validateForm,
-    customerId,
-    name,
-    mobileNumber,
-    email,
-    dob,
-    imageChanged,
-    imageBase64,
-    previousImageUrl,
-    dispatch,
-  ]);
+    dispatch(getProfile({customer_id: customerId}));
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="none">
-        {/* Header */}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[GREEN]}
+          />
+        }
+        showsVerticalScrollIndicator={false}>
+        
+        {/* HEADER */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} />
@@ -342,30 +245,31 @@ const ProfileScreen = () => {
           <Text style={styles.headerTitle}>Your Profile</Text>
         </View>
 
-        {/* Profile Image */}
+        {/* IMAGE */}
         <View style={styles.imageContainer}>
           <Image
             source={
-              getProfile ? {uri: getProfile?.profile_image} : require('../assets/avatar.png')
-              // {uri: getProfile?.profile_image} || require('../assets/avatar.png')
+              imageUri
+                ? {uri: imageUri + '?v=' + imageKey}
+                : require('../assets/avatar.png')
             }
             style={styles.profileImage}
-            defaultSource={require('../assets/avatar.png')}
           />
 
           <TouchableOpacity
             style={styles.cameraIcon}
-            onPress={handleImagePicker}
-            activeOpacity={0.8}>
-            <Ionicons name="camera" size={20} color="#fff" />
+            onPress={handleImagePicker}>
+            <Ionicons name="camera" size={18} color="#fff" />
           </TouchableOpacity>
 
           <TouchableOpacity onPress={handleImagePicker}>
-            <Text style={styles.changePhoto}>Tap to change photo</Text>
+            <Text style={styles.changePhoto}>
+              Tap to change photo
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Fields */}
+        {/* FIELDS */}
         <InputField
           label="FULL NAME"
           icon="person-outline"
@@ -377,10 +281,9 @@ const ProfileScreen = () => {
           label="MOBILE NUMBER"
           icon="call-outline"
           value={mobileNumber}
-          keyboardType="phone-pad"
           onChangeText={setMobileNumber}
+          keyboardType="phone-pad"
           maxLength={10}
-          
         />
 
         <InputField
@@ -392,38 +295,20 @@ const ProfileScreen = () => {
           autoCapitalize="none"
         />
 
-        <InputField
-          label="DATE OF BIRTH"
-          icon="calendar-outline"
-          value={dob}
-          placeholder="Select Date of Birth"
-          onPress={() => setShowCalendar(true)}
-        />
+        <TouchableOpacity onPress={() => setShowCalendar(true)}>
+          <InputField
+            label="DATE OF BIRTH"
+            icon="calendar-outline"
+            value={dob}
+            editable={false}
+          />
+        </TouchableOpacity>
+
         <Modal
           isVisible={showCalendar}
-          onBackdropPress={() => setShowCalendar(false)}
-          animationIn="zoomIn"
-          animationOut="zoomOut"
-          backdropOpacity={0.4}
-          style={{justifyContent: 'center', alignItems: 'center'}}>
+          onBackdropPress={() => setShowCalendar(false)}>
           <View style={styles.calendarCard}>
-            {/* Custom Header */}
-            <View style={styles.customHeader}>
-              <TouchableOpacity onPress={() => setShowMonthPicker(true)}>
-                <Text style={styles.headerText}>{months[selectedMonth]}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={() => setShowYearPicker(true)}>
-                <Text style={styles.headerText}>{selectedYear}</Text>
-              </TouchableOpacity>
-            </View>
-
             <Calendar
-              current={`${selectedYear}-${String(selectedMonth + 1).padStart(
-                2,
-                '0',
-              )}-01`}
-              hideArrows
               maxDate={new Date().toISOString().split('T')[0]}
               onDayPress={day => {
                 setDob(day.dateString);
@@ -432,106 +317,54 @@ const ProfileScreen = () => {
               markedDates={{
                 [dob]: {
                   selected: true,
-                  selectedColor: '#58A773',
+                  selectedColor: GREEN,
                 },
               }}
               theme={{
-                todayTextColor: '#58A773',
-                selectedDayBackgroundColor: '#58A773',
+                selectedDayBackgroundColor: GREEN,
+                todayTextColor: GREEN,
               }}
             />
           </View>
         </Modal>
-
-        <Modal
-          isVisible={showMonthPicker}
-          onBackdropPress={() => setShowMonthPicker(false)}
-          style={{justifyContent: 'center', alignItems: 'center'}}>
-          <View style={styles.pickerPopup}>
-            <View style={styles.grid}>
-              {months.map((month, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.gridItem,
-                    selectedMonth === index && styles.activeItem,
-                  ]}
-                  onPress={() => {
-                    setSelectedMonth(index);
-                    setShowMonthPicker(false);
-                  }}>
-                  <Text
-                    style={[
-                      styles.gridText,
-                      selectedMonth === index && {color: '#fff'},
-                    ]}>
-                    {month}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </Modal>
-
-        <Modal
-          isVisible={showYearPicker}
-          onBackdropPress={() => setShowYearPicker(false)}
-          style={{justifyContent: 'center', alignItems: 'center'}}>
-          <View style={styles.pickerPopup}>
-            <ScrollView style={{maxHeight: 300}}>
-              {years.map(year => (
-                <TouchableOpacity
-                  key={year}
-                  style={[
-                    styles.yearItem,
-                    selectedYear === year && styles.activeItem,
-                  ]}
-                  onPress={() => {
-                    setSelectedYear(year);
-                    setShowYearPicker(false);
-                  }}>
-                  <Text
-                    style={[
-                      styles.yearText,
-                      selectedYear === year && {color: '#fff'},
-                    ]}>
-                    {year}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </Modal>
       </ScrollView>
 
-      {/* Update Button */}
+      {/* UPDATE BUTTON */}
       <TouchableOpacity
-        style={[styles.updateButton, loading && styles.updateButtonDisabled]}
+        style={[
+          styles.updateButton,
+          loading && {opacity: 0.6},
+        ]}
         onPress={handleUpdate}
-        disabled={loading || !customerId}>
+        disabled={loading}>
         {loading ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <>
-            <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-            <Text style={styles.updateText}>Update Profile</Text>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={20}
+              color="#fff"
+            />
+            <Text style={styles.updateText}>
+              Update Profile
+            </Text>
           </>
         )}
       </TouchableOpacity>
-    </SafeAreaView>
+    </View>
   );
 };
 
 export default ProfileScreen;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F6F6F6',
-  },
+  container: {flex: 1, backgroundColor: '#F6F6F6'},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
+    paddingTop: 25,
   },
   headerTitle: {
     fontSize: 18,
@@ -543,16 +376,15 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   profileImage: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     backgroundColor: '#E0E0E0',
-    resizeMode: 'cover',
   },
   cameraIcon: {
     position: 'absolute',
-    bottom: 35,
-    right: 130,
+    bottom: 15,
+    // right: 10,
     backgroundColor: GREEN,
     padding: 8,
     borderRadius: 20,
@@ -587,78 +419,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#000',
   },
- calendarCard: {
-  width: '92%',
-  backgroundColor: '#fff',
-  borderRadius: 18,
-  padding: 15,
-},
-
-customHeader: {
-  flexDirection: 'row',
-  justifyContent: 'center',
-  marginBottom: 10,
-},
-
-headerText: {
-  fontSize: 18,
-  fontWeight: '600',
-  marginHorizontal: 15,
-  color: '#58A773',
-},
-
-pickerPopup: {
-  width: '85%',
-  backgroundColor: '#fff',
-  borderRadius: 16,
-  padding: 15,
-},
-
-grid: {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-},
-
-gridItem: {
-  width: '30%',
-  paddingVertical: 10,
-  borderRadius: 10,
-  alignItems: 'center',
-  marginBottom: 10,
-  backgroundColor: '#f2f2f2',
-},
-
-gridText: {
-  fontSize: 14,
-  fontWeight: '500',
-},
-
-yearItem: {
-  paddingVertical: 10,
-  alignItems: 'center',
-  borderRadius: 10,
-  marginBottom: 8,
-  backgroundColor: '#f2f2f2',
-},
-
-yearText: {
-  fontSize: 16,
-  fontWeight: '500',
-},
-
-activeItem: {
-  backgroundColor: '#58A773',
-},
-
-
-  calendarHeaderText: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 10,
+  calendarCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 15,
   },
-
   updateButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -667,9 +432,6 @@ activeItem: {
     margin: 20,
     paddingVertical: 16,
     borderRadius: 30,
-  },
-  updateButtonDisabled: {
-    opacity: 0.6,
   },
   updateText: {
     color: '#fff',

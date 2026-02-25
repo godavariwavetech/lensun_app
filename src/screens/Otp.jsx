@@ -30,7 +30,7 @@ const Otp = ({navigation, route}) => {
       navigation.dispatch(
                 CommonActions.reset({
                   index: 0,
-                  routes: [{ name: 'BottomTabs' }],
+                  routes: [{ name: 'HomeScreen' }],
                 })
               )
 

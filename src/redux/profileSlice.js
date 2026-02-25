@@ -13,7 +13,7 @@ export const getProfile = createAsyncThunk(
         customer_id,
       });
 
-      console.log(response,">>>>>>>>>>>>>REP PROFILE")
+      console.log(response,">>>>>>>>>>>>>REP PROFILE",customer_id)
 
       if (response.data?.status === 200) {
         // API returns array inside data
@@ -48,6 +48,7 @@ export const updateProfile = createAsyncThunk(
   'profile/updateProfile',
   async (profileData, { rejectWithValue }) => {
     try {
+      console.log(profileData,"PROFILE UPDATE PAYLOAD")
       const response = await api.post(
         '/public_app/updateprofile',
         profileData
@@ -151,10 +152,10 @@ const profileSlice = createSlice({
         state.loading = false;
         state.success = true;
 
-        state.user = {
-          ...state.user,
-          ...action.payload,
-        };
+        // state.user = {
+        //   ...state.user,
+        //   ...action.payload,
+        // };
       })
       .addCase(updateProfile.rejected, (state, action) => {
         state.loading = false;

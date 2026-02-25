@@ -32,11 +32,12 @@ const InputField = ({
   value,
   onChangeText,
   editable = true,
+  isDisabled = false,
   ...props
 }) => (
   <View style={styles.fieldContainer}>
     <Text style={styles.label}>{label}</Text>
-    <View style={styles.inputBox}>
+    <View style={[styles.inputBox, isDisabled && {backgroundColor: '#E0E0E0'}]}>
       <Ionicons name={icon} size={20} color="#999" />
       <TextInput
         style={styles.input}
@@ -218,7 +219,9 @@ const ProfileScreen = () => {
         customer_email: email.trim(),
         customer_dob: dob.trim(),
         imageevent: imageChanged ? 1 : 0,
-        image: imageChanged ? imageBase64 : '',
+        image: imageChanged ? imageBase64 : user?.profile_image,
+        profile_image:  user?.profile_image,
+        previous_image: user?.profile_image,
       }),
     );
 
@@ -284,6 +287,8 @@ const ProfileScreen = () => {
           onChangeText={setMobileNumber}
           keyboardType="phone-pad"
           maxLength={10}
+          editable={false}
+          isDisabled={true}
         />
 
         <InputField

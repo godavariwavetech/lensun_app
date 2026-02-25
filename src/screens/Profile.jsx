@@ -66,6 +66,7 @@ const Profile = () => {
   };
 
   useEffect(() => {
+    console.log(customer,"customer>>>>>>>>>>>>>>>>>")
     dispatch(getProfile({customer_id:customerId}));
   }, [customerId, dispatch]);
 

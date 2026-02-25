@@ -28,6 +28,8 @@ import ScreenLoader from '../components/ScreenLoader';
 
 const GREEN = '#1fa24a';
 
+const GOOGLE_API_KEY = 'AIzaSyByo-9q_FBV47m-yTQilQ4eQaP-lumarXk';
+
 const DEFAULT_REGION = {
   latitude: 12.98095,
   longitude: 77.62822,
@@ -57,25 +59,53 @@ const AddressScreen = () => {
   const [mobile, setMobile] = useState('');
   const [addressType, setAddressType] = useState('Home');
 
-  /* ================= Locate Me ================= */
+  /* ================= REVERSE GEOCODING ================= */
+  const fetchAddressFromCoords = async (latitude, longitude) => {
+    try {
+      const response = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${GOOGLE_API_KEY}`
+      );
+
+      const data = await response.json();
+
+      if (data.results && data.results.length > 0) {
+        const addressResult = data.results[0];
+
+        setFullAddress(addressResult.formatted_address);
+
+        const short = addressResult.address_components
+          .slice(0, 3)
+          .map(comp => comp.long_name)
+          .join(', ');
+
+        // setHouseDetails(short);
+      }
+    } catch (err) {
+      console.log('Reverse Geocode Error:', err);
+    }
+  };
+
+  /* ================= LOCATE ME ================= */
   const locateMe = async () => {
     try {
       const currentLocation = await LocationService.getLocation();
 
+      const latitude = currentLocation.coords.latitude;
+      const longitude = currentLocation.coords.longitude;
+
       const newRegion = {
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
+        latitude,
+        longitude,
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       };
 
       setLocationRegion(newRegion);
-      setMarkerPosition({
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-      });
+      setMarkerPosition({ latitude, longitude });
 
       mapRef.current?.animateToRegion(newRegion, 800);
+
+      fetchAddressFromCoords(latitude, longitude);
     } catch (err) {
       Alert.alert('Location Error', 'Unable to fetch current location');
     }
@@ -84,6 +114,7 @@ const AddressScreen = () => {
   const onMarkerDragEnd = event => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
     setMarkerPosition({ latitude, longitude });
+    fetchAddressFromCoords(latitude, longitude);
   };
 
   const onRegionChangeComplete = region => {
@@ -103,17 +134,10 @@ const AddressScreen = () => {
 
     const customerId = customer?.id || customer?.customer_id || 2;
     const locationId = warehouse?.id || warehouse?.location_id || 7;
-    const customer_mobile_number =
-      mobile || customer?.customer_mobile_number || mobileNumber || '';
-
-    if (!customer_mobile_number) {
-      Alert.alert('Error', 'Mobile number is required');
-      return;
-    }
 
     const payload = {
       customer_name: receiverName,
-      customer_mobile_number: mobile,
+      customer_mobile_number: mobile || mobileNumber,
       address_type: addressType,
       full_address: fullAddress,
       short_address: houseDetails,
@@ -130,6 +154,8 @@ const AddressScreen = () => {
 
   /* ================= SUCCESS / ERROR ================= */
   useEffect(() => {
+    locateMe();
+
     if (address) {
       Alert.alert('Success', 'Address saved successfully', [
         {
@@ -141,21 +167,14 @@ const AddressScreen = () => {
         },
       ]);
     } else if (error) {
-      const errorMessage =
-        error?.message ||
-        error?.error ||
-        (typeof error === 'string' ? error : 'Failed to save address');
-
-      Alert.alert('Error', errorMessage, [
+      Alert.alert('Error', error?.message || 'Failed to save address', [
         {
           text: 'OK',
-          onPress: () => {
-            dispatch(clearAddressState());
-          },
+          onPress: () => dispatch(clearAddressState()),
         },
       ]);
     }
-  }, [address, error, dispatch, navigation]);
+  }, [address, error]);
 
   if (loading) {
     return <ScreenLoader message="Saving address..." color={GREEN} />;
@@ -166,12 +185,11 @@ const AddressScreen = () => {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
-
-            {/* ================= MAP ================= */}
+            
+            {/* MAP */}
             <View style={styles.mapWrapper}>
               <MapView
                 ref={mapRef}
@@ -199,12 +217,8 @@ const AddressScreen = () => {
               </TouchableOpacity>
             </View>
 
-            {/* ================= FORM ================= */}
-            <ScrollView
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
+            {/* FORM */}
+            <ScrollView contentContainerStyle={styles.content}>
               <Text style={styles.infoTitle}>Add Detailed Address</Text>
               <Text style={styles.infoSub}>
                 A detailed address helps our delivery partner reach you easily.
@@ -271,7 +285,7 @@ const AddressScreen = () => {
               />
             </ScrollView>
 
-            {/* ================= FOOTER ================= */}
+            {/* FOOTER */}
             <View style={styles.footer}>
               <TouchableOpacity
                 style={[styles.saveBtn, loading && styles.saveBtnDisabled]}

@@ -11,6 +11,7 @@ import {
   Alert,
   RefreshControl,
   ImageBackground,
+  Dimensions,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
@@ -30,7 +31,13 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../../redux/wishlistSlice';
-import {clearCart} from '../../redux/CartSlice';
+import {clearCart, decrementQuantity, incrementQuantity} from '../../redux/CartSlice';
+
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
+
+const GREEN = '#16a34a';
+const LIGHT_GREEN = '#e7f6ee';
+const GRAY = '#f6f6f6';
 
 /* ⭐ RATING HELPER (NEW) */
 const renderStars = rating => {
@@ -121,6 +128,9 @@ const ProductsScreen = ({route}) => {
   const renderProduct = ({item}) => {
     const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
+      const isInCart = cartItems.filter(
+                  cartItem => cartItem.id === item.id,
+                );
     console.log(
       wishlistItems,
       '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>filterItem',
@@ -197,7 +207,8 @@ const ProductsScreen = ({route}) => {
           </TouchableOpacity>
 
           {/* ADD BUTTON */}
-          <TouchableOpacity
+          {isInCart?.length == 0 ? (
+                                             <TouchableOpacity
             style={styles.addBtn}
             onPress={e => {
               console.log(item, '>>>>>>>>>>>>>>>>ITEMM');
@@ -259,6 +270,27 @@ const ProductsScreen = ({route}) => {
             }}>
             <Text style={styles.addText}>ADD</Text>
           </TouchableOpacity>
+                                  ) : (
+                                    <View style={styles.qtyBox}>
+                                      <TouchableOpacity
+                                        onPress={() =>
+                                          dispatch(decrementQuantity(item.id))
+                                        }
+                                        style={styles.qtyBtnTouchable}>
+                                        <Text style={styles.qtyBtn}>−</Text>
+                                      </TouchableOpacity>
+                                      <Text style={styles.qty}>
+                                        {isInCart[0]?.quantity}
+                                      </Text>
+                                      <TouchableOpacity
+                                        onPress={() =>
+                                          dispatch(incrementQuantity(item.id))
+                                        }
+                                        style={styles.qtyBtnTouchable}>
+                                        <Text style={styles.qtyBtn}>+</Text>
+                                      </TouchableOpacity>
+                                    </View>
+                                      )}
           </ImageBackground>
             </View>
 
@@ -555,4 +587,42 @@ const styles = StyleSheet.create({
   emptyContainer: {flex: 1, justifyContent: 'center', alignItems: 'center'},
   emptyText: {fontSize: 18, fontWeight: '700', marginTop: 12},
   emptySubText: {fontSize: 14, color: '#888'},
+    qtyBox: {
+    backgroundColor: GREEN,
+    borderRadius: 12,
+    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
+    height: 30,
+    minWidth: 90, // Layout fix: Minimum width
+    paddingHorizontal: 4, // Layout fix: Add padding
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    // top: -25,
+    // left: 150,
+  },
+
+  qtyBtnTouchable: {
+    padding: 4,
+    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1, // Layout fix: Equal distribution
+  },
+  qtyBtn: {
+    color: '#fff',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  qty: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
+    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
+    textAlign: 'center',
+  },
 });

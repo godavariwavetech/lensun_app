@@ -23,6 +23,7 @@ import {
 import {updateCustomer, customerLogin} from '../redux/reducers/auth';
 import {Calendar} from 'react-native-calendars';
 import Modal from 'react-native-modal';
+import ImagePreviewModal from '../components/ImagePreviewModal';
 
 const GREEN = '#58A773';
 
@@ -79,6 +80,7 @@ const ProfileScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [imageKey, setImageKey] = useState(Date.now());
+  const [imageModalVisible, setImageModalVisible] = useState(false);
 
   /* ================= INITIAL LOAD ================= */
   useEffect(() => {
@@ -249,7 +251,9 @@ const ProfileScreen = () => {
         </View>
 
         {/* IMAGE */}
-        <View style={styles.imageContainer}>
+        <TouchableOpacity 
+        onPress={() => setImageModalVisible(true)} 
+        style={styles.imageContainer}>
           <Image
             source={
               imageUri
@@ -270,7 +274,7 @@ const ProfileScreen = () => {
               Tap to change photo
             </Text>
           </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
 
         {/* FIELDS */}
         <InputField
@@ -357,6 +361,13 @@ const ProfileScreen = () => {
           </>
         )}
       </TouchableOpacity>
+
+      
+      <ImagePreviewModal
+  visible={imageModalVisible}
+  imageUri={imageUri}
+  onClose={() => setImageModalVisible(false)}
+/>
     </View>
   );
 };

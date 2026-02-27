@@ -18,6 +18,7 @@ const { width, height } = Dimensions.get('window');
 
 const Page = () => {
   const screens = useSelector(state => state?.onboarding?.screens || []);
+   const LoginDetails=useSelector(state=>state?.Auth.customer);
   const onboardingLoading = useSelector(state => state?.onboarding?.loading);
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -47,7 +48,7 @@ const Page = () => {
         {/* HEADER */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => navigation.navigate('Home')}
+            onPress={() =>LoginDetails?navigation.replace('HomeScreen'):navigation.navigate('Login')}
             style={styles.skipBtn}
           >
             <Text style={styles.skipText}>Skip</Text>

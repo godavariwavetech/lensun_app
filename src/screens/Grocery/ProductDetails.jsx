@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   StatusBar,
   FlatList,
+  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -24,6 +25,7 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../../redux/wishlistSlice';
+import { clearCart, selectCartItems } from '../../redux/CartSlice';
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -83,6 +85,7 @@ const ProductDetails = ({route}) => {
 
     const wishlistItems=useSelector(state=>state?.wishlist?.wishlistItems)
      const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
+     const cartItems = useSelector(selectCartItems);
     const isWishlisted = !!filterItem;
   
 
@@ -157,6 +160,9 @@ const ProductDetails = ({route}) => {
     );
     dispatch(fetchWishlist({customer_id: customerId}));
   };
+
+
+  console.log(cartItems,">>>>>>>>>>>CART ITES", Details)
 
   return (
     <View style={styles.container}>
@@ -542,6 +548,11 @@ const ProductDetails = ({route}) => {
         <TouchableOpacity
           style={styles.cartBtn}
           onPress={() => {
+            
+              if (
+                cartItems.length == 0 ||
+                cartItems[0].prebookingstatus == Details?.prebookingstatus
+              ){
             handleAddToCart({
               id: `${Details?.id}-${selectedVariant?.quantity || Details?.id}`,
               name: Details?.item_name,
@@ -555,7 +566,39 @@ const ProductDetails = ({route}) => {
               variants: Details?.variants,
               category_id: Details?.category_id,
               sub_category_id: Details?.sub_category_id,
-            });
+            })}
+            else {
+                            Alert.alert(
+                              'Failed',
+                              'Do you want to clear the cart and add this item?',
+                              [
+                                {
+                                  text: 'Cancel',
+                                  style: 'cancel',
+                                },
+                                {
+                                  text: 'Clear Cart',
+                                  onPress: () => {
+                                    dispatch(clearCart());
+                                    handleAddToCart({
+              id: `${Details?.id}-${selectedVariant?.quantity || Details?.id}`,
+              name: Details?.item_name,
+              image: Details?.images?.[0] || Details?.item_image,
+              price: sellingPrice,
+              selling_price: sellingPrice,
+              actual_price: actualPrice,
+              quantity: 1, // Cart quantity starts at 1
+              variant: selectedQuantity, // Product variant/weight
+              weight: Details?.weight,
+              variants: Details?.variants,
+              category_id: Details?.category_id,
+              sub_category_id: Details?.sub_category_id,
+            })
+                                  },
+                                },
+                              ],
+                            );
+                          }
           }}>
           <Text style={styles.cartText}>Add to cart</Text>
         </TouchableOpacity>

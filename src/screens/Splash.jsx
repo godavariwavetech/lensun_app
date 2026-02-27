@@ -2,20 +2,48 @@ import { View, Text, StyleSheet, Image } from 'react-native';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+let timeoutId=null
+
 
 const Splash = ({  }) => {
  const navigation=useNavigation()
+     const LoginDetails=useSelector(state=>state?.Auth.customer);
+     const { rehydrated } = useSelector(state => state.Auth._persist);
+     console.log(rehydrated,"[[[[[[------------------sssssssssssss------------------------------")
+   
+     useEffect(() => {
+       // const timer = setTimeout(() => {
+       // }, 1000);
+   
+       // return () => clearTimeout(timer);
+   
+       if (rehydrated) {
+         console.log(LoginDetails,">>>>>>>>>>>>>>>>>>LoginDetails")
+        timeoutId= setTimeout(() => {
+           if (LoginDetails) {
+             navigation.replace('HomeScreen');
+           }
+           else{
+         navigation.replace('Page'); 
+   
+           }
+         }, 2000);
+       }
+   
+   
+       
+     }, [rehydrated]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      navigation.navigate('Page')
-    }, 1000);
+  // useEffect(() => {
+  //   const timer = setTimeout(() => {
+  //     navigation.navigate('Page')
+  //   }, 1000);
 
-    return () => clearTimeout(timer);
+  //   return () => clearTimeout(timer);
 
     
     
-  }, []);
+  // }, []);
 
   return (
     <View>

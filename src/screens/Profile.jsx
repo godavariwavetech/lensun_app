@@ -19,6 +19,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {actionLogout} from '../redux/reducers/auth';
 import {getProfile} from '../redux/profileSlice';
+import ImagePreviewModal from '../components/ImagePreviewModal';
 
 const GREEN = '#138A36';
 
@@ -32,6 +33,9 @@ const Profile = () => {
   const authCustomer = useSelector(state => state.Auth?.customer);
   const {mobile} = useSelector(state => state.Auth);
   const customer = useSelector(state => state.Auth?.customer);
+  
+  const [imageModalVisible, setImageModalVisible] = useState(false);
+  
   const customerId = customer?.id || customer?.customer_id;
 
   const customerData = profileUser || authCustomer;
@@ -131,16 +135,20 @@ const Profile = () => {
               <Text style={styles.subText}>{displayText}</Text>
             </View>
 
-            <View style={styles.avatarWrapper}>
-              <Image
-                source={
-                  profileImage
-                    ? {uri: profileImage}
-                    : require('../assets/avatar.png')
-                }
-                style={styles.avatar}
-              />
-            </View>
+           <TouchableOpacity
+  style={styles.avatarWrapper}
+  activeOpacity={0.8}
+  onPress={() => setImageModalVisible(true)}
+>
+  <Image
+    source={
+      profileImage
+        ? { uri: profileImage }
+        : require('../assets/avatar.png')
+    }
+    style={styles.avatar}
+  />
+</TouchableOpacity>
           </View>
         </LinearGradient>
 
@@ -186,6 +194,12 @@ const Profile = () => {
 
         <View style={{height: 40}} />
       </ScrollView>
+
+      <ImagePreviewModal
+  visible={imageModalVisible}
+  imageUri={profileImage}
+  onClose={() => setImageModalVisible(false)}
+/>
 
       {/* ===================== BOTTOM SHEET MODAL ===================== */}
       <Modal

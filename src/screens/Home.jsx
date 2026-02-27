@@ -88,6 +88,14 @@ const Home = () => {
   const cartTotalItems = useSelector(selectCartTotalItems);
   const cartTotalAmount = useSelector(selectCartTotalAmount);
   const locationId = useSelector(state => state?.warehouse?.warehouses);
+  const bannerScrollRef = useRef(null);
+const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+
+const horizontalBanners = bannerss?.filter(
+  item =>
+    item?.banner_type == 0 &&
+    item?.category_id == selectedCategory,
+);
   // console.log(locationId,'------------idddd-----------------------')
 
   // to get location latidude and longitude
@@ -159,6 +167,34 @@ const Home = () => {
       setRefreshing(false);
     }
   };
+
+
+useEffect(() => {
+  const filteredBanners = bannerss?.filter(
+    item =>
+      item?.banner_type == 0 &&
+      item?.category_id == selectedCategory,
+  );
+
+  if (!filteredBanners || filteredBanners.length === 0) return;
+
+  const interval = setInterval(() => {
+    let nextIndex = currentBannerIndex + 1;
+
+    if (nextIndex >= filteredBanners.length) {
+      nextIndex = 0;
+    }
+
+    bannerScrollRef.current?.scrollTo({
+      x: nextIndex * SCREEN_WIDTH,   // 🔥 corrected
+      animated: true,
+    });
+
+    setCurrentBannerIndex(nextIndex);
+  }, 3000);
+
+  return () => clearInterval(interval);
+}, [currentBannerIndex, bannerss, selectedCategory]);
   return (
     <View style={styles.container}>
       <StatusBar backgroundColor={'transparent'} translucent />
@@ -308,41 +344,88 @@ const Home = () => {
         </TouchableOpacity>
 
         {/* banner */}
+{/* ================= BANNER SECTION ================= */}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{paddingHorizontal: 10}}>
-          {bannerss
-            ?.filter(
-              item =>
-                item?.banner_type == 0 && item?.category_id == selectedCategory,
-            )
-            ?.map((item, index) => (
-              <TouchableOpacity
-                key={item?.id || index}
-                onPress={() => {
-                  if (item?.product_assign == 1) {
-                    navigation.navigate('products', {
-                      item_id: item?.item_id,
-                      category_id: item?.category_id,
-                      ...item,
-                    });
-                  }
+{(() => {
+  const horizontalBanners =
+    bannerss?.filter(
+      item =>
+        item?.banner_type == 0 &&
+        item?.category_id == selectedCategory,
+    ) || [];
+
+  if (horizontalBanners.length === 0) return null;
+
+  return (
+    <>
+      <ScrollView
+        ref={bannerScrollRef}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        style={{ width: SCREEN_WIDTH }}
+        contentContainerStyle={{ paddingHorizontal: 0 }}
+        onMomentumScrollEnd={event => {
+          const index = Math.round(
+            event.nativeEvent.contentOffset.x / SCREEN_WIDTH,
+          );
+          setCurrentBannerIndex(index);
+        }}
+      >
+        {horizontalBanners.map((item, index) => (
+          <View
+            key={item?.id || index}
+            style={{
+              width: SCREEN_WIDTH,
+              paddingHorizontal: 16, // side spacing
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => {
+                if (
+                  item?.product_assign == 1 &&
+                  item?.item_id &&
+                  item?.item_id != 0
+                ) {
+                  navigation.navigate('products', {
+                    item_id: item?.item_id,
+                    category_id: item?.category_id,
+                    ...item,
+                  });
+                }
+              }}
+            >
+              <FastImage
+                source={{ uri: item?.banner_image }}
+                resizeMode={FastImage.resizeMode.contain}
+                style={{
+                  width: SCREEN_WIDTH - 32,
+                  height: SCREEN_HEIGHT * 0.25,
+                  borderRadius: 12,
                 }}
-                style={{marginRight: 12}}>
-                <FastImage
-                  source={{uri: item?.banner_image}}
-                  resizeMode="center"
-                  style={{
-                    width: SCREEN_WIDTH * 0.9,
-                    height: SCREEN_HEIGHT * 0.25,
-                    borderRadius: 12,
-                  }}
-                />
-              </TouchableOpacity>
-            ))}
-        </ScrollView>
+              />
+            </TouchableOpacity>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* ===== Pagination Dots ===== */}
+      <View style={styles.paginationContainer}>
+        {horizontalBanners.map((_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.dot,
+              currentBannerIndex === index && styles.activeDot,
+            ]}
+          />
+        ))}
+      </View>
+    </>
+  );
+})()}
 
         {/* 🔶 Categories */}
         <View style={styles.sectionWrapper}>
@@ -1032,4 +1115,23 @@ const styles = StyleSheet.create({
     minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
     textAlign: 'center',
   },
+  paginationContainer: {
+  flexDirection: 'row',
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginTop: 8,
+},
+
+dot: {
+  width: 8,
+  height: 8,
+  borderRadius: 4,
+  backgroundColor: '#D3D3D3',
+  marginHorizontal: 4,
+},
+
+activeDot: {
+  width: 18,
+  backgroundColor: '#000', // your GREEN
+},
 });

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Image,
   StatusBar,
+  SafeAreaView,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
@@ -20,7 +21,7 @@ const MyOrderScreen = () => {
   const navigation = useNavigation();
 
   const customerId = useSelector(
-    state => state?.Auth?.customer?.customer_id
+    state => state?.Auth?.customer?.customer_id,
   );
 
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
@@ -31,284 +32,216 @@ const MyOrderScreen = () => {
     }
   }, [customerId]);
 
-  const isEmpty = ORDERS.length === 0;
-
-  // ------------------- ORDER CARD -------------------
   const renderItem = ({ item }) => (
     <View style={styles.card}>
-      <Image source={{ uri: item.order_image }} style={styles.productImage} />
+      {/* Top Row */}
+      <View style={styles.topRow}>
+        <Image
+          source={{ uri: item.order_image }}
+          style={styles.image}
+        />
 
-      <View style={styles.cardContent}>
-        <Text style={styles.orderIdLabel}>Order ID:</Text>
-        <Text style={styles.orderId}>#{item.order_id}</Text>
+        <View style={styles.topRight}>
+          <Text style={styles.orderLabel}>Order ID:</Text>
+          <Text style={styles.orderId}>#{item.order_id}</Text>
 
-        <View style={styles.statusRow}>
-          <Text
-            style={[
-              styles.statusText,
-              item.order_status === 0
-                ? styles.undelivered
-                : styles.delivered,
-            ]}
-          >
-            {item.order_status === 0 ? 'Undelivered' : 'Delivered'}
-          </Text>
-        </View>
-
-        <View style={styles.metaRow}>
-          <View>
-            <Text style={styles.metaLabel}>Date & Time:</Text>
-            <Text style={styles.metaValue}>
-              {item.order_date_time}
-            </Text>
-          </View>
-
-          <View>
-            <Text style={styles.metaLabel}>Total Amount:</Text>
-            <Text style={styles.metaValue}>
-              ₹{item.total_amount}
+          <View style={styles.statusContainer}>
+            <Ionicons
+              name="checkmark-circle"
+              size={14}
+              color="#fff"
+              style={{ marginRight: 4 }}
+            />
+            <Text style={styles.statusText}>
+              {item.order_status === 0
+                ? 'Undelivered'
+                : 'Delivered'}
             </Text>
           </View>
         </View>
-
-        <TouchableOpacity
-          onPress={() =>
-            navigation.navigate('OrderDetails', {
-              orderId: item.order_id,
-              Uniqueid: item.id,
-            })
-          }
-          style={styles.viewDetails}
-        >
-          <Text style={styles.viewDetailsText}>
-            View details
-          </Text>
-          <Ionicons
-            name="chevron-forward"
-            size={16}
-            color="#1fa24a"
-          />
-        </TouchableOpacity>
       </View>
+
+      {/* Date & Amount */}
+      <View style={styles.infoRow}>
+        <View>
+          <Text style={styles.infoLabel}>Date & Time:</Text>
+          <Text style={styles.infoValue}>
+            {item.order_date_time}
+          </Text>
+        </View>
+
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={styles.infoLabel}>Total Amount:</Text>
+          <Text style={styles.infoValue}>
+            ₹{item.total_amount}/-
+          </Text>
+        </View>
+      </View>
+
+      {/* View Details */}
+      <TouchableOpacity
+        style={styles.button}
+        onPress={() =>
+          navigation.navigate('OrderDetails', {
+            orderId: item.order_id,
+            Uniqueid: item.id,
+          })
+        }>
+        <Text style={styles.buttonText}>View details</Text>
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color="#1fa24a"
+        />
+      </TouchableOpacity>
     </View>
   );
 
-  // ------------------- MAIN RETURN -------------------
   return (
-    <View style={styles.container}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={GREEN}
-      />
+    <SafeAreaView style={{ flex: 1, backgroundColor: GREEN }}>
+      <StatusBar barStyle="light-content" backgroundColor={GREEN} />
 
-      {/* HEADER */}
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={22}
-            color="#fff"
-          />
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
 
-        <View>
-          <Text style={styles.headerTitle}>
-            Your Orders
-          </Text>
+        <View style={{ marginLeft: 12 }}>
+          <Text style={styles.headerTitle}>Your orders</Text>
           <Text style={styles.headerSub}>
-            {ORDERS.length} Orders
+            {ORDERS.length} items
           </Text>
         </View>
       </View>
 
-      {/* EMPTY STATE */}
-      {isEmpty ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons
-            name="receipt-outline"
-            size={80}
-            color="#ccc"
-          />
-          <Text style={styles.emptyTitle}>
-            No Orders Yet
-          </Text>
-          <Text style={styles.emptySubText}>
-            Looks like you haven't placed any orders.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.shopButton}
-            onPress={() =>
-              navigation.navigate('Home')
-            }
-          >
-            <Text style={styles.shopButtonText}>
-              Start Shopping
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
+      <View style={styles.body}>
         <FlatList
           data={ORDERS}
-          keyExtractor={(item, index) =>
-            index.toString()
-          }
+          keyExtractor={(item, index) => index.toString()}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
         />
-      )}
-    </View>
+      </View>
+    </SafeAreaView>
   );
 };
 
 export default MyOrderScreen;
 
-// ------------------- STYLES -------------------
+/* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-
   header: {
     backgroundColor: GREEN,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 25,
+    paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingTop: 50,
   },
+
   headerTitle: {
     color: '#fff',
     fontSize: 18,
     fontWeight: '700',
   },
+
   headerSub: {
-    color: '#e6ffe9',
+    color: '#d8f5dd',
     fontSize: 13,
     marginTop: 2,
   },
 
-  list: {
+  body: {
+    flex: 1,
+    backgroundColor: '#f1f1f1',
     padding: 14,
   },
 
   card: {
     backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 12,
+    padding: 14,
     marginBottom: 14,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
   },
 
-  productImage: {
-    width: 70,
-    height: 70,
+  topRow: {
+    flexDirection: 'row',
+    marginBottom: 12,
+  },
+
+  image: {
+    width: 75,
+    height: 75,
     borderRadius: 8,
-    marginBottom: 10,
   },
 
-  cardContent: {
+  topRight: {
+    marginLeft: 12,
+    justifyContent: 'center',
     flex: 1,
   },
 
-  orderIdLabel: {
+  orderLabel: {
     fontSize: 12,
     color: '#777',
   },
+
   orderId: {
+    fontSize: 14,
     fontWeight: '700',
-    marginBottom: 6,
+    marginVertical: 4,
   },
 
-  statusRow: {
-    marginBottom: 10,
-  },
-
-  statusText: {
+  statusContainer: {
+    backgroundColor: '#1fa24a',
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
+    paddingVertical: 5,
+    borderRadius: 20,
     alignSelf: 'flex-start',
   },
 
-  undelivered: {
-    backgroundColor: '#E53935',
-  },
-  delivered: {
-    backgroundColor: '#43A047',
+  statusText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
   },
 
-  metaRow: {
+  infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 12,
   },
 
-  metaLabel: {
+  infoLabel: {
     fontSize: 12,
     color: '#777',
   },
-  metaValue: {
+
+  infoValue: {
     fontSize: 13,
     fontWeight: '600',
+    marginTop: 2,
   },
 
-  viewDetails: {
+  button: {
+    backgroundColor: '#f4f4f4',
+    borderRadius: 10,
+    paddingVertical: 12,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 10,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 10,
   },
-  viewDetailsText: {
-    color: '#000',
+
+  buttonText: {
     fontWeight: '600',
-    marginRight: 6,
-  },
-
-  // -------- EMPTY UI --------
-
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 30,
-  },
-
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginTop: 15,
-    color: '#333',
-  },
-
-  emptySubText: {
     fontSize: 14,
-    color: '#888',
-    marginTop: 6,
-    textAlign: 'center',
-  },
-
-  shopButton: {
-    marginTop: 20,
-    backgroundColor: GREEN,
-    paddingHorizontal: 30,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-
-  shopButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
+    marginRight: 6,
+    color: '#000',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, {useEffect, useCallback} from 'react';
 import {
   View,
   Text,
@@ -9,12 +9,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchCategories, UpdatingCategoryId } from '../redux/categorySlice';
-import { useNavigation } from '@react-navigation/native';
-import { getCustomerAddresses } from '../redux/addressSlice';
+import {useDispatch, useSelector} from 'react-redux';
+import {fetchCategories, UpdatingCategoryId} from '../redux/categorySlice';
+import {useNavigation} from '@react-navigation/native';
+import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
-import { fetchSubCategories } from '../redux/subcategorySlice';
+import {fetchSubCategories} from '../redux/subcategorySlice';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
@@ -22,17 +22,17 @@ const HomeScreen = () => {
 
   /* ---------------- REDUX SELECTORS ---------------- */
 
-  const { selectedAddress: reduxSelectedAddress } = useSelector(
-    state => state.address || {}
+  const {selectedAddress: reduxSelectedAddress} = useSelector(
+    state => state.address || {},
   );
 
   const customer = useSelector(state => state?.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
   const MainCategories = useSelector(
-    state => state?.category?.categories || []
+    state => state?.category?.categories || [],
   );
-  console.log(MainCategories,'>>>>>>>>>>>>>>>.')
+  console.log(MainCategories, '>>>>>>>>>>>>>>>.');
   const categoriesLoading = useSelector(state => state?.category?.loading);
 
   /* ---------------- EFFECT ---------------- */
@@ -47,44 +47,44 @@ const HomeScreen = () => {
 
   /* ---------------- RENDER ITEM ---------------- */
 
-  const renderItem = useCallback(({ item }) => {
-    if (!item) return null;
+  const renderItem = useCallback(
+    ({item}) => {
+      if (!item) return null;
 
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => {
-          dispatch(UpdatingCategoryId(item?.id));
-          // dispatch(fetchSubCategories(item?.id))
-          navigation.navigate('BottomTabs');
-        }}
-        style={styles.card}
-      >
-        <View style={styles.cardContent}>
-          <Text style={styles.cardTitle}>
-            {item?.category_name || 'Category'}
-          </Text>
+      return (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => {
+            dispatch(UpdatingCategoryId(item?.id));
+            // dispatch(fetchSubCategories(item?.id))
+            navigation.navigate('BottomTabs');
+          }}
+          style={styles.card}>
+          <View style={styles.cardContent}>
+            <Text style={styles.cardTitle}>
+              {item?.category_name || 'Category'}
+            </Text>
 
-          <Text style={styles.cardSubtitle}>
-            {item?.category_tag_name || ''}
-          </Text>
+            <Text style={styles.cardSubtitle}>
+              {item?.category_tag_name || ''}
+            </Text>
 
-          {item?.category_offer ? (
-            <View style={styles.offerBadge}>
-              <Text style={styles.offerText}>
-                {item?.category_offer}
-              </Text>
-            </View>
-          ) : null}
+            {item?.category_offer ? (
+              <View style={styles.offerBadge}>
+                <Text style={styles.offerText}>{item?.category_offer}</Text>
+              </View>
+            ) : null}
 
-          <Image
-            source={{ uri: item?.category_image }}
-            style={styles.cardImage}
-          />
-        </View>
-      </TouchableOpacity>
-    );
-  }, [dispatch, navigation]);
+            <Image
+              source={{uri: item?.category_image}}
+              style={styles.cardImage}
+            />
+          </View>
+        </TouchableOpacity>
+      );
+    },
+    [dispatch, navigation],
+  );
 
   /* ---------------- UI ---------------- */
 
@@ -100,43 +100,50 @@ const HomeScreen = () => {
 
   return (
     <View style={styles.container}>
-      
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.deliverText}>
-          Deliver to{' '}
-          <Text style={styles.bold}>
-            {reduxSelectedAddress?.address_type || 'Home'}
-          </Text>{' '}
-          <Ionicons name="chevron-down" size={16} />
-        </Text>
+        <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
+          <Text style={styles.deliverText}>
+            Deliver to{' '}
+            <Text numberOfLines={1} style={{fontWeight: '700'}}>
+              {reduxSelectedAddress?.address_type}
+            </Text>{' '}
+            ▼
+          </Text>
+          <Text numberOfLines={1} style={styles.address}>
+            {reduxSelectedAddress?.full_address}
+          </Text>
+        </TouchableOpacity>
 
-        <Text style={styles.address}>
+        {/* <Text style={styles.address}>
           {reduxSelectedAddress?.full_address || 'Select Address'}
-        </Text>
+        </Text> */}
       </View>
 
       {/* Search */}
+      <TouchableOpacity 
+      onPress={() => navigation.navigate('Search')}
+      >
       <View style={styles.searchBox}>
         <Ionicons name="search" size={20} color="#E53935" />
-        <TextInput
-          placeholder="Search for accessories"
-          placeholderTextColor="#999"
+        <Text
           style={styles.searchInput}
-        />
+        >  search for items        </Text>
+         
+        
+        
       </View>
+      </TouchableOpacity>
 
       {/* Grid */}
       <FlatList
         data={MainCategories}
         extraData={MainCategories}
-        keyExtractor={(item, index) =>
-          item?.id?.toString() || index.toString()
-        }
+        keyExtractor={(item, index) => item?.id?.toString() || index.toString()}
         renderItem={renderItem}
         numColumns={2}
-        columnWrapperStyle={{ justifyContent: 'space-between' }}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        columnWrapperStyle={{justifyContent: 'space-between'}}
+        contentContainerStyle={{paddingBottom: 20}}
         showsVerticalScrollIndicator={false}
       />
     </View>
@@ -201,7 +208,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: {width: 0, height: 6},
     elevation: 4,
   },
 

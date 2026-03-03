@@ -47,6 +47,8 @@ const BulkOrders = () => {
   );
   const navigation = useNavigation();
 
+  const [searchQuery, setSearchQuery] = useState('');
+
   const dispatch = useDispatch();
   const {handleAddToCart} = useAddToCart();
 
@@ -76,17 +78,27 @@ const BulkOrders = () => {
      FILTERED PRODUCTS
   ========================== */
 
-  const filteredProducts = useMemo(() => {
-    if (selectedCategory === 0) {
-      return BulkProducts?.bulkItems || [];
-    }
+ const filteredProducts = useMemo(() => {
+  let products = BulkProducts?.bulkItems || [];
 
-    return (
-      BulkProducts?.bulkItems?.filter(
-        item => item?.category_id === selectedCategory,
-      ) || []
+  // Category filter
+  if (selectedCategory !== 0) {
+    products = products.filter(
+      item => item?.category_id === selectedCategory,
     );
-  }, [selectedCategory, BulkProducts?.bulkItems]);
+  }
+
+  // Search filter
+  if (searchQuery.trim() !== '') {
+    products = products.filter(item =>
+      item?.item_name
+        ?.toLowerCase()
+        .includes(searchQuery.toLowerCase()),
+    );
+  }
+
+  return products;
+}, [selectedCategory, searchQuery, BulkProducts?.bulkItems]);
 
   /* =========================
      RENDER PRODUCT CARD
@@ -243,7 +255,7 @@ const BulkOrders = () => {
               }
               style={styles.weightDot}
             />
-          <Text style={styles.weight}>{item?.quantity}</Text>
+            <Text style={styles.weight}>{item?.quantity}</Text>
 
             {/* <Text style={styles.weightText}>{item.quantity}</Text> */}
           </View>
@@ -271,19 +283,23 @@ const BulkOrders = () => {
 
   return (
     <View style={styles.container}>
-      {/* <StatusBar barStyle="dark-content" backgroundColor="#fff" /> */}
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Bulk Orders</Text>
+      <View style={styles.headerContainer}>
+        <View style={styles.headerTop}>
+          <Text style={styles.title}>Bulk Orders</Text>
 
-        <View style={styles.searchBox}>
-          <Icon name="search" size={18} color="#999" />
-          <TextInput
-            placeholder="Search"
-            placeholderTextColor="#999"
-            style={styles.searchInput}
-          />
+          <View style={styles.searchBox}>
+            <Icon name="search-outline" size={18} color="#9CA3AF" />
+            <TextInput
+              placeholder="Search"
+              placeholderTextColor="#9CA3AF"
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={text => setSearchQuery(text)}
+            />
+          </View>
         </View>
       </View>
 
@@ -329,7 +345,7 @@ const BulkOrders = () => {
           </View>
         }
       />
-      <FloatingCart/>
+      <FloatingCart />
     </View>
   );
 };
@@ -342,6 +358,17 @@ export default BulkOrders;
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: '#fff'},
+  headerContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingTop: 40,
+  },
+
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 
   header: {
     marginVertical: 10,
@@ -366,17 +393,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 10,
   },
-
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: LIGHT_GRAY,
     borderRadius: 25,
     paddingHorizontal: 12,
-    height: 42,
+    height: 38,
+    width: SCREEN_WIDTH * 0.42,
   },
 
-  searchInput: {flex: 1, marginLeft: 8, color: '#000'},
+  searchInput: {
+    flex: 1,
+    marginLeft: 6,
+    fontSize: 14,
+    color: '#000',
+  },
 
   /* Category Styles */
 
@@ -432,7 +464,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderTopLeftRadius: 8,
     borderBottomRightRadius: 8,
-    
   },
 
   preBookingText: {color: '#fff', fontSize: 12},
@@ -461,9 +492,8 @@ const styles = StyleSheet.create({
 
   addText: {color: '#000', fontWeight: '600'},
 
-  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8,gap:10},
+  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8, gap: 10},
 
-  
   weightDot: {
     width: 18,
     height: 18,
@@ -475,7 +505,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 6,
     fontSize: 12,
-    justifyContent:'center'
+    justifyContent: 'center',
   },
 
   brand: {

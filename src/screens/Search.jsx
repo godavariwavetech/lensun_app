@@ -24,6 +24,7 @@ const Search = () => {
 
   const { results, loading } = useSelector(state => state.search);
     const {items: cartItems} = useSelector(state => state.cart);
+    console.log(results,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>data")
   
 
   const [searchText, setSearchText] = useState('');

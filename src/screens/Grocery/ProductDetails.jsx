@@ -25,7 +25,13 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../../redux/wishlistSlice';
-import {clearCart, decrementQuantity, incrementQuantity, selectCartItems} from '../../redux/CartSlice';
+import {
+  clearCart,
+  decrementQuantity,
+  incrementQuantity,
+  selectCartItems,
+} from '../../redux/CartSlice';
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -161,11 +167,11 @@ const ProductDetails = ({route}) => {
 
   console.log(cartItems, '>>>>>>>>>>>CART ITES', Details);
 
-              const existingCartItem = cartItems.find(
-  item =>
-    item.unique_code === Details?.unique_code &&
-    item.id === selectedVariant?.id
-);
+  const existingCartItem = cartItems.find(
+    item =>
+      item.unique_code === Details?.unique_code &&
+      item.id === selectedVariant?.id,
+  );
 
   return (
     <View style={styles.container}>
@@ -231,9 +237,6 @@ const ProductDetails = ({route}) => {
                 : null;
 
             const CardWrapper = isSelected ? LinearGradient : View;
-
-
-
 
             return (
               <TouchableOpacity
@@ -453,88 +456,160 @@ const ProductDetails = ({route}) => {
                 {products
                   .filter(p => p.unique_code !== Details?.unique_code)
                   .slice(0, 10)
-                  .map(i => (
-                    <TouchableOpacity
-                      key={i.unique_code}
-                      activeOpacity={0.9}
-                      onPress={() =>
-                        navigation.navigate('productDetails', {
-                          UniqueCode: i.unique_code,
-                          categoryId: i.category_id,
-                          subCategoryId: i.sub_category_id,
-                        })
-                      }>
-                      <View style={styles.trendingCard}>
-                        {/* DISCOUNT BADGE */}
-                        <View style={styles.discountBadge}>
-                          <Text style={styles.discountText}>
-                            ↓ {i.discount_percentage || 0}%
-                          </Text>
-                        </View>
-
-                        {/* PRODUCT IMAGE */}
-                        <Image
-                          source={{uri: i.item_image}}
-                          style={styles.trendingImage}
-                        />
-
-                        {/* RATING BADGE */}
-                        <View style={styles.ratingBadge}>
-                          <Text style={styles.ratingValue}>
-                            {i.product_rating || 4.1} ★
-                          </Text>
-                        </View>
-
-                        {/* ADD BUTTON */}
-                        <TouchableOpacity
-                          style={styles.plusBtn}
-                          onPress={e => {
-                            e.stopPropagation();
-                            handleAddToCart({
-                              id: i.id,
-                              name: i.item_name,
-                              image: i.item_image,
-                              price: i.selling_price,
-                              selling_price: i.selling_price,
-                              actual_price: i.actual_price,
-                              category_id: i.category_id,
-                              sub_category_id: i.sub_category_id,
-                              weight: i.weight,
-                              quantity: i.quantity,
-                              variants: i.variants,
-                            });
-                          }}>
-                          <Text style={styles.plusText}>+</Text>
-                        </TouchableOpacity>
-
-                        {/* WEIGHT */}
-                        <View style={styles.weightRow}>
-                          <Image
-                            source={require('../../assets/nv.png')}
-                            style={styles.weightDot}
-                          />
-                          <Text style={styles.weightText}>
-                            {i.quantity ||
-                              i?.variants?.[0]?.quantity ||
-                              'Standard'}
-                          </Text>
-                        </View>
-
-                        {/* NAME */}
-                        <Text numberOfLines={1} style={styles.trendingName}>
-                          {i.item_name}
-                        </Text>
-
-                        {/* PRICE */}
-                        <View style={styles.priceRow}>
-                          <View style={styles.pricePill}>
-                            <Text style={styles.price}>₹{i.selling_price}</Text>
+                  .map(i => {
+                    const isInCart = cartItems.filter(
+                      cartItem => cartItem.id === i.id,
+                    );
+                    return (
+                      <TouchableOpacity
+                        key={i.unique_code}
+                        activeOpacity={0.9}
+                        onPress={() =>
+                          navigation.navigate('productDetails', {
+                            UniqueCode: i.unique_code,
+                            categoryId: i.category_id,
+                            subCategoryId: i.sub_category_id,
+                          })
+                        }>
+                        <View style={styles.trendingCard}>
+                          {/* DISCOUNT BADGE */}
+                          <View style={styles.discountBadge}>
+                            <Text style={styles.discountText}>
+                              ↓ {i.discount_percentage || 0}%
+                            </Text>
                           </View>
-                          <Text style={styles.mrp}>₹{i.actual_price}</Text>
+
+                          {/* PRODUCT IMAGE */}
+                          <Image
+                            source={{uri: i.item_image}}
+                            style={styles.trendingImage}
+                          />
+                          {i?.prebookingstatus == 1 && (
+                            <View style={styles.preBooking}>
+                              <Text style={styles.preBookingText}>
+                                Pre Booking
+                              </Text>
+                            </View>
+                          )}
+
+                          {/* RATING BADGE */}
+                          <View style={styles.ratingBadge}>
+                            <Text style={styles.ratingValue}>
+                              {i.product_rating || 4.1} ★
+                            </Text>
+                          </View>
+
+                          {/* ADD BUTTON */}
+                          {isInCart?.length === 0 ? (
+                            <TouchableOpacity
+                              style={styles.plusBtn}
+                              onPress={e => {
+                                e.stopPropagation();
+                                if (
+                                  cartItems.length === 0 ||
+                                  cartItems[0].prebookingstatus ===
+                                    i?.prebookingstatus
+                                ) {
+                                  handleAddToCart({
+                                    ...i,
+                                    id: i.id,
+                                    name: i.item_name,
+                                    image: i.item_image,
+                                    price: i.selling_price,
+                                  });
+                                } else {
+                                  Alert.alert(
+                                    'Replace Cart Items',
+                                    'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+
+                                    [
+                                      {text: 'Keep Cart', style: 'cancel'},
+                                      {
+                                        text: 'Clear Cart',
+                                        onPress: () => {
+                                          dispatch(clearCart());
+                                          handleAddToCart({
+                                            ...i,
+                                            id: i.id,
+                                            name: i.item_name,
+                                            image: i.item_image,
+                                            price: i.selling_price,
+                                          });
+                                        },
+                                      },
+                                    ],
+                                  );
+                                }
+                              }}
+
+                              //                   onPress={e => {
+                              //                         if (
+                              //   cartItems.length === 0 ||
+                              //   cartItems[0].prebookingstatus === item?.prebookingstatus
+                              // ){}
+                              //                     e.stopPropagation();
+                              //                     handleAddToCart({
+                              //                       ...item,
+                              //                       id: item.id,
+                              //                       name: item.item_name,
+                              //                       image: item.item_image,
+                              //                       price: item.selling_price,
+                              //                     });
+                              //                   }}
+                            >
+                              <Text style={styles.plusText}>+</Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <View style={styles.qtyBox}>
+                              <TouchableOpacity
+                                onPress={() => dispatch(decrementQuantity(i))}
+                                style={styles.qtyBtnTouchable}>
+                                <Text style={styles.qtyBtn}>−</Text>
+                              </TouchableOpacity>
+
+                              <Text style={styles.qty}>
+                                {isInCart[0]?.quantity}
+                              </Text>
+
+                              <TouchableOpacity
+                                onPress={() => dispatch(incrementQuantity(i))}
+                                style={styles.qtyBtnTouchable}>
+                                <Text style={styles.qtyBtn}>+</Text>
+                              </TouchableOpacity>
+                            </View>
+                          )}
+
+                          {/* WEIGHT */}
+                          <View style={styles.weightRow}>
+                            <Image
+                              source={require('../../assets/nv.png')}
+                              style={styles.weightDot}
+                            />
+                            <Text style={styles.weightText}>
+                              {i.quantity ||
+                                i?.variants?.[0]?.quantity ||
+                                'Standard'}
+                            </Text>
+                          </View>
+
+                          {/* NAME */}
+                          <Text numberOfLines={1} style={styles.trendingName}>
+                            {i.item_name}
+                          </Text>
+
+                          {/* PRICE */}
+                          <View style={styles.priceRow}>
+                            <View style={styles.pricePill}>
+                              <Text style={styles.price}>
+                                ₹{i.selling_price}
+                              </Text>
+                            </View>
+                            <Text style={styles.mrp}>₹{i.actual_price}</Text>
+                          </View>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
+                      </TouchableOpacity>
+                    );
+                  })}
               </ScrollView>
             </View>
           )}
@@ -543,8 +618,7 @@ const ProductDetails = ({route}) => {
       </ScrollView>
 
       {/* FLOATING CART */}
-      <FloatingCart customeContainerStyle={{bottom:80}} />
-
+      <FloatingCart customeContainerStyle={{bottom: 80}} />
 
       {/* BOTTOM BAR */}
       <View style={styles.bottomBar}>
@@ -553,61 +627,44 @@ const ProductDetails = ({route}) => {
           <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-      {existingCartItem ? (
-  <View style={styles.qtyContainer}>
-    <TouchableOpacity
-      style={styles.qtyBtn}
-      onPress={() =>
-        dispatch(
-          decrementQuantity( {...selectedVariant,unique_code: Details?.unique_code}),
-        )
-      }>
-      <Text style={styles.qtyText}>-</Text>
-    </TouchableOpacity>
+        {existingCartItem ? (
+          <View style={styles.qtyContainer}>
+            <TouchableOpacity
+              style={styles.qtyBtn}
+              onPress={() =>
+                dispatch(
+                  decrementQuantity({
+                    ...selectedVariant,
+                    unique_code: Details?.unique_code,
+                  }),
+                )
+              }>
+              <Text style={styles.qtyText}>-</Text>
+            </TouchableOpacity>
 
-    <Text style={styles.qtyCount}>
-      {existingCartItem.quantity}
-    </Text>
+            <Text style={styles.qtyCount}>{existingCartItem.quantity}</Text>
 
-    <TouchableOpacity
-      style={styles.qtyBtn}
-      onPress={() =>
-        dispatch(
-          incrementQuantity({
-          ...selectedVariant,unique_code: Details?.unique_code
-          }),
-        )
-      }>
-      <Text style={styles.qtyText}>+</Text>
-    </TouchableOpacity>
-  </View>
-) : (
-  <TouchableOpacity
-    style={styles.cartBtn}
-    onPress={() => {
-      if (
-        cartItems.length === 0 ||
-        cartItems[0].prebookingstatus === Details?.prebookingstatus
-      ) {
-        handleAddToCart({
-          ...selectedVariant,
-          unique_code: Details.unique_code,
-          product_id: Details.id,
-          variant_id: selectedVariant.id,
-          item_name: Details.item_name,
-          image: Details.images?.[0],
-          prebookingstatus: Details.prebookingstatus,
-        });
-      } else {
-        Alert.alert(
-          'Failed',
-          'Do you want to clear the cart and add this item?',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Clear Cart',
-              onPress: () => {
-                dispatch(clearCart());
+            <TouchableOpacity
+              style={styles.qtyBtn}
+              onPress={() =>
+                dispatch(
+                  incrementQuantity({
+                    ...selectedVariant,
+                    unique_code: Details?.unique_code,
+                  }),
+                )
+              }>
+              <Text style={styles.qtyText}>+</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.cartBtn}
+            onPress={() => {
+              if (
+                cartItems.length === 0 ||
+                cartItems[0].prebookingstatus === Details?.prebookingstatus
+              ) {
                 handleAddToCart({
                   ...selectedVariant,
                   unique_code: Details.unique_code,
@@ -617,17 +674,35 @@ const ProductDetails = ({route}) => {
                   image: Details.images?.[0],
                   prebookingstatus: Details.prebookingstatus,
                 });
-              },
-            },
-          ],
-        );
-      }
-    }}>
-    <Text style={styles.cartText}>Add to cart</Text>
-  </TouchableOpacity>
-)}
+              } else {
+                Alert.alert(
+                  'Replace Cart Items',
+                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                  [
+                    {text: 'Keep Cart', style: 'cancel'},
+                    {
+                      text: 'Clear Cart',
+                      onPress: () => {
+                        dispatch(clearCart());
+                        handleAddToCart({
+                          ...selectedVariant,
+                          unique_code: Details.unique_code,
+                          product_id: Details.id,
+                          variant_id: selectedVariant.id,
+                          item_name: Details.item_name,
+                          image: Details.images?.[0],
+                          prebookingstatus: Details.prebookingstatus,
+                        });
+                      },
+                    },
+                  ],
+                );
+              }
+            }}>
+            <Text style={styles.cartText}>Add to cart</Text>
+          </TouchableOpacity>
+        )}
       </View>
-
     </View>
   );
 };
@@ -852,6 +927,19 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
+   preBooking: {
+    position: 'absolute',
+    backgroundColor: '#B91C1C',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    right:0,
+    // top:-12
+    
+  },
+
+  preBookingText: {color: '#fff', fontSize: 12},
 
   ratingBadge: {
     position: 'absolute',
@@ -895,6 +983,44 @@ const styles = StyleSheet.create({
     color: '#178F06',
     fontSize: 22,
     fontWeight: '800',
+  },
+  qtyBox: {
+    backgroundColor: '#16a34a',
+    borderRadius: 12,
+    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
+    height: 30,
+    minWidth: 90, // Layout fix: Minimum width
+    paddingHorizontal: 4, // Layout fix: Add padding
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    top: SCREEN_WIDTH * 0.355,
+    // left: 150,
+  },
+
+  qtyBtnTouchable: {
+    padding: 4,
+    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1, // Layout fix: Equal distribution
+  },
+  qtyBtn: {
+    color: '#fff',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  qty: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
+    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
+    textAlign: 'center',
   },
 
   weightRow: {
@@ -977,26 +1103,26 @@ const styles = StyleSheet.create({
   cartText: {color: '#fff', fontWeight: '700'},
 
   qtyContainer: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  backgroundColor: '#0C831F',
-  borderRadius: 8,
-  paddingHorizontal: 10,
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0C831F',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+  },
 
-qtyBtn: {
-  paddingHorizontal: 8,
-},
+  qtyBtn: {
+    paddingHorizontal: 8,
+  },
 
-qtyText: {
-  color: '#fff',
-  fontSize: 18,
-  fontWeight: 'bold',
-},
+  qtyText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
 
-qtyCount: {
-  color: '#fff',
-  fontSize: 16,
-  marginHorizontal: 10,
-},
+  qtyCount: {
+    color: '#fff',
+    fontSize: 16,
+    marginHorizontal: 10,
+  },
 });

@@ -38,6 +38,7 @@ const SavedListScreen = ({ navigation }) => {
 
   // ------------------ PRODUCT CARD ------------------
   const renderProduct = item => (
+    
     <View style={styles.productCard}>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={2} style={styles.productTitle}>
@@ -66,8 +67,8 @@ const SavedListScreen = ({ navigation }) => {
         <Image source={{ uri: item.item_image }} style={styles.productImage} />
 
         <TouchableOpacity
-          onPress={() => {
-            dispatch(removeCartItem({ id: item.id }))
+          onPress={async () => {
+            await dispatch(removeCartItem({ id: item.id}))
               .unwrap()
               .then(() => {
                 dispatch(getSavedCart({ customer_id: customerId }));
@@ -79,6 +80,7 @@ const SavedListScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
     </View>
+    
   );
 
   // ------------------ LIST CARD ------------------

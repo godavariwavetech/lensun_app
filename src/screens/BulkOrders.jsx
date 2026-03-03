@@ -9,6 +9,8 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
+  Alert,
+  Dimensions,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -19,6 +21,15 @@ import {
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import {useNavigation} from '@react-navigation/native';
+import {
+  clearCart,
+  decrementQuantity,
+  incrementQuantity,
+  selectCartItems,
+} from '../redux/CartSlice';
+import FloatingCart from '../components/FloatingCart';
+
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 const GREEN = '#16A34A';
 const LIGHT_GRAY = '#F3F4F6';
@@ -27,14 +38,19 @@ const BulkOrders = () => {
   const [selectedCategory, setSelectedCategory] = useState(0);
 
   const BulkProducts = useSelector(state => state?.bulk);
- const customer = useSelector(state => state.Auth?.customer);
-   const customerId = customer?.id || customer?.customer_id;
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
+  console.log(
+    wishlistItems,
+    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>favourites',
+  );
   const navigation = useNavigation();
 
   const dispatch = useDispatch();
   const {handleAddToCart} = useAddToCart();
 
+  const cartItems = useSelector(selectCartItems);
   /* =========================
      UNIQUE CATEGORIES
   ========================== */
@@ -77,15 +93,18 @@ const BulkOrders = () => {
   ========================== */
 
   const renderItem = ({item}) => {
-    console.log(item,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>')
-    
-    const filterItem = wishlistItems?.find(wish => wish.item_id == item.id);
+    console.log(
+      item,
+      '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Bulkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    );
+
+    const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
-console.log(isWishlisted,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist")
+    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
+    console.log(isWishlisted, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist');
     return (
       <View style={styles.card}>
-        <TouchableOpacity
-          >
+        <TouchableOpacity>
           <View style={styles.imageWrapper}>
             <Image source={{uri: item?.item_image}} style={styles.image} />
 
@@ -118,7 +137,7 @@ console.log(isWishlisted,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist")
               />
             </TouchableOpacity>
 
-            <TouchableOpacity
+            {/* <TouchableOpacity
               onPress={e => {
                 e.stopPropagation();
                 handleAddToCart({
@@ -133,13 +152,101 @@ console.log(isWishlisted,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist")
               }}
               style={styles.addButton}>
               <Text style={styles.addText}>ADD</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
+
+            {isInCart?.length === 0 ? (
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={e => {
+                  e.stopPropagation();
+                  if (
+                    cartItems.length === 0 ||
+                    cartItems[0].prebookingstatus === item?.prebookingstatus
+                  ) {
+                    handleAddToCart({
+                      ...item,
+                      id: item.id,
+                      name: item.item_name,
+                      image: item.item_image,
+                      price: item.selling_price,
+                    });
+                  } else {
+                    Alert.alert(
+                      'Failed',
+                      'Do you want to clear the cart and add this item?',
+                      [
+                        {text: 'Cancel', style: 'cancel'},
+                        {
+                          text: 'Clear Cart',
+                          onPress: () => {
+                            dispatch(clearCart());
+                            handleAddToCart({
+                              ...item,
+                              id: item.id,
+                              name: item.item_name,
+                              image: item.item_image,
+                              price: item.selling_price,
+                            });
+                          },
+                        },
+                      ],
+                    );
+                  }
+                }}
+
+                //                   onPress={e => {
+                //                         if (
+                //   cartItems.length === 0 ||
+                //   cartItems[0].prebookingstatus === item?.prebookingstatus
+                // ){}
+                //                     e.stopPropagation();
+                //                     handleAddToCart({
+                //                       ...item,
+                //                       id: item.id,
+                //                       name: item.item_name,
+                //                       image: item.item_image,
+                //                       price: item.selling_price,
+                //                     });
+                //                   }}
+              >
+                <Text style={styles.plusText}>ADD</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.qtyBox}>
+                <TouchableOpacity
+                  onPress={() => dispatch(decrementQuantity(item))}
+                  style={styles.qtyBtnTouchable}>
+                  <Text style={styles.qtyBtn}>−</Text>
+                </TouchableOpacity>
+
+                <Text style={styles.qty}>{isInCart[0]?.quantity}</Text>
+
+                <TouchableOpacity
+                  onPress={() => dispatch(incrementQuantity(item))}
+                  style={styles.qtyBtnTouchable}>
+                  <Text style={styles.qtyBtn}>+</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </TouchableOpacity>
 
         <View style={styles.weightRow}>
-          <View style={styles.vegIndicator} />
+          {/* <View style={styles.vegIndicator} /> */}
+
+          <View style={styles.weightRow}>
+            <Image
+              source={
+                item.filter_two == 1
+                  ? require('../assets/nv.png')
+                  : require('../assets/veg.png')
+              }
+              style={styles.weightDot}
+            />
           <Text style={styles.weight}>{item?.quantity}</Text>
+
+            {/* <Text style={styles.weightText}>{item.quantity}</Text> */}
+          </View>
         </View>
 
         {item?.item_brand && (
@@ -222,6 +329,7 @@ console.log(isWishlisted,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist")
           </View>
         }
       />
+      <FloatingCart/>
     </View>
   );
 };
@@ -239,6 +347,18 @@ const styles = StyleSheet.create({
     marginVertical: 10,
     marginTop: 20,
     paddingHorizontal: 12,
+  },
+  backBtn: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 5,
   },
 
   title: {
@@ -312,6 +432,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderTopLeftRadius: 8,
     borderBottomRightRadius: 8,
+    
   },
 
   preBookingText: {color: '#fff', fontSize: 12},
@@ -340,22 +461,21 @@ const styles = StyleSheet.create({
 
   addText: {color: '#000', fontWeight: '600'},
 
-  weightRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
+  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8,gap:10},
 
-  vegIndicator: {
-    width: 14,
-    height: 14,
-    borderWidth: 1.5,
-    borderColor: GREEN,
-    marginRight: 6,
+  
+  weightDot: {
+    width: 18,
+    height: 18,
   },
 
   weight: {
     backgroundColor: LIGHT_GRAY,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     fontSize: 12,
+    justifyContent:'center'
   },
 
   brand: {
@@ -390,5 +510,50 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 16,
     color: '#888',
+  },
+
+  qtyBox: {
+    backgroundColor: GREEN,
+    borderRadius: 12,
+    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
+    height: 30,
+    minWidth: 90, // Layout fix: Minimum width
+    paddingHorizontal: 4, // Layout fix: Add padding
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    // top: -25,
+    // left: 150,
+  },
+
+  qtyBtnTouchable: {
+    padding: 4,
+    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1, // Layout fix: Equal distribution
+  },
+  qtyBtn: {
+    color: '#fff',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  qty: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
+    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
+    textAlign: 'center',
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 8,
   },
 });

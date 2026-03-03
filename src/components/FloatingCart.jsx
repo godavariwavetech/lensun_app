@@ -14,8 +14,9 @@ import {
   selectCartTotalItems,
   selectCartTotalAmount,
 } from '../redux/CartSlice';
+import { responsiveWidth } from 'react-native-responsive-dimensions';
 
-const FloatingCart = () => {
+const FloatingCart = ({customeContainerStyle={}}) => {
   const navigation = useNavigation();
   const cartItems = useSelector(selectCartItems);
   const cartTotalItems = useSelector(selectCartTotalItems);
@@ -29,7 +30,7 @@ const FloatingCart = () => {
 
   return (
     <TouchableOpacity
-      style={styles.cartBar}
+      style={[styles.cartBar,customeContainerStyle]}
       activeOpacity={0.9}
       onPress={() => navigation.navigate('CartScreen')}>
       
@@ -93,8 +94,9 @@ const styles = StyleSheet.create({
   cartBar: {
     position: 'absolute',
     bottom: 10,
-    left: 60,
-    right: 40,
+    left:responsiveWidth(25),
+    // left: 60,
+    // right: 40,
 
     backgroundColor: '#000',
     paddingVertical: 14,

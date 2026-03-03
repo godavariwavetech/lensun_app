@@ -222,8 +222,8 @@ const ProfileScreen = () => {
         customer_dob: dob.trim(),
         imageevent: imageChanged ? 1 : 0,
         image: imageChanged ? imageBase64 : user?.profile_image,
-        profile_image:  user?.profile_image,
-        previous_image: user?.profile_image,
+        profile_image:  user.profile_image,
+        previous_image: user.profile_image,
       }),
     );
 

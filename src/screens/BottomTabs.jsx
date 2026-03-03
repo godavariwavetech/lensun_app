@@ -26,7 +26,7 @@ const BottomTabs = () => {
         },
 
         tabBarStyle: {
-          height: Platform.OS === 'android' ? 64 : 84,
+          height: Platform.OS === 'android' ? 74 : 84,
           paddingTop: 6,
           paddingBottom: 20,
           borderTopWidth: 0.5,

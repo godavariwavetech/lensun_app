@@ -1,7 +1,7 @@
 import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
 import api from '../../utils/api';
 import {endpoints} from '../../config/config';
-import { getFCMToken } from '../../services/NotificationsService';
+import { fetchFCMToken, getFCMToken } from '../../services/NotificationsService';
 
 const initialState = {
   customer:null,
@@ -42,9 +42,10 @@ export const customerLogin = createAsyncThunk(
   'auth/customerLogin',
   async ({ mobile, locationId }, { rejectWithValue }) => {
     try {
+      const token = await fetchFCMToken()
       console.log("ENTERED",{
         customer_mobile_number: mobile,
-        player_id: "token",
+        player_id:token,
         location_id: locationId,
       })
       // const token= await getFCMToken()

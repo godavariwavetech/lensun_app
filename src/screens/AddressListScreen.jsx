@@ -66,6 +66,7 @@ const handleSaveAddress = () => {
   const {addressList, loading, error, selectedAddress} = useSelector(
     state => state.address,
   );
+  console.log(addressList,">>>>>>>>>>>>>>>>>>>>>>>>..lisyyyyyyyyyyyy")
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -188,38 +189,6 @@ const handleSaveAddress = () => {
         </View>
       )}
 
-      <Modal
-        visible={modalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            {/* Drag Indicator */}
-            <View style={styles.dragHandle} />
-
-            {/* Form */}
-            <Text style={styles.modalLabel}>Name</Text>
-            <TextInput style={styles.modalInput} placeholder=""  placeholderTextColor={'black'}/>
-
-            <Text style={styles.modalLabel}>Mobile Number</Text>
-            <TextInput style={styles.modalInput} keyboardType="phone-pad" />
-
-            <Text style={styles.modalLabel}>Full Address</Text>
-            <TextInput
-              style={[styles.modalInput, {height: 90}]}
-              multiline
-              placeholder="House / Flat / Land Mark / Direction Instructions"
-            />
-
-            <TouchableOpacity
-              style={styles.addAddressBtn}
-              onPress={handleSaveAddress}>
-              <Text style={styles.addAddressText}>Add Address</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };

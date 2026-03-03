@@ -445,13 +445,13 @@ const getNextSevenDays = () => {
 
           <View style={styles.qtyBox}>
             <TouchableOpacity
-              onPress={() => dispatch(decrementQuantity(item.id))}
+              onPress={() => dispatch(decrementQuantity(item))}
               style={styles.qtyBtnTouchable}>
               <Text style={styles.qtyBtn}>−</Text>
             </TouchableOpacity>
             <Text style={styles.qty}>{item.quantity}</Text>
             <TouchableOpacity
-              onPress={() => dispatch(incrementQuantity(item.id))}
+              onPress={() => dispatch(incrementQuantity(item))}
               style={styles.qtyBtnTouchable}>
               <Text style={styles.qtyBtn}>+</Text>
             </TouchableOpacity>
@@ -512,7 +512,7 @@ const getNextSevenDays = () => {
         {/* ADD MORE ITEMS */}
         <TouchableOpacity
           onPress={() => {
-            navigation.navigate('Category');
+          navigation.goBack()
           }}
           style={styles.addMore}>
           <Text style={styles.addMoreText}>+ Add more items</Text>
@@ -699,7 +699,7 @@ const getNextSevenDays = () => {
             <View style={styles.leftRow}>
               <Text style={styles.rowLabel}>Items total</Text>
               <View style={styles.savedBadge}>
-                <Text style={styles.savedText}>SAVED ₹ {SavingAmount}</Text>
+                <Text style={styles.savedText}>SAVED ₹ {SavingAmount>0?SavingAmount:'0'}</Text>
               </View>
             </View>
 
@@ -1314,7 +1314,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 20,
     fontWeight: '800',
-  },
+    marginTop:7  },
 
   placeRow: {
     flexDirection: 'row',

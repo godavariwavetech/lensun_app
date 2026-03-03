@@ -80,6 +80,7 @@ export const updateProfile = createAsyncThunk(
             updatedData.customer_image ||
             profileData.profile_image,
         };
+        console.log(mergedData,">>>>>>>>>>>>>>>>>>>>>>>..payload")
 
         return mergedData;
       } else {

@@ -31,10 +31,10 @@ const GREEN = '#1fa24a';
 const GOOGLE_API_KEY = 'AIzaSyByo-9q_FBV47m-yTQilQ4eQaP-lumarXk';
 
 const DEFAULT_REGION = {
-  latitude: 12.98095,
-  longitude: 77.62822,
-  latitudeDelta: 0.01,
-  longitudeDelta: 0.01,
+latitude: 16.9891,
+longitude: 81.7785,
+latitudeDelta: 0.01,
+longitudeDelta: 0.01,
 };
 
 const AddressScreen = () => {
@@ -59,14 +59,27 @@ const AddressScreen = () => {
   const [mobile, setMobile] = useState('');
   const [addressType, setAddressType] = useState('Home');
 
+
+    const {
+      addressList,
+      loading: addressLoading,
+      error: addressError,
+      selectedAddress: reduxSelectedAddress,
+    } = useSelector(state => state.address);
+
   /* ================= REVERSE GEOCODING ================= */
   const fetchAddressFromCoords = async (latitude, longitude) => {
+    console.log(latitude,longitude)
     try {
       const response = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${GOOGLE_API_KEY}`
       );
+      console.log(response,">>>>>>>>>>>>>>>RESPONSEEE,,E")
 
       const data = await response.json();
+      console.log(data,">>>>>>>>>>>>>>>>>>>>>>>>>>>>dataaaaaaaaa")
+      const shortAddress=data?.results[0]?.address_components[4]?.long_name
+      console.log(shortAddress,'???????????????????????????')
 
       if (data.results && data.results.length > 0) {
         const addressResult = data.results[0];
@@ -123,6 +136,7 @@ const AddressScreen = () => {
       latitude: region.latitude,
       longitude: region.longitude,
     });
+    fetchAddressFromCoords(region.latitude, region.longitude);
   };
 
   /* ================= SAVE ADDRESS ================= */
@@ -145,7 +159,7 @@ const AddressScreen = () => {
       customer_longitude: markerPosition.longitude.toString(),
       location_id: locationId,
       customer_id: customerId,
-      city_name: warehouse?.city_name || 'City',
+      // city_name: warehouse?.city_name || 'City',
       location_name: warehouse?.location_name || 'Location',
     };
 
@@ -223,6 +237,8 @@ const AddressScreen = () => {
               <Text style={styles.infoSub}>
                 A detailed address helps our delivery partner reach you easily.
               </Text>
+
+              {/* <View>Recent address</View> */}
 
               <Text style={styles.saveAs}>Save as</Text>
               <View style={styles.saveRow}>

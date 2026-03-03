@@ -25,7 +25,7 @@ import {
   deleteWishlistItem,
   fetchWishlist,
 } from '../../redux/wishlistSlice';
-import { clearCart, selectCartItems } from '../../redux/CartSlice';
+import {clearCart, decrementQuantity, incrementQuantity, selectCartItems} from '../../redux/CartSlice';
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -83,11 +83,10 @@ const ProductDetails = ({route}) => {
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
 
-    const wishlistItems=useSelector(state=>state?.wishlist?.wishlistItems)
-     const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
-     const cartItems = useSelector(selectCartItems);
-    const isWishlisted = !!filterItem;
-  
+  const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
+  const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
+  const cartItems = useSelector(selectCartItems);
+  const isWishlisted = !!filterItem;
 
   /* ================= FETCH ================= */
   useEffect(() => {
@@ -148,7 +147,6 @@ const ProductDetails = ({route}) => {
   }
 
   const handleWish = async () => {
-     
     const wishPayload = {
       customer_id: customerId,
       item_id: Details?.id,
@@ -161,8 +159,13 @@ const ProductDetails = ({route}) => {
     dispatch(fetchWishlist({customer_id: customerId}));
   };
 
+  console.log(cartItems, '>>>>>>>>>>>CART ITES', Details);
 
-  console.log(cartItems,">>>>>>>>>>>CART ITES", Details)
+              const existingCartItem = cartItems.find(
+  item =>
+    item.unique_code === Details?.unique_code &&
+    item.id === selectedVariant?.id
+);
 
   return (
     <View style={styles.container}>
@@ -228,6 +231,9 @@ const ProductDetails = ({route}) => {
                 : null;
 
             const CardWrapper = isSelected ? LinearGradient : View;
+
+
+
 
             return (
               <TouchableOpacity
@@ -332,30 +338,31 @@ const ProductDetails = ({route}) => {
             );
           })}
         </ScrollView>
-       <View style={styles.metaWrapper}>
-  {(() => {
-    const serveValue = Details?.variants?.length
-      ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
-      : Details?.serve ?? Details?.serves;
+        <View style={styles.metaWrapper}>
+          {(() => {
+            const serveValue = Details?.variants?.length
+              ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
+              : Details?.serve ?? Details?.serves;
 
-    if (serveValue && serveValue !== 0) {
-      return (
-        <View style={styles.serveCard}>
-          <View style={styles.iconContainer}>
-            <Image
-              source={require('../../assets/serve.png')}
-              style={styles.serveIcon}
-            />
-          </View>
-          <Text style={styles.serveText}>
-            Serves <Text style={styles.serveHighlight}>{serveValue}</Text>
-          </Text>
+            if (serveValue && serveValue !== 0) {
+              return (
+                <View style={styles.serveCard}>
+                  <View style={styles.iconContainer}>
+                    <Image
+                      source={require('../../assets/serve.png')}
+                      style={styles.serveIcon}
+                    />
+                  </View>
+                  <Text style={styles.serveText}>
+                    Serves{' '}
+                    <Text style={styles.serveHighlight}>{serveValue}</Text>
+                  </Text>
+                </View>
+              );
+            }
+            return null;
+          })()}
         </View>
-      );
-    }
-    return null;
-  })()}
-</View>
 
         {/* DESCRIPTION */}
         <View style={styles.section1}>
@@ -536,7 +543,8 @@ const ProductDetails = ({route}) => {
       </ScrollView>
 
       {/* FLOATING CART */}
-      <FloatingCart />
+      <FloatingCart customeContainerStyle={{bottom:80}} />
+
 
       {/* BOTTOM BAR */}
       <View style={styles.bottomBar}>
@@ -545,64 +553,81 @@ const ProductDetails = ({route}) => {
           <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-        <TouchableOpacity
-          style={styles.cartBtn}
-          onPress={() => {
-            
-              if (
-                cartItems.length == 0 ||
-                cartItems[0].prebookingstatus == Details?.prebookingstatus
-              ){
-            handleAddToCart({
-              id: `${Details?.id}-${selectedVariant?.quantity || Details?.id}`,
-              name: Details?.item_name,
-              image: Details?.images?.[0] || Details?.item_image,
-              price: sellingPrice,
-              selling_price: sellingPrice,
-              actual_price: actualPrice,
-              quantity: 1, // Cart quantity starts at 1
-              variant: selectedQuantity, // Product variant/weight
-              weight: Details?.weight,
-              variants: Details?.variants,
-              category_id: Details?.category_id,
-              sub_category_id: Details?.sub_category_id,
-            })}
-            else {
-                            Alert.alert(
-                              'Failed',
-                              'Do you want to clear the cart and add this item?',
-                              [
-                                {
-                                  text: 'Cancel',
-                                  style: 'cancel',
-                                },
-                                {
-                                  text: 'Clear Cart',
-                                  onPress: () => {
-                                    dispatch(clearCart());
-                                    handleAddToCart({
-              id: `${Details?.id}-${selectedVariant?.quantity || Details?.id}`,
-              name: Details?.item_name,
-              image: Details?.images?.[0] || Details?.item_image,
-              price: sellingPrice,
-              selling_price: sellingPrice,
-              actual_price: actualPrice,
-              quantity: 1, // Cart quantity starts at 1
-              variant: selectedQuantity, // Product variant/weight
-              weight: Details?.weight,
-              variants: Details?.variants,
-              category_id: Details?.category_id,
-              sub_category_id: Details?.sub_category_id,
-            })
-                                  },
-                                },
-                              ],
-                            );
-                          }
-          }}>
-          <Text style={styles.cartText}>Add to cart</Text>
-        </TouchableOpacity>
+      {existingCartItem ? (
+  <View style={styles.qtyContainer}>
+    <TouchableOpacity
+      style={styles.qtyBtn}
+      onPress={() =>
+        dispatch(
+          decrementQuantity( {...selectedVariant,unique_code: Details?.unique_code}),
+        )
+      }>
+      <Text style={styles.qtyText}>-</Text>
+    </TouchableOpacity>
+
+    <Text style={styles.qtyCount}>
+      {existingCartItem.quantity}
+    </Text>
+
+    <TouchableOpacity
+      style={styles.qtyBtn}
+      onPress={() =>
+        dispatch(
+          incrementQuantity({
+          ...selectedVariant,unique_code: Details?.unique_code
+          }),
+        )
+      }>
+      <Text style={styles.qtyText}>+</Text>
+    </TouchableOpacity>
+  </View>
+) : (
+  <TouchableOpacity
+    style={styles.cartBtn}
+    onPress={() => {
+      if (
+        cartItems.length === 0 ||
+        cartItems[0].prebookingstatus === Details?.prebookingstatus
+      ) {
+        handleAddToCart({
+          ...selectedVariant,
+          unique_code: Details.unique_code,
+          product_id: Details.id,
+          variant_id: selectedVariant.id,
+          item_name: Details.item_name,
+          image: Details.images?.[0],
+          prebookingstatus: Details.prebookingstatus,
+        });
+      } else {
+        Alert.alert(
+          'Failed',
+          'Do you want to clear the cart and add this item?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Clear Cart',
+              onPress: () => {
+                dispatch(clearCart());
+                handleAddToCart({
+                  ...selectedVariant,
+                  unique_code: Details.unique_code,
+                  product_id: Details.id,
+                  variant_id: selectedVariant.id,
+                  item_name: Details.item_name,
+                  image: Details.images?.[0],
+                  prebookingstatus: Details.prebookingstatus,
+                });
+              },
+            },
+          ],
+        );
+      }
+    }}>
+    <Text style={styles.cartText}>Add to cart</Text>
+  </TouchableOpacity>
+)}
       </View>
+
     </View>
   );
 };
@@ -652,51 +677,51 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#eee',
   },
- metaWrapper: {
-  marginTop: 16,
-  alignItems: 'flex-start',
-},
+  metaWrapper: {
+    marginTop: 16,
+    alignItems: 'flex-start',
+  },
 
-serveCard: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  backgroundColor: '#FFF5F2',
-  paddingVertical: 10,
-  paddingHorizontal: 14,
-  borderRadius: 12,
-  elevation: 2, // Android shadow
-  shadowColor: '#000', // iOS shadow
-  shadowOpacity: 0.1,
-  shadowRadius: 4,
-  shadowOffset: { width: 0, height: 2 },
-  left: "4%",
-  // right: "50%",
-},
+  serveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF5F2',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    elevation: 2, // Android shadow
+    shadowColor: '#000', // iOS shadow
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 2},
+    left: '4%',
+    // right: "50%",
+  },
 
-iconContainer: {
-  backgroundColor: '#FFE3DB',
-  padding: 6,
-  borderRadius: 8,
-  marginRight: 10,
-},
+  iconContainer: {
+    backgroundColor: '#FFE3DB',
+    padding: 6,
+    borderRadius: 8,
+    marginRight: 10,
+  },
 
-serveIcon: {
-  width: 18,
-  height: 18,
-  tintColor: '#FF6B4A',
-},
+  serveIcon: {
+    width: 18,
+    height: 18,
+    tintColor: '#FF6B4A',
+  },
 
-serveText: {
-  fontSize: 14,
-  color: '#444',
-  fontWeight: '500',
-},
+  serveText: {
+    fontSize: 14,
+    color: '#444',
+    fontWeight: '500',
+  },
 
-serveHighlight: {
-  color: '#FF6B4A',
-  fontWeight: '700',
-  fontSize: 15,
-},
+  serveHighlight: {
+    color: '#FF6B4A',
+    fontWeight: '700',
+    fontSize: 15,
+  },
 
   picker: {height: 60, width: 120, marginLeft: 6, color: '#000'},
   metaText: {marginTop: 4, fontSize: 12},
@@ -938,6 +963,7 @@ serveHighlight: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    height: Platform.OS === 'android' ? 74 : 84,
   },
   bottomPrice: {fontSize: 18, fontWeight: '800'},
   bottomMrp: {fontSize: 12, color: '#777'},
@@ -949,4 +975,28 @@ serveHighlight: {
     borderRadius: 10,
   },
   cartText: {color: '#fff', fontWeight: '700'},
+
+  qtyContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  backgroundColor: '#0C831F',
+  borderRadius: 8,
+  paddingHorizontal: 10,
+},
+
+qtyBtn: {
+  paddingHorizontal: 8,
+},
+
+qtyText: {
+  color: '#fff',
+  fontSize: 18,
+  fontWeight: 'bold',
+},
+
+qtyCount: {
+  color: '#fff',
+  fontSize: 16,
+  marginHorizontal: 10,
+},
 });

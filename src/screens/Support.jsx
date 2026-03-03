@@ -50,7 +50,7 @@ const SupportScreen = () => {
 
   return (
     <LinearGradient
-      colors={['#1CB5E0', '#000851']}
+      colors={['#86e0a7', '#30ad5e']}
       style={styles.container}
     >
       <StatusBar barStyle="light-content" />

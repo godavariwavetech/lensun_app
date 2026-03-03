@@ -25,6 +25,8 @@ const specialTagsSlice = createSlice({
   initialState: {
     trendingOffers: [],
     bestSellers: [],
+          specialTagsData:{},
+
     loading: false,
     error: null,
   },
@@ -40,6 +42,9 @@ const specialTagsSlice = createSlice({
         // console.log(action.payload,"paaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaayyyyyyyyyyyyyyyyyloadddddddddddddddddd")
 
         // ✅ CORRECT KEYS FROM API
+
+          state.specialTagsData=action.payload
+
         state.bestSellers =
           action.payload?.['Best Sellers'] || [];
           // console.log(state.bestSellers,"//////////////////////////////////////")

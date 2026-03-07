@@ -37,7 +37,10 @@ import useAddToCart from '../hooks/useAddToCart';
 import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 import LocationService from '../utils/LocationService';
 import {getBulkOrders} from '../redux/bulkOrderSlice';
-import { responsiveHeight, responsiveWidth } from 'react-native-responsive-dimensions';
+import {
+  responsiveHeight,
+  responsiveWidth,
+} from 'react-native-responsive-dimensions';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -45,6 +48,27 @@ const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 const GREEN = '#16a34a';
 const LIGHT_GREEN = '#e7f6ee';
 const GRAY = '#f6f6f6';
+/* ⭐ RATING HELPER (NEW) */
+const renderStars = rating => {
+  const stars = [];
+  const value = Number(rating || 0);
+  const fullStars = Math.floor(value);
+  const hasHalfStar = value - fullStars >= 0.5;
+
+  for (let i = 0; i < 5; i++) {
+    if (i < fullStars) {
+      stars.push(<Icon key={i} name="star" size={12} color="#FFC107" />);
+    } else if (i === fullStars && hasHalfStar) {
+      stars.push(<Icon key={i} name="star-half" size={12} color="#FFC107" />);
+    } else {
+      stars.push(
+        <Icon key={i} name="star-outline" size={12} color="#FFC107" />,
+      );
+    }
+  }
+
+  return stars;
+};
 
 const Home = () => {
   const {
@@ -82,31 +106,29 @@ const Home = () => {
   const SubCategories = useSelector(state => state?.subCategory?.subCategories);
   const bannerss = useSelector(state => state.banner?.banners);
   const [selectedCategory, setSelectedCategory] = useState();
-const {
-  specialTagsData,
-  loading: specialTagsLoading,
-     trendingOffers,
+  const {
+    specialTagsData,
+    loading: specialTagsLoading,
+    trendingOffers,
     bestSellers,
-} = useSelector(state => state?.specialTags);
+  } = useSelector(state => state?.specialTags);
   const cartItems = useSelector(selectCartItems);
   const cartTotalItems = useSelector(selectCartTotalItems);
   const cartTotalAmount = useSelector(selectCartTotalAmount);
   const locationId = useSelector(state => state?.warehouse?.warehouses);
   const bannerScrollRef = useRef(null);
-const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
 
-const horizontalBanners = bannerss?.filter(
-  item =>
-    item?.banner_type == 0 &&
-    item?.category_id == selectedCategory,
-);
+  const horizontalBanners = bannerss?.filter(
+    item => item?.banner_type == 0 && item?.category_id == selectedCategory,
+  );
   // console.log(locationId,'------------idddd-----------------------')
 
   // to get location latidude and longitude
 
   // console.log(specialTagsData,">>>>>>>>>>>>>>>>>>specialTagsData")
 
-  console.log(cartItems,">>>>>>>>>>>>>>>>>>>>>>cartItems")
+  console.log(cartItems, '>>>>>>>>>>>>>>>>>>>>>>cartItems');
 
   const locateMe = async () => {
     try {
@@ -176,33 +198,30 @@ const horizontalBanners = bannerss?.filter(
     }
   };
 
+  useEffect(() => {
+    const filteredBanners = bannerss?.filter(
+      item => item?.banner_type == 0 && item?.category_id == selectedCategory,
+    );
 
-useEffect(() => {
-  const filteredBanners = bannerss?.filter(
-    item =>
-      item?.banner_type == 0 &&
-      item?.category_id == selectedCategory,
-  );
+    if (!filteredBanners || filteredBanners.length === 0) return;
 
-  if (!filteredBanners || filteredBanners.length === 0) return;
+    const interval = setInterval(() => {
+      let nextIndex = currentBannerIndex + 1;
 
-  const interval = setInterval(() => {
-    let nextIndex = currentBannerIndex + 1;
+      if (nextIndex >= filteredBanners.length) {
+        nextIndex = 0;
+      }
 
-    if (nextIndex >= filteredBanners.length) {
-      nextIndex = 0;
-    }
+      bannerScrollRef.current?.scrollTo({
+        x: nextIndex * SCREEN_WIDTH, // 🔥 corrected
+        animated: true,
+      });
 
-    bannerScrollRef.current?.scrollTo({
-      x: nextIndex * SCREEN_WIDTH,   // 🔥 corrected
-      animated: true,
-    });
+      setCurrentBannerIndex(nextIndex);
+    }, 3000);
 
-    setCurrentBannerIndex(nextIndex);
-  }, 3000);
-
-  return () => clearInterval(interval);
-}, [currentBannerIndex, bannerss, selectedCategory]);
+    return () => clearInterval(interval);
+  }, [currentBannerIndex, bannerss, selectedCategory]);
   return (
     <View style={styles.container}>
       <StatusBar backgroundColor={'transparent'} translucent />
@@ -229,18 +248,12 @@ useEffect(() => {
                   onPress={() => navigation.navigate('AddressList')}>
                   <Text style={styles.deliverText}>
                     Deliver to{' '}
-                    <Text 
-                    numberOfLines={1}
-                    
-                    style={{fontWeight: '700'}}>
+                    <Text numberOfLines={1} style={{fontWeight: '700'}}>
                       {reduxSelectedAddress?.address_type}
                     </Text>{' '}
                     ▼
                   </Text>
-                  <Text
-                  numberOfLines={1}
-                  style={styles.address}>
-                    
+                  <Text numberOfLines={1} style={styles.address}>
                     {reduxSelectedAddress?.full_address}
                   </Text>
                 </TouchableOpacity>
@@ -358,88 +371,84 @@ useEffect(() => {
         </TouchableOpacity>
 
         {/* banner */}
-{/* ================= BANNER SECTION ================= */}
+        {/* ================= BANNER SECTION ================= */}
 
-{(() => {
-  const horizontalBanners =
-    bannerss?.filter(
-      item =>
-        item?.banner_type == 0 &&
-        item?.category_id == selectedCategory,
-    ) || [];
+        {(() => {
+          const horizontalBanners =
+            bannerss?.filter(
+              item =>
+                item?.banner_type == 0 && item?.category_id == selectedCategory,
+            ) || [];
 
-  if (horizontalBanners.length === 0) return null;
+          if (horizontalBanners.length === 0) return null;
 
-  return (
-    <>
-      <ScrollView
-        ref={bannerScrollRef}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        showsHorizontalScrollIndicator={false}
-        style={{ width: SCREEN_WIDTH }}
-        contentContainerStyle={{ paddingHorizontal: 0 }}
-        onMomentumScrollEnd={event => {
-          const index = Math.round(
-            event.nativeEvent.contentOffset.x / SCREEN_WIDTH,
+          return (
+            <>
+              <ScrollView
+                ref={bannerScrollRef}
+                horizontal
+                pagingEnabled
+                bounces={false}
+                showsHorizontalScrollIndicator={false}
+                style={{width: SCREEN_WIDTH}}
+                contentContainerStyle={{paddingHorizontal: 0}}
+                onMomentumScrollEnd={event => {
+                  const index = Math.round(
+                    event.nativeEvent.contentOffset.x / SCREEN_WIDTH,
+                  );
+                  setCurrentBannerIndex(index);
+                }}>
+                {horizontalBanners.map((item, index) => (
+                  <View
+                    key={item?.id || index}
+                    style={{
+                      width: SCREEN_WIDTH,
+                      paddingHorizontal: 16, // side spacing
+                    }}>
+                    <TouchableOpacity
+                      activeOpacity={0.9}
+                      onPress={() => {
+                        if (
+                          item?.product_assign == 1 &&
+                          item?.item_id &&
+                          item?.item_id != 0
+                        ) {
+                          navigation.navigate('products', {
+                            item_id: item?.item_id,
+                            category_id: item?.category_id,
+                            ...item,
+                          });
+                        }
+                      }}>
+                      <FastImage
+                        source={{uri: item?.banner_image}}
+                        resizeMode={FastImage.resizeMode.contain}
+                        style={{
+                          width: SCREEN_WIDTH - 32,
+                          height: SCREEN_HEIGHT * 0.25,
+                          borderRadius: 12,
+                        }}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </ScrollView>
+
+              {/* ===== Pagination Dots ===== */}
+              <View style={styles.paginationContainer}>
+                {horizontalBanners.map((_, index) => (
+                  <View
+                    key={index}
+                    style={[
+                      styles.dot,
+                      currentBannerIndex === index && styles.activeDot,
+                    ]}
+                  />
+                ))}
+              </View>
+            </>
           );
-          setCurrentBannerIndex(index);
-        }}
-      >
-        {horizontalBanners.map((item, index) => (
-          <View
-            key={item?.id || index}
-            style={{
-              width: SCREEN_WIDTH,
-              paddingHorizontal: 16, // side spacing
-            }}
-          >
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={() => {
-                if (
-                  item?.product_assign == 1 &&
-                  item?.item_id &&
-                  item?.item_id != 0
-                ) {
-                  navigation.navigate('products', {
-                    item_id: item?.item_id,
-                    category_id: item?.category_id,
-                    ...item,
-                  });
-                }
-              }}
-            >
-              <FastImage
-                source={{ uri: item?.banner_image }}
-                resizeMode={FastImage.resizeMode.contain}
-                style={{
-                  width: SCREEN_WIDTH - 32,
-                  height: SCREEN_HEIGHT * 0.25,
-                  borderRadius: 12,
-                }}
-              />
-            </TouchableOpacity>
-          </View>
-        ))}
-      </ScrollView>
-
-      {/* ===== Pagination Dots ===== */}
-      <View style={styles.paginationContainer}>
-        {horizontalBanners.map((_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.dot,
-              currentBannerIndex === index && styles.activeDot,
-            ]}
-          />
-        ))}
-      </View>
-    </>
-  );
-})()}
+        })()}
 
         {/* 🔶 Categories */}
         <View style={styles.sectionWrapper}>
@@ -461,7 +470,7 @@ useEffect(() => {
                   }}>
                   <View
                     style={{
-                      backgroundColor: '#EDFFEA',
+                      backgroundColor: '#FFF9F3',
                       borderRadius: 20,
                       width: '100%', // Full width of card
                       aspectRatio: 1, // Maintain square aspect ratio
@@ -483,211 +492,224 @@ useEffect(() => {
           )}
         </View>
 
-        <View style={{paddingBottom:responsiveHeight(7)}}>
+        <View style={{paddingBottom: responsiveHeight(7)}}>
+          {specialTagsLoading ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <SkeletonLoader type="productCard" count={3} />
+            </ScrollView>
+          ) : (
+            Object.entries(specialTagsData || {}).map(
+              ([sectionTitle, products]) => {
+                if (!products || products.length === 0) return null;
 
+                return (
+                  <View style={styles.sectionWrapper} key={sectionTitle}>
+                    <Text style={styles.sectionTitle}>{sectionTitle}</Text>
 
-{specialTagsLoading ? (
-  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-    <SkeletonLoader type="productCard" count={3} />
-  </ScrollView>
-) : (
-  Object.entries(specialTagsData || {}).map(([sectionTitle, products]) => {
-    if (!products || products.length === 0) return null;
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}>
+                      {products.map((item, index) => {
+                        const isInCart = cartItems.filter(
+                          cartItem => cartItem.id === item.id,
+                        );
 
-    return (
-      
-      <View style={styles.sectionWrapper} key={sectionTitle}>
-        <Text style={styles.sectionTitle}>{sectionTitle}</Text>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {products.map((item, index) => {
-            const isInCart = cartItems.filter(
-              cartItem => cartItem.id === item.id,
-            );
-
-            return (
-              <TouchableOpacity
-                key={index}
-                activeOpacity={0.9}
-                onPress={() =>
-                  navigation.navigate('productDetails', {
-                    UniqueCode: item.unique_code,
-                    category_id: item.category_id,
-                    subCategory: item.sub_category_id,
-                  })
-                }>
-                <View style={styles.trendingCard}>
-                  <View>
-                    {/* DISCOUNT */}
-                    {Number(item.discount_percentage) > 0 && (
-                      <View style={styles.discountBadge}>
-                        <Text style={styles.discountText}>
-                          ↓ {item.discount_percentage}%
-                        </Text>
-                      </View>
-                    )}
-
-
-                    {/* IMAGE */}
-                    <Image
-                      source={{uri: item.item_image}}
-                      style={styles.trendingImage}
-                    />
-                    {item?.prebookingstatus == 1 && (
-                                  <View style={styles.preBooking}>
-                                    <Text style={styles.preBookingText}>Pre Booking</Text>
+                        return (
+                          <TouchableOpacity
+                            key={index}
+                            activeOpacity={0.9}
+                            onPress={() =>
+                              navigation.push('productDetails', {
+                                UniqueCode: item.unique_code,
+                                category_id: item.category_id,
+                                subCategory: item.sub_category_id,
+                              })
+                            }>
+                            <View style={styles.trendingCard}>
+                              <View>
+                                {/* DISCOUNT */}
+                                {Number(item.discount_percentage) > 0 && (
+                                  <View style={styles.discountBadge}>
+                                    <Text style={styles.discountText}>
+                                      ↓ {item.discount_percentage}%
+                                    </Text>
                                   </View>
                                 )}
-                    
 
-                    {/* RATING */}
-                    {Number(item.product_rating) > 0 && (
-                      <View style={styles.ratingBadge}>
-                        <Text style={styles.ratingValue}>
-                          {item.product_rating} ★
-                        </Text>
-                      </View>
-                    )}
+                                {/* IMAGE */}
+                                <Image
+                                  source={{uri: item.item_image}}
+                                  style={styles.trendingImage}
+                                />
+                                {item?.prebookingstatus == 1 && (
+                                  <View style={styles.preBooking}>
+                                    <Text style={styles.preBookingText}>
+                                      Pre Booking
+                                    </Text>
+                                  </View>
+                                )}
 
-                    {/* ADD / QTY */}
-                    {isInCart?.length === 0 ? (
-                      <TouchableOpacity
-                        style={styles.plusBtn}
+                                {/* RATING
+                                {Number(item.product_rating) > 0 && (
+                                  <View style={styles.ratingBadge}>
+                                    <Text style={styles.ratingValue}>
+                                      {item.product_rating} ★
+                                    </Text>
+                                  </View>
+                                )} */}
 
+                                {/* ADD / QTY */}
+                                {isInCart?.length === 0 ? (
+                                  <TouchableOpacity
+                                    style={styles.plusBtn}
+                                    onPress={e => {
+                                      e.stopPropagation();
+                                      if (
+                                        cartItems.length === 0 ||
+                                        cartItems[0].prebookingstatus ===
+                                          item?.prebookingstatus
+                                      ) {
+                                        handleAddToCart({
+                                          ...item,
+                                          id: item.id,
+                                          name: item.item_name,
+                                          image: item.item_image,
+                                          price: item.selling_price,
+                                        });
+                                      } else {
+                                        Alert.alert(
+                                          'Failed',
+                                          'Do you want to clear the cart and add this item?',
+                                          [
+                                            {text: 'Cancel', style: 'cancel'},
+                                            {
+                                              text: 'Clear Cart',
+                                              onPress: () => {
+                                                dispatch(clearCart());
+                                                handleAddToCart({
+                                                  ...item,
+                                                  id: item.id,
+                                                  name: item.item_name,
+                                                  image: item.item_image,
+                                                  price: item.selling_price,
+                                                });
+                                              },
+                                            },
+                                          ],
+                                        );
+                                      }
+                                    }}
 
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          if (
-                                cartItems.length === 0 ||
-                                cartItems[0].prebookingstatus === item?.prebookingstatus
-                              ) {
-                          handleAddToCart({
-                            ...item,
-                            id: item.id,
-                            name: item.item_name,
-                            image: item.item_image,
-                            price: item.selling_price,
-                          });
-                              } else {
-                                Alert.alert(
-                                  'Failed',
-                                  'Do you want to clear the cart and add this item?',
-                                  [
-                                    { text: 'Cancel', style: 'cancel' },
-                                    {
-                                      text: 'Clear Cart',
-                                      onPress: () => {
-                                        dispatch(clearCart());
-                          handleAddToCart({
-                            ...item,
-                            id: item.id,
-                            name: item.item_name,
-                            image: item.item_image,
-                            price: item.selling_price,
-                          });
-                                      },
-                                    },
-                                  ],
-                                );
-                              }
-                            }}
+                                    //                   onPress={e => {
+                                    //                         if (
+                                    //   cartItems.length === 0 ||
+                                    //   cartItems[0].prebookingstatus === item?.prebookingstatus
+                                    // ){}
+                                    //                     e.stopPropagation();
+                                    //                     handleAddToCart({
+                                    //                       ...item,
+                                    //                       id: item.id,
+                                    //                       name: item.item_name,
+                                    //                       image: item.item_image,
+                                    //                       price: item.selling_price,
+                                    //                     });
+                                    //                   }}
+                                  >
+                                    <Text style={styles.plusText}>Add</Text>
+                                  </TouchableOpacity>
+                                ) : (
+                                  <View style={styles.qtyBox}>
+                                    <TouchableOpacity
+                                      onPress={() =>
+                                        dispatch(decrementQuantity(item))
+                                      }
+                                      style={styles.qtyBtnTouchable}>
+                                      <Text style={styles.qtyBtn}>−</Text>
+                                    </TouchableOpacity>
 
-      //                   onPress={e => {
-      //                         if (
-      //   cartItems.length === 0 ||
-      //   cartItems[0].prebookingstatus === item?.prebookingstatus
-      // ){}
-      //                     e.stopPropagation();
-      //                     handleAddToCart({
-      //                       ...item,
-      //                       id: item.id,
-      //                       name: item.item_name,
-      //                       image: item.item_image,
-      //                       price: item.selling_price,
-      //                     });
-      //                   }}
-                        >
-                        <Text style={styles.plusText}>+</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.qtyBox}>
-                        <TouchableOpacity
-                          onPress={() =>
-                            dispatch(decrementQuantity(item))
-                          }
-                          style={styles.qtyBtnTouchable}>
-                          <Text style={styles.qtyBtn}>−</Text>
-                        </TouchableOpacity>
+                                    <Text style={styles.qty}>
+                                      {isInCart[0]?.quantity}
+                                    </Text>
 
-                        <Text style={styles.qty}>
-                          {isInCart[0]?.quantity}
-                        </Text>
+                                    <TouchableOpacity
+                                      onPress={() =>
+                                        dispatch(incrementQuantity(item))
+                                      }
+                                      style={styles.qtyBtnTouchable}>
+                                      <Text style={styles.qtyBtn}>+</Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                )}
+                              </View>
 
-                        <TouchableOpacity
-                          onPress={() =>
-                            dispatch(incrementQuantity(item))
-                          }
-                          style={styles.qtyBtnTouchable}>
-                          <Text style={styles.qtyBtn}>+</Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
+                              {/* WEIGHT */}
+                              <View style={styles.weightRow}>
+                                <Image
+                                  source={
+                                    item.filter_two == 1
+                                      ? require('../assets/nv.png')
+                                      : require('../assets/veg.png')
+                                  }
+                                  style={styles.weightDot}
+                                />
+
+                                <Text style={styles.weightText}>
+                                  {item.quantity}
+                                </Text>
+                              </View>
+
+                              {/* NAME */}
+                              <Text
+                                numberOfLines={1}
+                                style={styles.trendingName}>
+                                {item.item_name}
+                              </Text>
+                              {/* ⭐ RATING (FIXED) */}
+                              <View style={styles.ratingBadge}>
+                                {renderStars(item.product_rating)}
+                                <Text style={styles.ratingValue}>
+                                  ({item.product_rating || 0})
+                                </Text>
+                              </View>
+                              {/* OFFER */}
+                              <Text style={styles.offerText}>
+                                {item.discount_percentage || 0}% OFF
+                              </Text>
+
+                              {/* PRICE */}
+                              {/* <View style={styles.priceRow}>
+                                <View style={styles.pricePill}>
+                                  <Text style={styles.price}>
+                                    ₹{item.selling_price}
+                                  </Text>
+                                </View>
+                                {Number(item.actual_price) > 0 && (
+                                  <Text style={styles.mrp}>
+                                    ₹{item.actual_price}
+                                  </Text>
+                                )}
+                              </View> */}
+
+                               {/* PRICE */}
+                                        <View style={styles.priceRow}>
+                                          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
+                                          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
+                                        </View>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
                   </View>
-
-                  {/* WEIGHT */}
-                  <View style={styles.weightRow}>
-                      
-                    <Image
-                      source={
-                        item.filter_two == 1
-                          ? require('../assets/nv.png')
-                          : require('../assets/veg.png')
-                      }
-                      style={styles.weightDot}
-                    />
-                   
-                    <Text style={styles.weightText}>
-                      {item.quantity}
-                    </Text>
-                  </View>
-
-                  {/* NAME */}
-                  <Text numberOfLines={1} style={styles.trendingName}>
-                    {item.item_name}
-                  </Text>
-
-                  {/* PRICE */}
-                  <View style={styles.priceRow}>
-                    <View style={styles.pricePill}>
-                      <Text style={styles.price}>
-                        ₹{item.selling_price}
-                      </Text>
-                    </View>
-                    {Number(item.actual_price) > 0 && (
-                      <Text style={styles.mrp}>
-                        ₹{item.actual_price}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-    );
-  })
-)}
-
+                );
+              },
+            )
+          )}
         </View>
-
       </ScrollView>
       {/* 🔶 Floating Cart */}
 
-
-          {/* 🔶 Dynamic Special Tags Sections */}
-
-
+      {/* 🔶 Dynamic Special Tags Sections */}
 
       <FloatingCart />
     </View>
@@ -715,7 +737,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     top: SCREEN_HEIGHT * 0.03, // Responsive top position
     zIndex: 1,
-    left:SCREEN_WIDTH* 0.03 
+    left: SCREEN_WIDTH * 0.03,
     // padding: SCREEN_WIDTH * 0.05, // Responsive padding
   },
   deliverText: {
@@ -725,7 +747,7 @@ const styles = StyleSheet.create({
   address: {
     color: '#141212',
     fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
-    width:responsiveWidth(40)
+    width: responsiveWidth(40),
   },
 
   tabs: {
@@ -746,24 +768,30 @@ const styles = StyleSheet.create({
   categories: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between', // Layout fix: Space between items for 3 per row
+    justifyContent: 'flex-start', // Layout fix: Space between items for 3 per row
     padding: SCREEN_WIDTH * 0.025, // Responsive padding
     // paddingHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Add horizontal padding
+    gap: 4,
   },
   categoryCard: {
-    width: '31%', // Layout fix: 31% width for 3 items per row (accounts for gaps)
+    width: '24%', // Layout fix: 31% width for 3 items per row (accounts for gaps)
     borderRadius: 16,
     alignItems: 'center',
     // padding: SCREEN_WIDTH * 0.02, // Layout fix: Responsive padding
     marginBottom: 12,
   },
   categoryImg: {
-    width: SCREEN_WIDTH * 0.25, // Responsive width
-    height: SCREEN_WIDTH * 0.25 * 0.7, // Responsive height (maintaining aspect ratio)
+    width: SCREEN_WIDTH * 0.3, // Responsive width
+    height: SCREEN_WIDTH * 0.3 * 0.7, // Responsive height (maintaining aspect ratio)
     resizeMode: 'contain', // Fixed resizeMode
     alignSelf: 'center',
   },
-  categoryText: {fontSize: 12, textAlign: 'center', marginTop: 6},
+  categoryText: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 6,
+    fontWeight: 700,
+  },
 
   price: {fontSize: 16, fontWeight: '700'},
 
@@ -838,37 +866,37 @@ const styles = StyleSheet.create({
     marginHorizontal: SCREEN_WIDTH * 0.04, // Responsive margin
     marginBottom: 12,
   },
+  
 
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFE51F',
-    borderRadius: 8,
-    width: 'auto',
-    marginTop: 15,
-    justifyContent: 'center',
-  },
-
-  price: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#000',
-  },
-
-  mrp: {
-    fontSize: 14,
-    color: '#000',
-    // marginLeft: 8,
+  priceRow: {flexDirection: 'row', alignItems: 'center', marginTop: 4},
+  productPrice: {fontSize: 16, fontWeight: '800'},
+  actualPrice: {
+    fontSize: 12,
+    marginLeft: 6,
     textDecorationLine: 'line-through',
-    backgroundColor: '#ffff',
-    borderRadius: 6,
-    width: 'auto',
-    padding: 3,
-    fontWeight: '700',
-    justifyContent: 'center',
-    alignContent: 'center',
-    alignItems: 'centre',
+    color: '#000',
   },
+
+  // price: {
+  //   fontSize: 18,
+  //   fontWeight: '700',
+  //   color: '#000',
+  // },
+
+  // mrp: {
+  //   fontSize: 14,
+  //   color: '#000',
+  //   // marginLeft: 8,
+  //   textDecorationLine: 'line-through',
+  //   backgroundColor: '#ffff',
+  //   borderRadius: 6,
+  //   width: 'auto',
+  //   padding: 3,
+  //   fontWeight: '700',
+  //   justifyContent: 'center',
+  //   alignContent: 'center',
+  //   alignItems: 'centre',
+  // },
 
   categoryBar: {
     flexDirection: 'row',
@@ -907,11 +935,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   trendingCard: {
-    width: SCREEN_WIDTH * 0.45, // Responsive width (45% of screen)
+    width: SCREEN_WIDTH * 0.05, // Responsive width (45% of screen)
     padding: 12,
-    marginRight: 16,
-    marginLeft: 10,
-    minWidth: 150, // Minimum width for very small screens
+    marginRight: 10,
+    marginLeft: 5,
+    minWidth: 130, // Minimum width for very small screens
   },
 
   discountBadge: {
@@ -919,8 +947,8 @@ const styles = StyleSheet.create({
     top: -12,
     left: -10,
     backgroundColor: '#16A34A',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    // paddingHorizontal: 10,
+    // paddingVertical: 4,
     // borderRadius: 10,
     borderTopLeftRadius: 8,
     borderBottomRightRadius: 8,
@@ -935,8 +963,8 @@ const styles = StyleSheet.create({
   },
 
   trendingImage: {
-    width: SCREEN_WIDTH * 0.45, // Responsive width
-    height: SCREEN_WIDTH * 0.42, // Responsive height based on card width
+    width: SCREEN_WIDTH * 0.25, // Responsive width
+    height: SCREEN_WIDTH * 0.35, // Responsive height based on card width
     borderRadius: 24,
     marginTop: -13,
     marginLeft: -9,
@@ -947,71 +975,86 @@ const styles = StyleSheet.create({
   },
 
   ratingBadge: {
-    position: 'absolute',
-    // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
-    // left: -SCREEN_WIDTH * 0.025,
-    // top: SCREEN_WIDTH * 0.313, // Responsive top position
+    // position: 'absolute',
+    // // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
+    // // left: -SCREEN_WIDTH * 0.025,
+    // // top: SCREEN_WIDTH * 0.313, // Responsive top position
 
-    backgroundColor: '#ffff',
-    elevation: 3,
-    width: SCREEN_WIDTH * 0.11, // Responsive width
-    height: 26,
-    borderTopRightRadius: 8,
-    borderBottomLeftRadius: 8,
-    color: '#0000',
+    // backgroundColor: '#ffff',
+    // elevation: 3,
+    // // width: SCREEN_WIDTH * 0.11, // Responsive width
+    // height: 26,
+    // borderTopRightRadius: 8,
+    // borderBottomLeftRadius: 8,
+    // color: '#0000',
+    // alignItems: 'center',
+    // justifyContent: 'center',
+    // border: '#0000',
+    // shadowColor: '#000',
+    // borderWidth: 1,
+    // minWidth: 41, // Minimum width
+    // bottom: 0,
+    // left: -9,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    border: '#0000',
-    shadowColor: '#000',
-    borderWidth: 1,
-    minWidth: 41, // Minimum width
-    bottom:0,
-    left:-9,
   },
 
   ratingValue: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#111',
-    // padding: 5,
+    fontSize: 11,
+    marginLeft: 4,
+    color: '#666',
   },
+
+  // plusBtn: {
+  //   position: 'absolute',
+  //   // top: SCREEN_WIDTH * 0.285, // Responsive top position
+  //   // Responsive top position
+  //   // right: SCREEN_WIDTH * 0.010, // Responsive right position
+  //   // left: SCREEN_WIDTH * 0.29,
+  //   // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
+  //   // width: SCREEN_WIDTH * 0.1, // Responsive width
+  //   // height: SCREEN_WIDTH * 0.09, // Responsive height (square)
+  //   borderRadius: 10,
+  //   backgroundColor: '#fff',
+  //   alignItems: 'center',
+  //   justifyContent: 'center',
+  //   borderColor: '#178F06',
+  //   shadowColor: '#000',
+  //   borderWidth: 1,
+  //   elevation: 4,
+  //   // minWidth: 36, // Minimum width
+  //   // minHeight: 36, // Minimum height
+  //   aspectRatio: 1, // Maintain square shape
+  //   bottom: 0,
+  //   right: 0,
+  // },
+
+  // plusText: {
+  //   color: '#178F06',
+  //   fontSize: 22,
+  //   fontWeight: '800',
+  // },
 
   plusBtn: {
     position: 'absolute',
-    // top: SCREEN_WIDTH * 0.285, // Responsive top position
-    // Responsive top position
-    // right: SCREEN_WIDTH * 0.010, // Responsive right position
-    // left: SCREEN_WIDTH * 0.29,
-    // bottom: SCREEN_WIDTH * 0.756, // Responsive bottom position
-    width: SCREEN_WIDTH * 0.1, // Responsive width
-    height: SCREEN_WIDTH * 0.09, // Responsive height (square)
+    // top: 92,
+    bottom: 0,
+    right: -20,
+    borderWidth: 1.5,
+    borderColor: '#22C55E',
     borderRadius: 10,
+    // paddingHorizontal: 16,
+    // paddingVertical: 6,
+    padding: 6,
     backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderColor: '#178F06',
-    shadowColor: '#000',
-    borderWidth: 1,
-    elevation: 4,
-    minWidth: 36, // Minimum width
-    minHeight: 36, // Minimum height
-    aspectRatio: 1, // Maintain square shape
-    bottom:0,
-    right:0,
   },
-
-  plusText: {
-    color: '#178F06',
-    fontSize: 22,
-    fontWeight: '800',
-  },
-
+  plusText: {color: '#000', fontWeight: '700'},
   weightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 1,
+    // gap: 2,
   },
-
   weightDot: {
     width: 18,
     height: 18,
@@ -1025,7 +1068,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 10,
   },
-  
+  offerText: {fontSize: 12, fontWeight: '700', color: '#3B82F6'},
+
+
   preBooking: {
     position: 'absolute',
     backgroundColor: '#B91C1C',
@@ -1033,17 +1078,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderTopRightRadius: 8,
     borderBottomLeftRadius: 8,
-    right:0,
-    top:-12
-    
+    right: -20,
+    top: -12,
   },
 
   preBookingText: {color: '#fff', fontSize: 12},
 
   trendingName: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 8,
+    fontSize: 13,
+    fontWeight: '600',
+    marginVertical: 6,
   },
 
   pricePill: {
@@ -1060,13 +1104,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
     alignItems: 'center',
     justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
-    height: 30,
-    minWidth: 90, // Layout fix: Minimum width
+    width: SCREEN_WIDTH * 0.13, // Layout fix: Responsive width
+    height: 25,
+    minWidth: 80, // Layout fix: Minimum width
     paddingHorizontal: 4, // Layout fix: Add padding
     position: 'absolute',
     bottom: 0,
-    right: 0,
+    right: -20,
     // top: -25,
     // left: 150,
   },
@@ -1080,7 +1124,7 @@ const styles = StyleSheet.create({
   },
   qtyBtn: {
     color: '#fff',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
+    // fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
     fontWeight: '700',
     lineHeight: 18,
   },
@@ -1088,27 +1132,27 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    // marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
     minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
     textAlign: 'center',
   },
   paginationContainer: {
-  flexDirection: 'row',
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginTop: 8,
-},
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 8,
+  },
 
-dot: {
-  width: 8,
-  height: 8,
-  borderRadius: 4,
-  backgroundColor: '#D3D3D3',
-  marginHorizontal: 4,
-},
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#D3D3D3',
+    marginHorizontal: 4,
+  },
 
-activeDot: {
-  width: 18,
-  backgroundColor: '#000', // your GREEN
-},
+  activeDot: {
+    width: 18,
+    backgroundColor: '#000', // your GREEN
+  },
 });

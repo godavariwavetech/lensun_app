@@ -35,6 +35,8 @@ import VersionCheck from 'react-native-version-check';
 import { Linking } from 'react-native';
 import CustomModal from './src/components/CustomModal';
 import SupportScreen from './src/screens/Support';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import MainNavigation from './src/navigation/MainNavigation';
 
 
 const Stack = createNativeStackNavigator();
@@ -82,49 +84,11 @@ const checkForUpdate = async () => {
 
 
   return (
-    <Provider store={store}>
+      <SafeAreaProvider>
+    <Provider  store={store}>
+      <View style={{flex:1}}>
       <PersistGate loading={null} persistor={persistorStore}>
-        <NavigationContainer>
-      
-      <Stack.Navigator
-        initialRouteName="Splash"
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: '#FFFFFF' }, // prevents dark bleed
-        }}
-      >
-        <Stack.Screen name="Splash" component={Splash} />
-        <Stack.Screen name="BottomTabs" component={BottomTabs} />
-
-        <Stack.Screen name="Page" component={Page} />
-        <Stack.Screen name="Page2" component={Page2} />
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Otp" component={Otp} />
-        <Stack.Screen name="HomeScreen" component={HomeScreen} />
-
-        <Stack.Screen name="Home" component={Home} />
-        <Stack.Screen name="Search" component={Search} />
-       
-        <Stack.Screen name="SubCategories" component={SubCategories} />
-        <Stack.Screen name="products" component={ProductsScreen} />
-        <Stack.Screen name="productDetails" component={ProductDetails} />
-        <Stack.Screen name="Category" component={Categories} />
-        <Stack.Screen name="Address" component={AddressScreen} />
-        <Stack.Screen name="AddressList" component={AddressListScreen} />
-        <Stack.Screen name="orderPlaced" component={OrderPlacedScreen} />
-        <Stack.Screen name="Myorders" component={MyOrderScreen} />
-        <Stack.Screen name="OrderDetails" component={OrderDetails} />
-        <Stack.Screen name='trackOrder' component={TrackOrder}/>
-        <Stack.Screen name='CartScreen' component={CartScreen}/>
-        <Stack.Screen name='CouponScreen' component={CouponScreen}/>
-        <Stack.Screen name='ProfileScreen' component={ProfileScreen}/> 
-        <Stack.Screen name='WishList' component={Wishlist}/> 
-        <Stack.Screen name='savedList' component={SavedListScreen}/> 
-        <Stack.Screen name='support' component={SupportScreen}/> 
-        
-
-      </Stack.Navigator>
-        </NavigationContainer>
+       <MainNavigation  />
         <Toast
           config={{
             success: ({text1, text2}) => (
@@ -184,7 +148,10 @@ const checkForUpdate = async () => {
               onConfirm={handleUpdate}
               cancelText=''
             />
+
+            </View>
     </Provider>
+            </SafeAreaProvider>
   );
 };
 export default App;

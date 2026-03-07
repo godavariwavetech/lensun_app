@@ -26,6 +26,9 @@ const OrderDetails = ({route}) => {
   const navigation = useNavigation();
 
   const details = useSelector(state => state?.orderDetails?.items || []);
+  // const product_rating=details.map((item)=>item.product_rating)
+  // console.log(itemId,"????????????????????????????????????? ")
+  console.log(details, '>>>>>>>>>>>>>>>>>>>>>>>>>>Detaisl');
   const productRatingState = useSelector(state => state.productRating);
   const orderRatingState = useSelector(state => state.orderRating);
 
@@ -55,7 +58,11 @@ const OrderDetails = ({route}) => {
   useEffect(() => {
     if (productRatingState.success) {
       Alert.alert('Product rating submitted successfully');
+
       dispatch(resetProductRating());
+
+      // 🔥 reload order details to get updated rating
+      dispatch(fetchOrderDetails({order_id: UniqueId}));
     }
   }, [productRatingState.success]);
 
@@ -89,7 +96,8 @@ const OrderDetails = ({route}) => {
 
       {/* Product List */}
       {details.map(item => {
-        const selectedRating = productRatings[item.id] || 0;
+        const selectedRating =
+          productRatings[item.id] || item.product_rating ;
 
         return (
           <View key={item.id} style={styles.productCard}>
@@ -140,16 +148,23 @@ const OrderDetails = ({route}) => {
                   Alert.alert('Please select rating');
                   return;
                 }
+                const payload = {
+                  id: item.id,
+                  product_rating: selectedRating,
+                  item_id: item?.item_id,
+                };
 
-                dispatch(
-                  submitProductRating({
-                    id: item.id,
-                    product_rating: selectedRating,
-                    product_comment: '',
-                  }),
-                );
+                dispatch(submitProductRating(payload));
+                console.log(payload, '....>>>>>>>>>>>>>>>>>>>>>>>>>>');
               }}>
-              <Text style={{color: GREEN, fontWeight: '600'}}>
+              <Text
+                style={{
+                  color: GREEN,
+                  fontWeight: '600',
+                  justifyContent: 'center',
+                  marginLeft: 50,
+                  marginRight: 50,
+                }}>
                 Submit Product Rating
               </Text>
             </TouchableOpacity>
@@ -208,7 +223,6 @@ const OrderDetails = ({route}) => {
 };
 
 export default OrderDetails;
-
 
 const styles = StyleSheet.create({
   container: {

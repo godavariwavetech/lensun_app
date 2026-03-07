@@ -159,7 +159,7 @@ const AddressScreen = () => {
       customer_longitude: markerPosition.longitude.toString(),
       location_id: locationId,
       customer_id: customerId,
-      // city_name: warehouse?.city_name || 'City',
+      // city_name: warehouse?.city_name || 'City',z
       location_name: warehouse?.location_name || 'Location',
     };
 

@@ -465,7 +465,7 @@ const ProductDetails = ({route}) => {
                         key={i.unique_code}
                         activeOpacity={0.9}
                         onPress={() =>
-                          navigation.navigate('productDetails', {
+                          navigation.push('productDetails', {
                             UniqueCode: i.unique_code,
                             categoryId: i.category_id,
                             subCategoryId: i.sub_category_id,

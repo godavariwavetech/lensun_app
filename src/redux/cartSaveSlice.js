@@ -64,6 +64,7 @@ export const removeCartItem = createAsyncThunk(
         '/public_app/removecartitem',
         { id }
       );
+      console.log(">>>>>>>>>>>>>>>>>>>M<M<M<M<M<M<",response)
       return { data: response.data, id }; // return id for local removal
     } catch (error) {
       return rejectWithValue(
@@ -139,6 +140,7 @@ const cartSaveSlice = createSlice({
       })
       .addCase(getSavedCart.fulfilled, (state, action) => {
         state.fetchLoading = false;
+        console.log(action.payload,">>>>>>>>>>>>>>>>>>>SAVEDDD")
         state.savedCartData = action.payload;
       })
       .addCase(getSavedCart.rejected, (state, action) => {
@@ -163,26 +165,26 @@ const cartSaveSlice = createSlice({
       })
 
       /* ===== REMOVE SINGLE CART ITEM ===== */
-      .addCase(removeCartItem.pending, (state) => {
-        state.removeLoading = true;
-        state.removeSuccess = false;
-        state.removeError = null;
-      })
-      .addCase(removeCartItem.fulfilled, (state, action) => {
-        state.removeLoading = false;
-        state.removeSuccess = true;
+      // .addCase(removeCartItem.pending, (state) => {
+      //   state.removeLoading = true;
+      //   state.removeSuccess = false;
+      //   state.removeError = null;
+      // })
+      // .addCase(removeCartItem.fulfilled, (state, action) => {
+      //   state.removeLoading = false;
+      //   state.removeSuccess = true;
 
-        const removedId = action.payload.id;
+      //   const removedId = action.payload.id;
 
-        // remove locally using correct id
-        state.savedCartData = state.savedCartData.filter(
-          item => item.id !== removedId
-        );
-      })
-      .addCase(removeCartItem.rejected, (state, action) => {
-        state.removeLoading = false;
-        state.removeError = action.payload;
-      });
+      //   // remove locally using correct id
+      //   state.savedCartData = state.savedCartData.filter(
+      //     item => item.id !== removedId
+      //   );
+      // })
+      // .addCase(removeCartItem.rejected, (state, action) => {
+      //   state.removeLoading = false;
+      //   state.removeError = action.payload;
+      // });
   },
 });
 

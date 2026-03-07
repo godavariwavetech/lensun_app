@@ -68,11 +68,15 @@ const SavedListScreen = ({ navigation }) => {
 
         <TouchableOpacity
           onPress={async () => {
-            await dispatch(removeCartItem({ id: item.id}))
+            console.log(">>>>>>>>>>>>>>>>>>>>>>BNBNBNBNBNBBNNBBN")
+         const resp =    await dispatch(removeCartItem({ id: item.id}))
               .unwrap()
               .then(() => {
+                console.log(">>>>>>>>>>>>>>>>CALLINGGGGGGG<<<><><><")
                 dispatch(getSavedCart({ customer_id: customerId }));
               });
+
+              console.log(resp,">>>>>>>>>>>>>>RESPOOOO")
           }}
           style={styles.deleteIcon}
         >
@@ -136,7 +140,7 @@ const SavedListScreen = ({ navigation }) => {
 
           <TouchableOpacity
             style={styles.shopButton}
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => navigation.navigate('BottomTabs')}
           >
             <Text style={styles.shopButtonText}>Start Shopping</Text>
           </TouchableOpacity>

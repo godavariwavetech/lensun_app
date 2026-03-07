@@ -17,7 +17,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 const { width, height } = Dimensions.get('window');
 let timeoutId=null
 
-const Page = () => {
+const Page2 = () => {
 
 
     const LoginDetails=useSelector(state=>state?.Auth.customer);
@@ -155,7 +155,7 @@ const Page = () => {
   );
 };
 
-export default Page;
+export default Page2;
 const styles = StyleSheet.create({
   container: {
     flex: 1,

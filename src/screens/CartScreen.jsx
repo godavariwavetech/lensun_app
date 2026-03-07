@@ -6,11 +6,11 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
-  
   ScrollView,
   TextInput,
   Alert,
   Dimensions,
+  Platform,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -32,6 +32,7 @@ import {getSavedCart, saveCart} from '../redux/cartSaveSlice';
 import {removeCoupon} from '../redux/CouponSlice';
 import {fetchSlotTimings} from '../redux/slotSlice';
 import DatePicker from 'react-native-date-picker';
+import {fetchFCMToken} from '../services/NotificationsService';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -46,21 +47,21 @@ const CartScreen = ({}) => {
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
 
-const getNextSevenDays = () => {
-  const today = new Date();
-  let days = [];
+  const getNextSevenDays = () => {
+    const today = new Date();
+    let days = [];
 
-  for (let i = 1; i <= 7; i++) {
-    const nextDate = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + i
-    );
-    days.push(nextDate);
-  }
+    for (let i = 1; i <= 7; i++) {
+      const nextDate = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + i,
+      );
+      days.push(nextDate);
+    }
 
-  return days;
-};
+    return days;
+  };
   const nextSevenDays = getNextSevenDays();
 
   /* ================= CART ================= */
@@ -89,9 +90,17 @@ const getNextSevenDays = () => {
   /* ================= CATEGORY ================= */
   const categoryId = useSelector(state => state?.category?.selectedCategory);
 
+  const [selectedTip, setSelectedTip] = useState(null);
+  const [customTip, setCustomTip] = useState('');
+  const tipAmount =
+    selectedTip === 'Other' ? Number(customTip) || 0 : Number(selectedTip) || 0;
+
   /* ================= DELIVERY FEE ================= */
   const deliveryFee = warehouse?.delivery_charges || 0;
-  const grandTotal = totalAmount + deliveryFee;
+  const grandTotal =
+    Number(totalAmount || 0) +
+    Number(deliveryFee || 0) +
+    Number(tipAmount || 0);
 
   /* ================= AUTH ================= */
   const customer = useSelector(state => state.Auth?.customer);
@@ -149,30 +158,25 @@ const getNextSevenDays = () => {
   } = useSelector(state => state.order);
 
   // coupons caluculation
-  const couponPercent = grandTotal / selectCoupon?.coupon_percentage;
+  // coupons calculation
+  const couponPercent = selectCoupon
+    ? (grandTotal * selectCoupon.coupon_percentage) / 100
+    : 0;
 
   const couponDiscount = selectCoupon
-    ? couponPercent < selectCoupon?.coupon_upto_price
-      ? couponPercent
-      : selectCoupon?.coupon_upto_price
+    ? Math.min(couponPercent, selectCoupon?.coupon_upto_price)
     : 0;
-  console.log(
-    couponPercent,
-    'coupon%',
-    couponPercent < selectCoupon?.coupon_upto_price,
-  );
   /* ================= SLOT TIMINGS ================= */
 
   const deliverySlots = useSelector(state => state?.slots?.slots);
   const {Slots} = useSelector(state => state?.slots?.slots);
-  console.log(Slots, 'SlotsSlotsSlotsSlotsSlotsSlotsSlotsSlots>>>>>>>>');
 
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => {
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  return tomorrow;
-});
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow;
+  });
 
   /* ================= FETCH ADDRESSES ================= */
   useEffect(() => {
@@ -248,11 +252,15 @@ const getNextSevenDays = () => {
       const quantity = item.quantity;
       const savingsPerItem = actualPrice - sellingPrice;
       // const filter_two=item.filter_two
-      console.log(item,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>itemmmmmmmmmmmmmmmmmmmmmmmm',item?.filter_two)
+      console.log(
+        item,
+        '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>itemmmmmmmmmmmmmmmmmmmmmmmm',
+        item?.filter_two,
+      );
 
       return {
         item_id: item.id,
-        item_name: item.name ,
+        item_name: item.name,
         item_image: item.image || '',
         category_id: item.category_id,
         sub_category_id: item.sub_category_id || '',
@@ -265,19 +273,24 @@ const getNextSevenDays = () => {
         filterone: item.filterone || '',
         filter_two: item?.filter_two,
         item_size: item.variant,
-        item_description: item?.item_description ,
+        item_description: item?.item_description,
         savingsamount: savingsPerItem * quantity,
         shop_id: item.shop_id || '',
-        filter_one:item.filter_one || '',
+        filter_one: item.filter_one || '',
         item_gst_amount: Number(item.item_gst_amount || 0),
         item_gst: Number(item.item_gst || 0),
       };
     });
-    console.log(buildSubOrderArray,">>>>>>>>>>>>>>>>>>>>>>>>>>.suborder")
-
+  console.log(buildSubOrderArray, '>>>>>>>>>>>>>>>>>>>>>>>>>>.suborder');
 
   /* ================= PLACE ORDER ================= */
-  const handlePlaceOrder = async() => {
+  const handlePlaceOrder = async () => {
+    if (cartItems[0]?.prebookingstatus == 1 && !selectedSlot) {
+      Alert.alert('Select Slot', 'Please select delivery slot');
+      return;
+    }
+    const tipAmount = selectedTip === 'Other' ? customTip : selectedTip;
+    const token = await fetchFCMToken();
     // Validation
     if (!selectedAddress) {
       Alert.alert('Address Required', 'Please select a delivery address');
@@ -325,51 +338,75 @@ const getNextSevenDays = () => {
 
     // Build payload according to API spec
     const payload = {
-      user_player_id: 'pid_sample',
+      user_player_id: token,
+
       shop_id: warehouse?.id,
-      location_id: selectedAddress.location_id || warehouse?.location_id,
+
+      location_id: selectedAddress?.location_id || warehouse?.location_id,
+
       customer_id: customerId,
       customer_name: customerName.trim(),
       customer_mobile_number: customerPhone.trim(),
+
       category_id: categoryId,
+
       deliveryType: '0',
       payment_type: 'Cash on Delivery',
-      grand_total: grandTotal,
+
+      grand_total: grandTotal - couponDiscount,
+
       actual_total_amount: actualTotalAmount,
       total_amount: totalAmount,
       total_saving_amount: totalSavingAmount,
-      coupon_amount: 0,
-      delivery_charges: deliveryFee,
+
+      coupon_amount: couponDiscount || 0,
+      coupon_type: selectCoupon?.coupon_type || '',
+      coupon_id: selectCoupon?.id || 0,
+      coupon_category_id: selectCoupon?.coupon_category_id || 0,
+
+      delivery_charges: deliveryFee || 0,
       packing_charges: warehouse?.packing_charges || 10,
       surcharges: warehouse?.surcharges || 0,
-      tip_amount: 0,
+      tip_amount: tipAmount,
       platform_fee: warehouse?.platform_fee || 0,
+
       item_count: totalItems,
+
       order_instructions: orderInstructions || 'Leave at door',
-      coupon_type: 0,
-      coupon_id: 0,
-      delivery_address: selectedAddress.full_address || '',
+
+      delivery_address: selectedAddress?.full_address || '',
+
       order_latitude: String(
-        selectedAddress.customer_latitude || warehouse?.latitude || '0',
+        selectedAddress?.customer_latitude || warehouse?.latitude || '0',
       ),
+
       order_longitude: String(
-        selectedAddress.customer_longitude || warehouse?.longitude || '0',
+        selectedAddress?.customer_longitude || warehouse?.longitude || '0',
       ),
+
       order_distance: warehouse?.distance_km || 5.5,
+
       order_image: warehouse?.image || '',
+
       item_total_gst_fee: warehouse?.item_total_gst_fee || 0,
       packing_gst_fee: warehouse?.packing_gst_fee || 0,
+
       slot_timings: selectedSlot?.slot_timings || '',
-      slot_date: selectedDate.toISOString().split('T')[0], 
+      slot_date: selectedDate?.toISOString().split('T')[0],
+
+      order_type: cartItems[0]?.prebookingstatus == 0 ? 0 : 1,
+      order_ind: Platform.OS == 'android' ? 0 : 1,
+
       sub_order_array: buildSubOrderArray(cartItems),
     };
-    console.log("pppppppppppppppppppppppppppppppppp",payload)
-    
+    console.log('pppppppppppppppppppppppppppppppppp', payload);
 
-   const res= await dispatch(placeOrder(payload));
-   console.log(res,">>>>>>>>>>>>>>>.reOrder")
+    const res = await dispatch(placeOrder(payload));
+    console.log(res, '>>>>>>>>>>>>>>>.reOrder');
   };
   const handleSaveCart = async () => {
+    const token = await fetchFCMToken();
+
     console.log(cartItems, '><<<<<<<<<<<<<<<<<<<<<<<cartItems');
 
     const cartPayload = cartItems?.map(item => {
@@ -394,15 +431,15 @@ const getNextSevenDays = () => {
         item_gst: 0,
         customer_id: customerId,
         slot_timings: selectedSlot?.slot_timings || '',
-       slot_date: selectedDate.toISOString().split('T')[0], 
-       filter_two: item?.filter_two ,
-       item_size:item?.variant
+        slot_date: selectedDate.toISOString().split('T')[0],
+        filter_two: item?.filter_two,
+        item_size: item?.variant,
       };
     });
 
     console.log(cartPayload, '>>>>>>>>>>>>>>>>>saveLaterPayload');
     const response = await dispatch(saveCart(cartPayload));
-    console.log(response,"********************")
+    console.log(response, '********************');
     if (response?.payload?.status == 200) {
       Alert.alert('Success', 'Successfully added to cart', [{text: 'OK'}]);
 
@@ -512,12 +549,11 @@ const getNextSevenDays = () => {
         {/* ADD MORE ITEMS */}
         <TouchableOpacity
           onPress={() => {
-          navigation.goBack()
+            navigation.goBack();
           }}
           style={styles.addMore}>
           <Text style={styles.addMoreText}>+ Add more items</Text>
         </TouchableOpacity>
-        
         {/* DELIVERY SLOT TIMINGS */}
         {cartItems[0]?.prebookingstatus == 1 && (
           <View style={styles.slotContainer}>
@@ -670,20 +706,49 @@ const getNextSevenDays = () => {
           </View>
         </TouchableOpacity>
         {/* TIP */}
-        {/* <View style={styles.tipBox}>
+        <View style={styles.tipBox}>
           <Text style={styles.tipTitle}>Tip Your Delivery Assistant</Text>
           <Text style={styles.tipSub}>
             Thank your delivery partner for helping you stay safe indoors.
           </Text>
 
           <View style={styles.tipRow}>
-            {['₹10', '₹20', '₹30', 'Other'].map(item => (
-              <View key={item} style={styles.tipChip}>
-                <Text>{item}</Text>
-              </View>
+            {['10', '20', '30', 'Other'].map(item => (
+              <TouchableOpacity
+                key={item}
+                style={[
+                  styles.tipChip,
+                  selectedTip === item && styles.tipChipActive,
+                ]}
+                onPress={() => {
+                  if (selectedTip === item) {
+                    setSelectedTip(null);
+                    setCustomTip('');
+                  } else {
+                    setSelectedTip(item);
+                  }
+                }}>
+                <Text
+                  style={[
+                    styles.tipText,
+                    selectedTip === item && styles.tipTextActive,
+                  ]}>
+                  {item === 'Other' ? 'Other' : `₹${item}`}
+                </Text>
+              </TouchableOpacity>
             ))}
+            {selectedTip === 'Other' && (
+              <TextInput
+                style={styles.tipInput}
+                placeholder="Enter tip amount"
+                placeholderTextColor={'black'}
+                keyboardType="numeric"
+                value={customTip}
+                onChangeText={setCustomTip}
+              />
+            )}
           </View>
-        </View> */}
+        </View>
         {/* BILL SUMMARY */}
         <View style={styles.billContainer}>
           {/* Header */}
@@ -699,7 +764,9 @@ const getNextSevenDays = () => {
             <View style={styles.leftRow}>
               <Text style={styles.rowLabel}>Items total</Text>
               <View style={styles.savedBadge}>
-                <Text style={styles.savedText}>SAVED ₹ {SavingAmount>0?SavingAmount:'0'}</Text>
+                <Text style={styles.savedText}>
+                  SAVED ₹ {SavingAmount > 0 ? SavingAmount : '0'}
+                </Text>
               </View>
             </View>
 
@@ -717,7 +784,7 @@ const getNextSevenDays = () => {
                   styles.rowLabel,
                   {color: '#0A8F2F', fontWeight: '600'},
                 ]}>
-                Flat ₹{couponPercent} OFF
+                Flat ₹{couponDiscount} OFF
               </Text>
               <Text style={{color: '#0A8F2F', fontWeight: '600'}}>
                 -₹{couponPercent}
@@ -775,7 +842,7 @@ const getNextSevenDays = () => {
           disabled={orderLoading || !selectedAddress}>
           <View style={styles.totalContainer}>
             <Text style={styles.totalAmount}>
-              ₹{grandTotal.toFixed(2) - couponDiscount}
+              ₹{(grandTotal - couponDiscount).toFixed(2)}
             </Text>
             <Text style={styles.totalLabel}>Total</Text>
           </View>
@@ -1229,6 +1296,36 @@ const styles = StyleSheet.create({
     color: '#666',
     marginBottom: 10,
   },
+  tipChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    marginRight: 10,
+  },
+
+  tipChipActive: {
+    backgroundColor: '#27ae60',
+    borderColor: '#27ae60',
+  },
+
+  tipText: {
+    fontSize: 14,
+  },
+
+  tipTextActive: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+
+  tipInput: {
+    // marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 10,
+    padding: 10,
+  },
 
   tipRow: {flexDirection: 'row'},
   tipChip: {
@@ -1314,7 +1411,8 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 20,
     fontWeight: '800',
-    marginTop:7  },
+    marginTop: 7,
+  },
 
   placeRow: {
     flexDirection: 'row',

@@ -5,14 +5,14 @@ import api from '../utils/api';
 /* 🔹 SUBMIT PRODUCT RATING */
 export const submitProductRating = createAsyncThunk(
   'productRating/submitProductRating',
-  async ({ id, product_rating, product_comment }, { rejectWithValue }) => {
+  async ({ id, product_rating, item_id }, { rejectWithValue }) => {
     try {
       const response = await api.post('/public_app/productrating', {
         id,
         product_rating,
-        product_comment,
+        item_id,
       });
-
+console.log(response.data,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>res")
       return response.data;
     } catch (error) {
       return rejectWithValue(

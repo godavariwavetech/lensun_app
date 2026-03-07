@@ -172,7 +172,7 @@ const Wishlist = () => {
           <TouchableOpacity
             style={styles.shopButton}
             onPress={() =>
-              navigation.navigate('Home')
+              navigation.navigate('BottomTabs')
             }
           >
             <Text style={styles.shopButtonText}>

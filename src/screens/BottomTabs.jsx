@@ -42,8 +42,8 @@ const BottomTabs = () => {
             case 'Home':
               iconName = focused ? 'home' : 'home-outline';
               break;
-            case 'Cart':
-              iconName = focused ? 'grid' : 'grid-outline';
+            case 'Bulk Orders':
+              iconName = focused ? 'basket' : 'basket-outline';
               break;
             case 'Profile':
               iconName = focused ? 'person' : 'person-outline';

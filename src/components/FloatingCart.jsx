@@ -98,8 +98,8 @@ const styles = StyleSheet.create({
     // left: 60,
     // right: 40,
 
-    backgroundColor: '#000',
-    paddingVertical: 14,
+    backgroundColor: '#16a34a',
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 30,
 

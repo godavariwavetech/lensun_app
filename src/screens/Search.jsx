@@ -91,7 +91,7 @@ const Search = () => {
           </View>
 
           {/* Price and Add to Cart */}
-          <View style={styles.priceRow}>
+          {/* <View style={styles.priceRow}>
             <View>
               <Text style={styles.price}>₹{item.selling_price || item.price}</Text>
               {item.actual_price && item.actual_price > item.selling_price && (
@@ -176,7 +176,7 @@ const Search = () => {
                             </TouchableOpacity>
                           </View>
                         )}
-          </View>
+          </View> */}
         </View>
       </TouchableOpacity>
     );

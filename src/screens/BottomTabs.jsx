@@ -6,7 +6,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import Home from '../screens/Home';
 import SubCategories from './SubCategories';
 import Profile from '../screens/Profile';
-import Categories from './Categories';
+import Categories from './BulkOrders';
 
 const Tab = createBottomTabNavigator();
 
@@ -26,7 +26,7 @@ const BottomTabs = () => {
         },
 
         tabBarStyle: {
-          height: Platform.OS === 'android' ? 64 : 84,
+          height: Platform.OS === 'android' ? 74 : 84,
           paddingTop: 6,
           paddingBottom: 20,
           borderTopWidth: 0.5,
@@ -42,8 +42,8 @@ const BottomTabs = () => {
             case 'Home':
               iconName = focused ? 'home' : 'home-outline';
               break;
-            case 'Cart':
-              iconName = focused ? 'grid' : 'grid-outline';
+            case 'Bulk Orders':
+              iconName = focused ? 'basket' : 'basket-outline';
               break;
             case 'Profile':
               iconName = focused ? 'person' : 'person-outline';
@@ -61,9 +61,9 @@ const BottomTabs = () => {
       />
 
       <Tab.Screen
-        name="Cart"
+        name="Bulk Orders"
         component={Categories}
-        options={{tabBarLabel: 'Categories'}}
+        options={{tabBarLabel: 'BulkOrders'}}
       />
 
       <Tab.Screen

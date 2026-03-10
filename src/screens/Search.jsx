@@ -7,6 +7,7 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { searchAllItems } from '../redux/searchSlice';
@@ -14,6 +15,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import { useNavigation } from '@react-navigation/native';
+import { clearCart, decrementQuantity, incrementQuantity } from '../redux/CartSlice';
 
 const Search = () => {
   const dispatch = useDispatch();
@@ -21,6 +23,9 @@ const Search = () => {
   const {handleAddToCart} = useAddToCart();
 
   const { results, loading } = useSelector(state => state.search);
+    const {items: cartItems} = useSelector(state => state.cart);
+    console.log(results,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>data")
+  
 
   const [searchText, setSearchText] = useState('');
 
@@ -40,6 +45,8 @@ const Search = () => {
 
   const renderItem = ({ item }) => {
     const isVeg = item.filter_one?.toLowerCase().includes('veg');
+    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
+
 
     return (
       <TouchableOpacity 
@@ -84,34 +91,92 @@ const Search = () => {
           </View>
 
           {/* Price and Add to Cart */}
-          <View style={styles.priceRow}>
+          {/* <View style={styles.priceRow}>
             <View>
               <Text style={styles.price}>₹{item.selling_price || item.price}</Text>
               {item.actual_price && item.actual_price > item.selling_price && (
                 <Text style={styles.mrp}>₹{item.actual_price}</Text>
               )}
             </View>
-            <TouchableOpacity
-              style={styles.addBtn}
-              onPress={e => {
-                e.stopPropagation();
-                handleAddToCart({
-                  id: item.unique_code || item.id,
-                  name: item.item_name,
-                  image: item.search_image || item.item_image,
-                  price: item.selling_price || item.price,
-                  selling_price: item.selling_price || item.price,
-                  actual_price: item.actual_price,
-                  category_id: item.category_id,
-                  sub_category_id: item.sub_category_id,
-                  weight: item.weight,
-                  quantity: item.quantity,
-                  variants: item.variants,
-                });
-              }}>
-              <Text style={styles.addText}>ADD</Text>
-            </TouchableOpacity>
-          </View>
+           {isInCart?.length == 0 ? (
+                          <TouchableOpacity
+                            style={styles.addBtn}
+                            onPress={e => {
+                              console.log(item, '>>>>>>>>>>>>>>>>ITEMM');
+                              e.stopPropagation();
+          
+                              if (
+                                cartItems.length == 0 ||
+                                cartItems[0].prebookingstatus == item.prebookingstatus
+                              ) {
+                                handleAddToCart({
+                                  id: item.id,
+                                  name: item.item_name,
+                                  image: item.item_image,
+                                  price: item.selling_price,
+                                  selling_price: item.selling_price,
+                                  actual_price: item.actual_price,
+                                  category_id: item.category_id,
+                                  sub_category_id: item.sub_category_id,
+                                  weight: item.weight,
+                                  quantity: item.quantity,
+                                  variants: item.variants,
+                                  ...item,
+                                });
+                              } else {
+                                Alert.alert(
+                                  'Replace Cart Items',
+                                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                                  [
+                                    {
+                                      text: 'Keep Cart',
+                                      style: 'cancel',
+                                    },
+                                    {
+                                      text: 'clear Cart',
+                                      onPress: () => {
+                                        dispatch(clearCart());
+                                        handleAddToCart(
+                                          {
+                                            id: item.id,
+                                            name: item.item_name,
+                                            image: item.item_image,
+                                            price: item.selling_price,
+                                            selling_price: item.selling_price,
+                                            actual_price: item.actual_price,
+                                            category_id: item.category_id,
+                                            sub_category_id: item.sub_category_id,
+                                            weight: item.weight,
+                                            quantity: item.quantity,
+                                            variants: item.variants,
+                                            ...item,
+                                          },
+                                          true,
+                                        ); // Pass true to indicate cart should be cleared
+                                      },
+                                    },
+                                  ],
+                                );
+                              }
+                            }}>
+                            <Text style={styles.addText}>ADD</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <View style={styles.qtyBox}>
+                            <TouchableOpacity
+                              onPress={() => dispatch(decrementQuantity(item))}
+                              style={styles.qtyBtnTouchable}>
+                              <Text style={styles.qtyBtn}>−</Text>
+                            </TouchableOpacity>
+                            <Text style={styles.qty}>{isInCart[0]?.quantity}</Text>
+                            <TouchableOpacity
+                              onPress={() => dispatch(incrementQuantity(item))}
+                              style={styles.qtyBtnTouchable}>
+                              <Text style={styles.qtyBtn}>+</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+          </View> */}
         </View>
       </TouchableOpacity>
     );

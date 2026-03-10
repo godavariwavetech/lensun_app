@@ -27,8 +27,14 @@ import orderReducer from './orderSlice'
 import orderListReducer from './orderListSlice'
 import orderDetailsReducer from './orderDetailsSlice'
 import couponReducer from './CouponSlice'
-
-
+import slotReducer from './slotSlice'
+import orderRatingReducer from './orderRatingSlice'
+import productRatingReducer from './productRatingSlice'
+import cartSaveReducer from './cartSaveSlice'
+import profileReducer from './profileSlice'
+import wishlistReducer from './wishlistSlice'
+import supportReducer from './SupportSlice'
+import bulkReducer from './bulkOrderSlice'
 const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
@@ -45,22 +51,30 @@ const persistedCart = persistReducer(cartPersistConfig, cartReducer);
 
 export const store = configureStore({
   reducer: {
-    Auth: persistedAuth,
-     category: categoryReducer,
-     subCategory: subCategoryReducer,
-     products: productReducer,
-      address: addressReducer,
-      search:searchReducer,
-      banner: bannerReducer,
-      specialTags:fetchSpecialTagItemsReducer,
-      productDetails: ProductDetailsReducer,
-      cart: persistedCart,
-      warehouse: warehouseReducer,
-      onboarding: onboardingReducer,
-      order: orderReducer,
-      orderList: orderListReducer,
-      orderDetails: orderDetailsReducer,
+        Auth: persistedAuth,
+        category: categoryReducer,
+        subCategory: subCategoryReducer,
+        products: productReducer,
+        address: addressReducer,
+        search:searchReducer,
+        banner: bannerReducer,
+        specialTags:fetchSpecialTagItemsReducer,
+        productDetails: ProductDetailsReducer,
+        cart: persistedCart,
+        warehouse: warehouseReducer,
+        onboarding: onboardingReducer,
+        order: orderReducer,
+        orderList: orderListReducer,
+        orderDetails: orderDetailsReducer,
         coupon: couponReducer,
+        slots: slotReducer,
+        orderRating: orderRatingReducer,
+        productRating: productRatingReducer,
+        wishlist: wishlistReducer,
+          cartSave: cartSaveReducer,
+          profile: profileReducer,
+          support: supportReducer,
+          bulk:bulkReducer
   },
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({

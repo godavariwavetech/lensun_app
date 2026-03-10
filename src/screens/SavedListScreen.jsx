@@ -1,0 +1,375 @@
+import React, { useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  Image,
+  TouchableOpacity,
+  StatusBar,
+} from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  getSavedCart,
+  removeCartItem,
+  removeTotalCartItems,
+} from '../redux/cartSaveSlice';
+import useAddToCart from '../hooks/useAddToCart';
+
+const SavedListScreen = ({ navigation }) => {
+  const dispatch = useDispatch();
+  const { handleAddToCart } = useAddToCart();
+
+  const { savedCartData } = useSelector(state => state.cartSave);
+
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.id || customer?.customer_id;
+
+  useEffect(() => {
+    if (customerId) {
+      dispatch(getSavedCart({ customer_id: customerId }));
+    }
+  }, [customerId]);
+
+  const SavedCart = savedCartData;
+  const isEmpty = !SavedCart?.data || SavedCart?.data.length === 0;
+
+  // ---------------- ADD TO CART (same flow as ProductDetails / other screens) ----------------
+  const HandleCart = (items, orderId) => {
+    if (!items || items.length === 0) return;
+
+    items.forEach(product => {
+      const payload = {
+        id: product.item_id,
+        unique_code: product.unique_code || String(product.item_id),
+        variant_id: product.variant_id ?? product.item_id,
+        name: product.item_name,
+        item_name: product.item_name,
+        price: product.selling_price ?? product.item_price,
+        selling_price: product.selling_price ?? product.item_price,
+        actual_price: product.actual_price ?? product.actualitem_price,
+        image: product.item_image,
+        item_image: product.item_image,
+        quantity: product.sub_item_count ?? 1,
+        variant: product.item_size,
+        category_id: product.category_id,
+        sub_category_id: product.sub_category_id,
+        shop_id: product.shop_id,
+        filter_two: product.filter_two,
+      };
+      handleAddToCart(payload);
+    });
+
+    // Remove this list from saved list after adding to cart
+    if (orderId != null) {
+      dispatch(removeTotalCartItems({ order_id: orderId }))
+        .unwrap()
+        .then(() => {
+          dispatch(getSavedCart({ customer_id: customerId }));
+        });
+    }
+
+    navigation.navigate('CartScreen');
+  };
+
+  // ---------------- PRODUCT CARD ----------------
+  const renderProduct = item => (
+    <View style={styles.productCard}>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={2} style={styles.productTitle}>
+          {item.item_name}
+        </Text>
+
+        <View style={styles.weightRow}>
+          <View style={styles.vegDot} />
+          <Text style={styles.weightText}>{item.weight}</Text>
+        </View>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.price}>₹{item.item_price}</Text>
+          <Text style={styles.oldPrice}>₹{item.actualitem_price}</Text>
+        </View>
+
+        <View style={styles.ratingRow}>
+          {[1, 2, 3, 4].map(i => (
+            <Icon key={i} name="star" size={14} color="#f4b400" />
+          ))}
+          <Icon name="star" size={14} color="#ddd" />
+        </View>
+      </View>
+
+      <View style={styles.imageWrapper}>
+        <Image source={{ uri: item.item_image }} style={styles.productImage} />
+
+        <TouchableOpacity
+          onPress={async () => {
+            await dispatch(removeCartItem({ id: item.id }))
+              .unwrap()
+              .then(() => {
+                dispatch(getSavedCart({ customer_id: customerId }));
+              });
+          }}
+          style={styles.deleteIcon}
+        >
+          <Icon name="trash-2" size={16} color="red" />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  // ---------------- LIST CARD ----------------
+  const renderList = ({ item }) => (
+    <View style={styles.listCard}>
+      <View style={styles.listHeader}>
+        <Text style={styles.itemsText}>
+          Items {item.items?.length || 0}
+        </Text>
+
+        <TouchableOpacity
+          onPress={() => {
+            dispatch(removeTotalCartItems({ order_id: item.order_id }))
+              .unwrap()
+              .then(() => {
+                dispatch(getSavedCart({ customer_id: customerId }));
+              });
+          }}
+        >
+          <Text style={styles.removeList}>Remove List</Text>
+        </TouchableOpacity>
+      </View>
+
+      {item.items?.map(product => (
+        <View key={product.id}>{renderProduct(product)}</View>
+      ))}
+
+      <TouchableOpacity
+        onPress={() => HandleCart(item.items, item.order_id)}
+        style={styles.addButton}
+      >
+        <Text style={styles.addButtonText}>Add to cart</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  // ---------------- MAIN RETURN ----------------
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Icon name="arrow-left" size={22} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Saved List</Text>
+      </View>
+
+      {isEmpty ? (
+        <View style={styles.emptyContainer}>
+          <Icon name="shopping-cart" size={70} color="#ccc" />
+          <Text style={styles.emptyTitle}>No Saved Products</Text>
+          <Text style={styles.emptySubText}>
+            You haven't saved any products yet.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.shopButton}
+            onPress={() => navigation.navigate('BottomTabs')}
+          >
+            <Text style={styles.shopButtonText}>Start Shopping</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={SavedCart?.data}
+          keyExtractor={item => item.id?.toString()}
+          renderItem={renderList}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 20 }}
+        />
+      )}
+    </View>
+  );
+};
+
+export default SavedListScreen;
+
+// ------------------ STYLES ------------------
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f4f4f4',
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#fff',
+    paddingTop: 30,
+  },
+
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginLeft: 12,
+  },
+
+  listCard: {
+    backgroundColor: '#fff',
+    margin: 12,
+    borderRadius: 14,
+    padding: 14,
+    elevation: 3,
+  },
+
+  listHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+
+  itemsText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  removeList: {
+    color: 'red',
+    fontWeight: '500',
+  },
+
+  productCard: {
+    flexDirection: 'row',
+    backgroundColor: '#fafafa',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 12,
+  },
+
+  productTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 6,
+  },
+
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+
+  vegDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: 'green',
+    marginRight: 6,
+  },
+
+  weightText: {
+    fontSize: 13,
+    backgroundColor: '#eee',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  price: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: 'green',
+  },
+
+  oldPrice: {
+    marginLeft: 8,
+    textDecorationLine: 'line-through',
+    color: '#888',
+  },
+
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+
+  imageWrapper: {
+    width: 90,
+    height: 90,
+    marginLeft: 10,
+  },
+
+  productImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+  },
+
+  deleteIcon: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    backgroundColor: '#fff',
+    padding: 4,
+    borderRadius: 20,
+    elevation: 2,
+  },
+
+  addButton: {
+    backgroundColor: 'green',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+
+  addButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  // -------- EMPTY UI --------
+
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 30,
+  },
+
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginTop: 15,
+    color: '#333',
+  },
+
+  emptySubText: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+
+  shopButton: {
+    marginTop: 20,
+    backgroundColor: 'green',
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+
+  shopButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+});

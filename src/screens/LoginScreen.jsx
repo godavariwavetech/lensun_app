@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {
   View,
   Text,
@@ -7,100 +7,163 @@ import {
   TextInput,
   TouchableOpacity,
   StatusBar,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TouchableWithoutFeedback,
+  Keyboard,
+  Linking,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
-import { useDispatch, useSelector } from 'react-redux';
-import { requestLoginOtp } from '../redux/reducers/auth';
+import {useDispatch, useSelector} from 'react-redux';
+import {requestLoginOtp} from '../redux/reducers/auth';
+import ScreenLoader from '../components/ScreenLoader';
 
 const LoginScreen = () => {
-  const [mobileNumber, setMobileNumber] = useState('9505376423');
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [error, setError] = useState('');
+
   const navigation = useNavigation();
   const dispatch = useDispatch();
-  
-  const { otp, status } = useSelector((state) => state.Auth);
-  // console.log(otp,"//////////////requestLoginOtp")
+  const {loading} = useSelector(state => state.Auth);
 
-  const handleLogin = async  () => {
-    if (mobileNumber.length !== 10) {
-      alert('Please enter a valid 10-digit mobile number.');
+  // ✅ Indian Mobile Validation
+  const validateMobile = number => {
+    const regex = /^[6-9]\d{9}$/;
+
+    if (!number) return 'Mobile number is required';
+    if (!regex.test(number))
+      return 'Enter valid 10-digit mobile number';
+
+    return '';
+  };
+
+  const handleLogin = async () => {
+    const validationError = validateMobile(mobileNumber);
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    
-   const response = await dispatch(requestLoginOtp(mobileNumber));
-    // console.log(response,"''''''''''''''''''''''''''''''''''''''''''''")
-   if (response.payload?.status === 200 ) {
-      navigation.navigate('Otp', { mobile: mobileNumber,otpValue:response.payload.loginotp });
+
+    setError('');
+
+    const response = await dispatch(requestLoginOtp(mobileNumber));
+
+    if (response.payload?.status === 200) {
+      navigation.navigate('Otp', {
+        mobile: mobileNumber,
+        otpValue: response.payload.loginotp,
+      });
     }
-    // navigation.navigate('Otp', {mobileNumber});
   };
- 
+
+  if (loading) {
+    return <ScreenLoader message="Sending OTP..." />;
+  }
+
+  const isValid = /^[6-9]\d{9}$/.test(mobileNumber);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <KeyboardAvoidingView
+      style={{flex: 1}}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <ScrollView
+          contentContainerStyle={{flexGrow: 1}}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.container}>
+            <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* 🔹 Background Grid Images */}
-      <View style={styles.gridWrapper}>
-        <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
-        <Image source={require('../assets/snacks.png')} style={styles.gridImg} />
-        <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
-        <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
-        <Image source={require('../assets/softdrinks.png')} style={styles.gridImg} />
-        <Image source={require('../assets/Chicken.png')} style={styles.gridImg} />
-        <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
-        <Image source={require('../assets/spices.png')} style={styles.gridImg} />
-      </View>
+            {/* Background Grid */}
+            <View style={styles.gridWrapper}>
+              <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
+              <Image source={require('../assets/snacks.png')} style={styles.gridImg} />
+              <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
+              <Image source={require('../assets/fruits.png')} style={styles.gridImg} />
+              <Image source={require('../assets/softdrinks.png')} style={styles.gridImg} />
+              <Image source={require('../assets/Chicken.png')} style={styles.gridImg} />
+              <Image source={require('../assets/blueberry.png')} style={styles.gridImg} />
+              <Image source={require('../assets/spices.png')} style={styles.gridImg} />
+            </View>
 
-      {/* 🔹 Gradient Overlay */}
-      <LinearGradient
-        colors={[
-          'rgba(255,255,255,0)',
-          'rgba(255,255,255,0.5)',
-          'rgba(255,255,255,0.85)',
-          '#FFFFFF',
-        ]}
-        locations={[0, 0.4, 0.7, 1]}
-        style={styles.gradientOverlay}
-      />
+            <LinearGradient
+              colors={[
+                'rgba(255,255,255,0)',
+                'rgba(255,255,255,0.5)',
+                'rgba(255,255,255,0.85)',
+                '#FFFFFF',
+              ]}
+              locations={[0, 0.4, 0.7, 1]}
+              style={styles.gradientOverlay}
+            />
 
-      {/* 🔹 Foreground Content */}
-      <Text style={styles.brand}>LenSun</Text>
-      <Text style={styles.subtitle}>Login with your mobile number</Text>
+            <View style={styles.content}>
+              <Text style={styles.brand}>LenSun</Text>
+              <Text style={styles.subtitle}>
+                Login with your mobile number
+              </Text>
 
-      <View style={styles.inputWrapper}>
-        <Text style={styles.countryCode}>+91</Text>
-        <TextInput
-          value={mobileNumber}
-          onChangeText={setMobileNumber}
-          placeholder="enter mobile number"
-          keyboardType="number-pad"
-          style={styles.input}
-          placeholderTextColor="#999"
-          maxLength={10}
-        />
-      </View>
+              <View style={[
+                styles.inputWrapper,
+                error ? {borderColor: 'red'} : null,
+              ]}>
+                <Text style={styles.countryCode}>+91</Text>
+                <TextInput
+                  value={mobileNumber}
+                  onChangeText={text => {
+                    const cleaned = text.replace(/[^0-9]/g, '');
+                    setMobileNumber(cleaned);
+                    setError('');
+                  }}
+                  placeholder="Enter mobile number"
+                  keyboardType="number-pad"
+                  style={styles.input}
+                  placeholderTextColor="#999"
+                  maxLength={10}
+                />
+              </View>
 
-      <TouchableOpacity onPress={handleLogin} style={styles.button}>
-        <Text style={styles.buttonText}>Continue</Text>
-      </TouchableOpacity>
+              {error ? (
+                <Text style={styles.errorText}>{error}</Text>
+              ) : null}
 
-      <Text style={styles.terms}>
-        By continuing, you agree to our{' '}
-        <Text style={styles.link}>Terms of Services</Text> &{' '}
-        <Text style={styles.link}>Privacy policy</Text>
-      </Text>
-    </View>
+              <TouchableOpacity
+                onPress={handleLogin}
+                disabled={!isValid}
+                style={[
+                  styles.button,
+                  {opacity: isValid ? 1 : 0.5},
+                ]}>
+                <Text style={styles.buttonText}>Continue</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() =>
+                  Linking.openURL('https://lensun.in/terms')
+                }>
+                <Text style={styles.terms}>
+                  By continuing, you agree to our{' '}
+                  <Text style={styles.link}>Terms of Services</Text> &{' '}
+                  <Text style={styles.link}>Privacy Policy</Text>
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ScrollView>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 };
 
 export default LoginScreen;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    paddingTop: 80,
   },
 
   /* Background Grid */
@@ -123,7 +186,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#E9F8E8',
     resizeMode: 'contain',
     padding: 16,
-
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.08,
@@ -131,7 +193,6 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
-  /* Gradient */
   gradientOverlay: {
     position: 'absolute',
     top: 0,
@@ -140,12 +201,19 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
 
-  /* Text */
+  content: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 380,
+  },
+
   brand: {
     fontSize: 40,
     fontWeight: '700',
     color: '#000',
-    marginTop: 320,
   },
 
   subtitle: {
@@ -155,7 +223,6 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
 
-  /* Input */
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,7 +249,6 @@ const styles = StyleSheet.create({
     color: '#000',
   },
 
-  /* Button */
   button: {
     width: '85%',
     height: 56,
@@ -199,7 +265,6 @@ const styles = StyleSheet.create({
     color: '#FFF',
   },
 
-  /* Terms */
   terms: {
     fontSize: 14,
     color: '#666',
@@ -211,5 +276,12 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
     color: '#000',
   },
+  errorText: {
+  color: 'red',
+  fontSize: 13,
+  marginTop: -10,
+  marginBottom: 10,
+  alignSelf: 'flex-start',
+  marginLeft: '8%',
+},
 });
-

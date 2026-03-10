@@ -1,40 +1,38 @@
-import { View, Text, StyleSheet } from 'react-native';
 import React, { useEffect } from 'react';
+import { View, StyleSheet, Image, StatusBar } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 
-const Splash = ({  }) => {
- const navigation=useNavigation()
+const Splash = () => {
+  const navigation = useNavigation();
+  const LoginDetails = useSelector(state => state?.Auth.customer);
+  const { rehydrated } = useSelector(state => state.Auth._persist);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      navigation.navigate('Page')
-    }, 1000);
+    let timeout;
 
-    return () => clearTimeout(timer);
+    if (rehydrated) {
+      timeout = setTimeout(() => {
+        if (LoginDetails) {
+          navigation.replace('HomeScreen');
+        } else {
+          navigation.replace('Page');
+        }
+      }, 2000);
+    }
 
-    
-    
-  }, []);
+    return () => clearTimeout(timeout);
+  }, [rehydrated]);
 
   return (
-    <View>
-      <View
-        style={{
-          alignItems: 'center',
-          backgroundColor: '#fff',
-          height: '100%',
-          width: '100%',
-        }}
-      >
-        <Text style={styles.brand}>LenSun</Text>
-        <Text style={styles.subtitle}>Login with your mobile number</Text>
+    <View style={styles.container}>
+      <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
 
-        <Text style={styles.subtitle1}>
-          Fresh Groceries & Tasty Bites,{'\n'}
-          Delivered Fast!
-        </Text>
-      </View>
+      <Image
+        source={require('../assets/Logo.png')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
     </View>
   );
 };
@@ -42,31 +40,15 @@ const Splash = ({  }) => {
 export default Splash;
 
 const styles = StyleSheet.create({
-  brand: {
-    fontFamily: 'SFProDisplay-Bold',
-    fontSize: 48.29,
-    fontWeight: '700',
-    lineHeight: 48.29,
-    letterSpacing: 0,
-    textAlign: 'center',
-    color: '#000',
-    paddingTop: 380,
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  subtitle: {
-    fontFamily: 'SFProDisplay-Regular',
-    fontSize: 16,
-    letterSpacing: 0,
-    textAlign: 'center',
-    color: '#717171',
-    fontWeight: '500',
-  },
-  subtitle1: {
-    fontFamily: 'SFProDisplay-Regular',
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0,
-    textAlign: 'center',
-    color: '#545454',
-    paddingTop: 140,
+
+  logo: {
+    width: 220,
+    height: 120,
   },
 });

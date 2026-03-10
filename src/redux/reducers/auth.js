@@ -1,7 +1,7 @@
 import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
 import api from '../../utils/api';
 import {endpoints} from '../../config/config';
-import { getFCMToken } from '../../services/NotificationsService';
+import { fetchFCMToken, getFCMToken } from '../../services/NotificationsService';
 
 const initialState = {
   customer:null,
@@ -42,9 +42,10 @@ export const customerLogin = createAsyncThunk(
   'auth/customerLogin',
   async ({ mobile, locationId }, { rejectWithValue }) => {
     try {
+      const token = await fetchFCMToken()
       console.log("ENTERED",{
         customer_mobile_number: mobile,
-        player_id: "token",
+        player_id:token,
         location_id: locationId,
       })
       // const token= await getFCMToken()
@@ -100,22 +101,35 @@ export const AuthSlice = createSlice({
   reducers: {
     actionLogout: state => {
       state.token = null;
+      state.customer = null;
     },
     actionLogin: state => {
       state.token = 'sampletoken';
     },
     setMobile:(state,action)=>{
       state.mobile=action.payload
-    }
+    },
+    updateCustomer: (state, action) => {
+      // Update customer data when profile is updated
+      if (state.customer) {
+        state.customer = {
+          ...state.customer,
+          ...action.payload,
+        };
+      }
+    },
   },
   extraReducers: builder => {
     builder.addCase(requestLoginOtp.pending, (state) => {
+      state.loading = true;
       state.message = null;
     });
     builder.addCase(requestLoginOtp.fulfilled, (state, action) => {
+      state.loading = false;
       state.message = null;
     });
     builder.addCase(requestLoginOtp.rejected, (state) => {
+      state.loading = false;
       state.message = 'Please try again!';
     })
           .addCase(customerLogin.pending, (state) => {
@@ -159,7 +173,8 @@ export const AuthSlice = createSlice({
 export const {
   actionLogout,
   actionLogin,
-  setMobile
+  setMobile,
+  updateCustomer,
 } = AuthSlice.actions;
 
 export default AuthSlice.reducer;

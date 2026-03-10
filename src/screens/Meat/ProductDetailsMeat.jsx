@@ -12,19 +12,26 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { fetchProductDetails } from '../../redux/ProductDetailsSlice';
+import SkeletonLoader from '../../components/SkeletonLoader';
 
 const ProductDetails = ({route}) => {
-  const Details=useSelector(state=>state.productDetails.product)
-  console.log(Details,"]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]")
-  const dispatch=useDispatch()
-  const navigation = useNavigation()
-
-  console.log(route?.params,"222222222222222222222222222222222222")
-
+  const Details=useSelector(state=>state.productDetails.product);
+  const productDetailsLoading = useSelector(state => state.productDetails.loading);
+  const dispatch=useDispatch();
+  const navigation = useNavigation();
 
   useEffect(()=>{
-    dispatch(fetchProductDetails(route?.params?.UniqueCode))
-  },[route?.params])
+    dispatch(fetchProductDetails(route?.params?.UniqueCode));
+  },[route?.params]);
+
+  if (productDetailsLoading && !Details) {
+    return (
+      <View style={styles.container}>
+        <SkeletonLoader type="productDetail" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />

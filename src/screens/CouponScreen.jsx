@@ -1,146 +1,246 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   FlatList,
+  Alert,
+  TextInput,
+  StatusBar,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchCoupons, applyCoupon } from '../redux/CouponSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const CouponScreen = ({ route, navigation }) => {
   const dispatch = useDispatch();
+  const { location_id, grandTotal } = route.params;
 
-  // ✅ get location_id properly
-  const { location_id } = route.params;
-
-  // ✅ coupons is an ARRAY
   const { coupons, loading } = useSelector(state => state.coupon);
+  const [couponCode, setCouponCode] = useState('');
 
   useEffect(() => {
     if (location_id) {
       dispatch(fetchCoupons({ location_id }));
     }
-  }, [dispatch, location_id]);
+  }, [location_id]);
 
   const handleApply = coupon => {
-    dispatch(applyCoupon(coupon));
-    navigation.goBack(); // or close modal
+    if (grandTotal >= coupon?.coupon_max_price_limit) {
+      dispatch(applyCoupon(coupon));
+      navigation.goBack();
+    } else {
+      Alert.alert(
+        `Minimum order should be ₹${coupon?.coupon_max_price_limit} to claim this offer`
+      );
+    }
   };
 
   const renderCoupon = ({ item }) => (
     <View style={styles.card}>
-      {/* LEFT ICON */}
-      <View style={styles.iconBox}>
-        <Icon name="pricetag" size={22} color="#0A8F2F" />
+      <View style={styles.rowTop}>
+        <View style={styles.leftSection}>
+          <View style={styles.saveBadge}>
+            <Text style={styles.saveText}>
+              Save Upto ₹ {item.coupon_upto_price}
+            </Text>
+          </View>
+
+          <Text style={styles.couponCode}>
+            {item.coupon_name}
+          </Text>
+        </View>
+
+        <TouchableOpacity onPress={() => handleApply(item)}>
+          <Text style={styles.applyBtn}>Apply</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* COUPON DETAILS */}
-      <View style={styles.content}>
-        <Text style={styles.couponName}>
-          {item.coupon_name} • {item.coupon_percentage}% OFF
-        </Text>
-
-        <Text style={styles.description}>
-          {item.coupon_description} • Upto ₹{item.coupon_upto_price}
-        </Text>
-
-        <Text style={styles.expiry}>
-          Expiry: {item.coupon_expired_date.split('T')[0]}
-        </Text>
-      </View>
-
-      {/* APPLY BUTTON */}
-      <TouchableOpacity
-        style={styles.applyBtn}
-        onPress={() => handleApply(item)}>
-        <Text style={styles.applyText}>APPLY</Text>
-      </TouchableOpacity>
+      <Text style={styles.description}>
+        {item.coupon_description}
+      </Text>
+{/* 
+      <TouchableOpacity style={styles.detailsRow}>
+        <Text style={styles.detailsText}>Details</Text>
+        <Ionicons name="chevron-down" size={16} color="#0A8F2F" />
+      </TouchableOpacity> */}
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={coupons}
-        keyExtractor={item => item.id.toString()}
-        renderItem={renderCoupon}
-        contentContainerStyle={{ padding: 16 }}
-        ListEmptyComponent={
-          !loading && (
-            <Text style={{ textAlign: 'center', color: '#777' }}>
-              No coupons available
-            </Text>
-          )
-        }
-      />
+      <StatusBar barStyle="dark-content" backgroundColor="#F3F3F3" />
+
+      {/* Header – always visible */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={24} color="#000" />
+        </TouchableOpacity>
+
+        <Text style={styles.headerTitle}>Available Offers</Text>
+
+        <View style={{ width: 24 }} />
+      </View>
+
+      {/* Content – skeleton only when API loading */}
+      {loading ? (
+        <SkeletonLoader type="couponCard" count={4} />
+      ) : (
+        <>
+          {/* Coupon Input */}
+          <View style={styles.inputContainer}>
+            <TextInput
+              placeholder="Enter coupon code"
+              placeholderTextColor="#999"
+              style={styles.input}
+              value={couponCode}
+              onChangeText={setCouponCode}
+            />
+
+            <TouchableOpacity style={styles.inputApplyBtn}>
+              <Text style={styles.inputApplyText}>Apply</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Coupon List */}
+          <FlatList
+            data={coupons}
+            keyExtractor={item => item.id.toString()}
+            renderItem={renderCoupon}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}
+            showsVerticalScrollIndicator={false}
+          />
+        </>
+      )}
     </View>
   );
 };
 
 export default CouponScreen;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F6F6',
+    backgroundColor: '#F3F3F3',
   },
 
-  card: {
+  /* Header */
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 12,
-    elevation: 2,
-    marginTop:19
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#F3F3F3',
+    borderBottomWidth: 0.5,
+    borderColor: '#DDD',
+    paddingTop:30
   },
 
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: '#E9F7EF',
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#333',
+  },
+
+  /* Input */
+  inputContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    marginHorizontal: 16,
+    marginTop: 18,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#CDE7D6',
+    borderRadius: 14,
+    backgroundColor: '#fff',
+    paddingHorizontal: 14,
+    height: 52,
+  },
+
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: '#000',
+  },
+
+  inputApplyBtn: {
+    backgroundColor: '#0A8F2F',
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+
+  inputApplyText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+
+  /* Coupon Card */
+  card: {
+    backgroundColor: '#ECECEC',
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 16,
+  },
+
+  rowTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  leftSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+
+  saveBadge: {
+    backgroundColor: '#0A8F2F',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
     marginRight: 12,
   },
 
-  content: {
-    flex: 1,
+  saveText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 13,
   },
 
-  couponName: {
-    fontSize: 14,
+  couponCode: {
+    fontSize: 18,
     fontWeight: '700',
     color: '#000',
   },
 
   description: {
-    fontSize: 12,
-    color: '#555',
-    marginTop: 4,
+    marginTop: 10,
+    fontSize: 15,
+    color: '#444',
   },
 
-  expiry: {
-    fontSize: 11,
-    color: '#888',
-    marginTop: 4,
+  detailsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+
+  detailsText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginRight: 4,
+    color: '#333',
   },
 
   applyBtn: {
-    borderWidth: 1,
-    borderColor: '#0A8F2F',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 6,
-  },
-
-  applyText: {
-    color: '#0A8F2F',
+    fontSize: 16,
     fontWeight: '700',
-    fontSize: 12,
+    color: '#0A8F2F',
   },
 });

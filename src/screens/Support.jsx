@@ -1,0 +1,227 @@
+import React, { useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Linking,
+  Alert,
+  StatusBar,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import Icon from 'react-native-vector-icons/Ionicons';
+import { useDispatch, useSelector } from 'react-redux';
+import { getSupport } from '../redux/SupportSlice';
+
+const SupportScreen = () => {
+  const dispatch = useDispatch();
+  const { supportData, loading } = useSelector(state => state.support);
+
+  useEffect(() => {
+    dispatch(getSupport());
+  }, []);
+
+  const support = supportData?.[0];
+
+  // 🔹 Universal URL opener
+  const openURL = async (url, errorMsg) => {
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      Alert.alert(errorMsg);
+    }
+  };
+
+  // 🔹 Clean phone number
+  const formatPhoneNumber = number => {
+    if (!number) return '';
+    return number.replace(/\s+/g, '').replace('+', '');
+  };
+
+  if (loading) {
+    return (
+      <LinearGradient colors={['#1CB5E0', '#000851']} style={styles.container}>
+        <ActivityIndicator size="large" color="#fff" />
+      </LinearGradient>
+    );
+  }
+
+  return (
+    <LinearGradient
+      colors={['#86e0a7', '#30ad5e']}
+      style={styles.container}
+    >
+      <StatusBar barStyle="light-content" />
+
+      <Text style={styles.heading}>We're Here To Help 💙</Text>
+      <Text style={styles.subHeading}>
+        Reach out to us anytime
+      </Text>
+
+      <View style={styles.card}>
+
+        {/* CALL */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.button}
+          onPress={() => {
+            if (!support?.contact_number) {
+              Alert.alert('Contact number not available');
+              return;
+            }
+
+            const phone = support.contact_number.replace(/\s+/g, '');
+            openURL(`tel:${phone}`, 'Calling not supported');
+          }}
+        >
+          <LinearGradient
+            colors={['#11998e', '#38ef7d']}
+            style={styles.iconContainer}
+          >
+            <Icon name="call" size={22} color="#fff" />
+          </LinearGradient>
+
+          <View>
+            <Text style={styles.label}>Call Us</Text>
+            <Text style={styles.value}>
+              {support?.contact_number}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* EMAIL */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.button}
+          onPress={() => {
+            if (!support?.mail_id) {
+              Alert.alert('Email not available');
+              return;
+            }
+
+            const email = support.mail_id.trim();
+            openURL(`mailto:${email}`, 'No mail app found');
+          }}
+        >
+          <LinearGradient
+            colors={['#ff512f', '#dd2476']}
+            style={styles.iconContainer}
+          >
+            <Icon name="mail" size={22} color="#fff" />
+          </LinearGradient>
+
+          <View>
+            <Text style={styles.label}>Email Us</Text>
+            <Text style={styles.value}>
+              {support?.mail_id}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* WHATSAPP */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.button}
+          onPress={() => {
+            if (!support?.whatsapp_number) {
+              Alert.alert('WhatsApp number not available');
+              return;
+            }
+
+            const phone = formatPhoneNumber(support.whatsapp_number);
+
+            // Better compatibility for Android & iOS
+            const url =
+              Platform.OS === 'android'
+                ? `whatsapp://send?phone=${phone}`
+                : `https://wa.me/${phone}`;
+
+            openURL(url, 'WhatsApp not installed');
+          }}
+        >
+          <LinearGradient
+            colors={['#25D366', '#128C7E']}
+            style={styles.iconContainer}
+          >
+            <Icon name="logo-whatsapp" size={22} color="#fff" />
+          </LinearGradient>
+
+          <View>
+            <Text style={styles.label}>WhatsApp</Text>
+            <Text style={styles.value}>
+              {support?.whatsapp_number}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+      </View>
+    </LinearGradient>
+  );
+};
+
+export default SupportScreen;
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    padding: 25,
+    justifyContent: 'center',
+  },
+
+  heading: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#fff',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+
+  subHeading: {
+    fontSize: 15,
+    color: '#ddd',
+    textAlign: 'center',
+    marginBottom: 30,
+  },
+
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderRadius: 25,
+    paddingVertical: 20,
+    paddingHorizontal: 15,
+    elevation: 10,
+  },
+
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 10,
+    marginBottom: 15,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    elevation: 4,
+  },
+
+  iconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 15,
+  },
+
+  label: {
+    fontSize: 14,
+    color: '#777',
+  },
+
+  value: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222',
+    marginTop: 3,
+  },
+});

@@ -14,37 +14,16 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
 
 const { width, height } = Dimensions.get('window');
+let timeoutId = null;
 
-const Page = () => {
+const Page2 = () => {
 
+  const LoginDetails = useSelector(state => state?.Auth.customer);
+  const { rehydrated } = useSelector(state => state.Auth._persist);
 
-    const LoginDetails=useSelector(state=>state?.Auth.customer);
-    const { rehydrated } = useSelector(state => state.Auth._persist);
-    // console.log(LoginDetails,"[[[[[[------------------sssssssssssss------------------------------")
-  
-    useEffect(() => {
-      // const timer = setTimeout(() => {
-      // }, 1000);
-  
-      // return () => clearTimeout(timer);
-  
-      if (rehydrated) {
-        console.log(LoginDetails,">>>>>>>>>>>>>>>>>>LoginDetails")
-        setTimeout(() => {
-          if (LoginDetails) {
-            navigation.replace('HomeScreen');
-          }
-          else{
-        navigation.replace('Login'); 
-  
-          }
-        }, 500);
-      }
-  
-  
-      
-    }, [rehydrated,LoginDetails]);
   const screens = useSelector(state => state?.onboarding?.screens || []);
+  const onboardingLoading = useSelector(state => state?.onboarding?.loading);
+
   const navigation = useNavigation();
   const dispatch = useDispatch();
 
@@ -52,11 +31,46 @@ const Page = () => {
     dispatch(fetchOnboardingScreens());
   }, []);
 
+  // useEffect(() => {
+  //   if (rehydrated) {
+  //     timeoutId = setTimeout(() => {
+  //       if (LoginDetails) {
+  //         navigation.replace('HomeScreen');
+  //       } else {
+  //         navigation.replace('Login');
+  //       }
+  //     }, 2000);
+  //   }
+  // }, [rehydrated]);
+
+  /* SKELETON LOADER */
+  if (!rehydrated || (onboardingLoading && (!screens || screens.length === 0))) {
+    return (
+      <View style={styles.container}>
+        <StatusBar translucent backgroundColor="transparent" />
+
+        <View style={styles.skeletonImage} />
+
+        <View style={styles.skeletonSkip} />
+
+        <View style={styles.skeletonContent}>
+          <View style={styles.skeletonTitle} />
+          <View style={styles.skeletonSubtitle} />
+          <View style={[styles.skeletonSubtitle, { width: '70%' }]} />
+        </View>
+
+        <View style={styles.skeletonFooter}>
+          <View style={styles.skeletonDots} />
+          <View style={styles.skeletonNextBtn} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar translucent backgroundColor="transparent" />
 
-      {/* BACKGROUND IMAGE */}
       <ImageBackground
         source={{ uri: screens[0]?.onboarding_image }}
         style={styles.bgImage}
@@ -65,7 +79,13 @@ const Page = () => {
         {/* HEADER */}
         <View style={styles.header}>
           <TouchableOpacity
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => {
+              if (LoginDetails) {
+                navigation.navigate('HomeScreen');
+              } else {
+                navigation.navigate('Login');
+              }
+            }}
             style={styles.skipBtn}
           >
             <Text style={styles.skipText}>Skip</Text>
@@ -80,52 +100,52 @@ const Page = () => {
           <Text style={styles.title}>
             {screens[0]?.onboarding_heading}
           </Text>
+
           <Text style={styles.subtitle}>
             {screens[0]?.onboarding_description}
           </Text>
         </View>
       </ImageBackground>
 
-
-
-
-
       {/* FOOTER */}
-<View style={styles.footer}>
-  {/* DOTS */}
-  <View style={styles.dots}>
-    {[0, 1, 2].map((_, index) => (
-      <View
-        key={index}
-        style={[
-          styles.dot,
-          index === 0 && styles.activeDot, // change index dynamically later
-        ]}
-      />
-    ))}
-  </View>
+      <View style={styles.footer}>
+        <View style={styles.dots}>
+          {[0, 1, 2].map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.dot,
+                index === 0 && styles.activeDot,
+              ]}
+            />
+          ))}
+        </View>
 
-  {/* NEXT BUTTON */}
-  <TouchableOpacity
-    style={styles.nextBtn}
-    onPress={() => navigation.navigate('Login')}
-  >
-    <Text style={styles.nextText}>Next</Text>
-  </TouchableOpacity>
-</View>
-
+        <TouchableOpacity
+          style={styles.nextBtn}
+          onPress={() => {
+            clearTimeout(timeoutId);
+            if (LoginDetails) {
+              navigation.navigate('HomeScreen');
+            } else {
+              navigation.navigate('Login');
+            }
+          }}
+        >
+          <Text style={styles.nextText}>Next</Text>
+        </TouchableOpacity>
+      </View>
     </View>
-
-
-
   );
 };
 
-export default Page;
+export default Page2;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+    marginTop: -22,
   },
 
   bgImage: {
@@ -136,7 +156,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  /* HEADER */
   header: {
     paddingTop: 60,
     paddingHorizontal: 20,
@@ -151,6 +170,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     elevation: 5,
+    position: 'absolute',
+    left: 110,
+    top: 60,
   },
 
   skipText: {
@@ -169,7 +191,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  /* CONTENT */
   content: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -189,47 +210,111 @@ const styles = StyleSheet.create({
     color: '#333',
     lineHeight: 24,
   },
-  /* FOOTER */
-footer: {
-  position: 'absolute',
-  bottom: 30,
-  left: 20,
-  right: 20,
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
 
-dots: {
-  flexDirection: 'row',
-  alignItems: 'center',
-},
+  footer: {
+    position: 'absolute',
+    bottom: 30,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 
-dot: {
-  width: 8,
-  height: 8,
-  borderRadius: 4,
-  backgroundColor: '#cfcfcf',
-  marginRight: 6,
-},
+  dots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
 
-activeDot: {
-  width: 22,
-  backgroundColor: '#000',
-},
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#cfcfcf',
+    marginRight: 6,
+  },
 
-nextBtn: {
-  backgroundColor: '#ff9800',
-  paddingHorizontal: 26,
-  paddingVertical: 12,
-  borderRadius: 16,
-  elevation: 6,
-},
+  activeDot: {
+    width: 22,
+    backgroundColor: '#000',
+  },
 
-nextText: {
-  color: '#fff',
-  fontSize: 18,
-  fontWeight: '700',
-},
+  nextBtn: {
+    backgroundColor: '#ff9800',
+    paddingHorizontal: 26,
+    paddingVertical: 12,
+    borderRadius: 16,
+    elevation: 6,
+  },
 
+  nextText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  /* SKELETON */
+
+  skeletonImage: {
+    width: width,
+    height: height * 0.65,
+    backgroundColor: '#e0e0e0',
+  },
+
+  skeletonSkip: {
+    width: 90,
+    height: 35,
+    borderRadius: 20,
+    backgroundColor: '#e0e0e0',
+    position: 'absolute',
+    top: 60,
+    left: 110,
+  },
+
+  skeletonContent: {
+    position: 'absolute',
+    bottom: 120,
+    left: 20,
+    right: 20,
+  },
+
+  skeletonTitle: {
+    width: '60%',
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: '#e0e0e0',
+    marginBottom: 10,
+  },
+
+  skeletonSubtitle: {
+    width: '90%',
+    height: 18,
+    borderRadius: 6,
+    backgroundColor: '#e0e0e0',
+    marginBottom: 6,
+  },
+
+  skeletonFooter: {
+    position: 'absolute',
+    bottom: 30,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  skeletonDots: {
+    width: 60,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#e0e0e0',
+  },
+
+  skeletonNextBtn: {
+    width: 90,
+    height: 40,
+    borderRadius: 16,
+    backgroundColor: '#e0e0e0',
+  },
 });

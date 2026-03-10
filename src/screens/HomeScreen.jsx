@@ -15,6 +15,7 @@ import {useNavigation} from '@react-navigation/native';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {fetchSubCategories} from '../redux/subcategorySlice';
+import { ImageBackground } from 'react-native';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
@@ -99,9 +100,17 @@ const HomeScreen = () => {
   }
 
   return (
+    
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
+      {/* <ImageBackground
+  source={require('../assets/Logo.png')}
+  style={styles.bg}
+  resizeMode="cover"
+>   */}
+
+
+  <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
           <Text style={styles.deliverText}>
             Deliver to{' '}
@@ -119,6 +128,7 @@ const HomeScreen = () => {
           {reduxSelectedAddress?.full_address || 'Select Address'}
         </Text> */}
       </View>
+      {/* </ImageBackground>   */}
 
       {/* Search */}
       <TouchableOpacity 

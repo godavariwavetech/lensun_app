@@ -33,6 +33,9 @@ import {removeCoupon} from '../redux/CouponSlice';
 import {fetchSlotTimings} from '../redux/slotSlice';
 import DatePicker from 'react-native-date-picker';
 import {fetchFCMToken} from '../services/NotificationsService';
+import {updatePaymentDetails} from '../redux/updatePaymentSlice';
+import RazorpayCheckout from 'react-native-razorpay';
+import {getProfile} from '../redux/profileSlice';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -41,7 +44,7 @@ const GREEN = '#16a34a';
 const LIGHT_GREEN = '#e7f6ee';
 const GRAY = '#f6f6f6';
 
-const CartScreen = ({}) => {
+const CartScreen = ({route}) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
@@ -93,7 +96,9 @@ const CartScreen = ({}) => {
   const [selectedTip, setSelectedTip] = useState(null);
   const [customTip, setCustomTip] = useState('');
   const tipAmount =
-    selectedTip === 'Other' ? Number(customTip) || 0 : Number(selectedTip) || 0;
+    selectedTip === 'Other'
+      ? Math.max(0, parseInt(customTip) || 0)
+      : Math.max(0, parseInt(selectedTip) || 0);
 
   /* ================= DELIVERY FEE ================= */
   const deliveryFee = warehouse?.delivery_charges || 0;
@@ -106,6 +111,7 @@ const CartScreen = ({}) => {
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
   const {mobile} = useSelector(state => state.Auth);
+  const {from} = route.params || {};
 
   /* ================= ADDRESS ================= */
   const {
@@ -127,6 +133,8 @@ const CartScreen = ({}) => {
   const [customerPhone, setCustomerPhone] = useState(
     mobile || selectedAddress?.customer_mobile_number || '',
   );
+  const profileUser = useSelector(state => state.profile?.user);
+  console.log(profileUser, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>user');
 
   // Update customer info when address or customer changes
   useEffect(() => {
@@ -169,7 +177,8 @@ const CartScreen = ({}) => {
   /* ================= SLOT TIMINGS ================= */
 
   const deliverySlots = useSelector(state => state?.slots?.slots);
-  const {Slots} = useSelector(state => state?.slots?.slots);
+  // const {Slots} = useSelector(state => state?.slots?.slots);
+  console.log(deliverySlots, '>>>>>>>>>>>>>>>>>>>>slots');
 
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -177,6 +186,14 @@ const CartScreen = ({}) => {
     tomorrow.setDate(tomorrow.getDate() + 1);
     return tomorrow;
   });
+
+  const [showOptions, setShowOptions] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('Cash on Delivery');
+
+  const selectPayment = method => {
+    setPaymentMethod(method);
+    setShowOptions(false);
+  };
 
   /* ================= FETCH ADDRESSES ================= */
   useEffect(() => {
@@ -189,36 +206,37 @@ const CartScreen = ({}) => {
   useEffect(() => {
     // Address selection is now handled in Redux
     // This effect ensures we have a selected address when addresses are loaded
+    dispatch(getProfile(customerId));
   }, [addressList, reduxSelectedAddress]);
 
   /* ================= ORDER SUCCESS ================= */
-  useEffect(() => {
-    if (success && orderDetails) {
-      // Calculate total savings BEFORE clearing cart
-      const totalSavings = cartItems.reduce((sum, item) => {
-        const itemActualPrice = Number(
-          item.actual_price || item.mrp || item.price,
-        );
-        const itemSellingPrice = Number(item.price);
-        const savings = (itemActualPrice - itemSellingPrice) * item.quantity;
-        return sum + savings;
-      }, 0);
+  // useEffect(() => {
+  //   if (success && orderDetails) {
+  //     // Calculate total savings BEFORE clearing cart
+  //     const totalSavings = cartItems.reduce((sum, item) => {
+  //       const itemActualPrice = Number(
+  //         item.actual_price || item.mrp || item.price,
+  //       );
+  //       const itemSellingPrice = Number(item.price);
+  //       const savings = (itemActualPrice - itemSellingPrice) * item.quantity;
+  //       return sum + savings;
+  //     }, 0);
 
-      // Clear cart after successful order
-      dispatch(clearCart());
+  //     // Clear cart after successful order
+  //     dispatch(clearCart());
 
-      navigation.replace('orderPlaced', {
-        address: selectedAddress,
-        orderDetails: orderDetails,
-        savings: totalSavings,
-      });
+  //     navigation.replace('orderPlaced', {
+  //       address: selectedAddress,
+  //       orderDetails: orderDetails,
+  //       savings: totalSavings,
+  //     });
 
-      // Reset order state after navigation
-      setTimeout(() => {
-        dispatch(resetOrderState());
-      }, 100);
-    }
-  }, [success, orderDetails, navigation, selectedAddress, dispatch, cartItems]);
+  //     // Reset order state after navigation
+  //     setTimeout(() => {
+  //       dispatch(resetOrderState());
+  //     }, 100);
+  //   }
+  // }, [success, orderDetails, navigation, selectedAddress, dispatch, cartItems]);
 
   /* ================= ORDER ERROR ================= */
   useEffect(() => {
@@ -241,6 +259,20 @@ const CartScreen = ({}) => {
     navigation.navigate('AddressList', {
       selectedAddress: selectedAddress,
     });
+  };
+  const getAddressIcon = type => {
+    switch (type?.toLowerCase()) {
+      case 'home':
+        return 'home';
+      case 'work':
+        return 'briefcase';
+      case 'friends & family':
+        return 'people';
+      case 'hotel':
+        return 'bed-outline';
+      default:
+        return 'location-outline';
+    }
   };
 
   /* ================= BUILD SUB ORDER ARRAY ================= */
@@ -289,7 +321,10 @@ const CartScreen = ({}) => {
       Alert.alert('Select Slot', 'Please select delivery slot');
       return;
     }
-    const tipAmount = selectedTip === 'Other' ? customTip : selectedTip;
+    const tipAmount =
+      selectedTip === 'Other'
+        ? Number(customTip || 0)
+        : Number(selectedTip || 0);
     const token = await fetchFCMToken();
     // Validation
     if (!selectedAddress) {
@@ -350,8 +385,8 @@ const CartScreen = ({}) => {
 
       category_id: categoryId,
 
-      deliveryType: '0',
-      payment_type: 'Cash on Delivery',
+      deliveryType: paymentMethod === 'Cash on Delivery' ? 0 : 1,
+      payment_type: paymentMethod,
 
       grand_total: grandTotal - couponDiscount,
 
@@ -360,7 +395,7 @@ const CartScreen = ({}) => {
       total_saving_amount: totalSavingAmount,
 
       coupon_amount: couponDiscount || 0,
-      coupon_type: selectCoupon?.coupon_type || '',
+      coupon_type: selectCoupon?.coupon_type || 0,
       coupon_id: selectCoupon?.id || 0,
       coupon_category_id: selectCoupon?.coupon_category_id || 0,
 
@@ -402,8 +437,72 @@ const CartScreen = ({}) => {
     console.log('pppppppppppppppppppppppppppppppppp', payload);
 
     const res = await dispatch(placeOrder(payload));
-    console.log(res, '>>>>>>>>>>>>>>>.reOrder');
+    console.log(
+      res,
+      '>>>>>>>>>>>>>>>.reOrder',
+      paymentMethod === 'Online Payment' && res.payload?.status == 200,
+    );
+
+    if (paymentMethod === 'Cash on Delivery' && res.payload?.status == 200) {
+      dispatch(clearCart());
+      navigation.replace('orderPlaced');
+      return;
+    }
+
+    if (paymentMethod === 'Online Payment' && res.payload?.status == 200) {
+      const options = {
+        description: 'LenSun',
+        image:
+          'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
+        currency: 'INR',
+        key: 'rzp_live_zpQnUA710PO9qo',
+        amount: 10000,
+        order_id: res?.payload?.paymentinfo?.orderId?.id,
+        name: 'LenSun',
+        prefill: {
+          email: profileUser?.customer_email || '',
+          contact: profileUser?.customer_mobile_number || '',
+          name: customerName || '',
+        },
+        theme: {color: '#FFA500'},
+      };
+      console.log(options, '>>>>>>>>>>>>>>>>>>>>>>razorpay');
+
+      RazorpayCheckout.open(options)
+        .then(async data => {
+          const payload = {
+            payment_id: data?.razorpay_payment_id,
+            razorpay_order_id: res?.payload?.paymentinfo?.orderId?.id,
+            id: res?.payload?.id,
+          };
+          const paymentResult = await dispatch(updatePaymentDetails(payload));
+          console.log(paymentResult, '>>>>>>>>>>>>>>>>>>>>>>>>>result');
+          if (updatePaymentDetails.fulfilled.match(paymentResult)) {
+            dispatch(clearCart());
+            navigation.replace('orderPlaced');
+          } else {
+            Alert.alert(
+              'Payment Confirmation Failed',
+              'Your payment was successful but we could not confirm it. Please contact support.',
+            );
+          }
+        })
+        .catch(async error => {
+          // Step 3 (Failure): Hit updatepaymentstatus with failed status
+          // const paymentPayload = {
+          //   booking_id: booking_id,
+          //   payment_id: null, // No payment ID on failure
+          //   payment_status: 1, // 1 for failed
+          // };
+          // await dispatch(updatePaymentStatus(paymentPayload));
+          Alert.alert(
+            'Payment Failed',
+            'Your payment could not be processed. Please try again.',
+          );
+        });
+    }
   };
+
   const handleSaveCart = async () => {
     const token = await fetchFCMToken();
 
@@ -549,7 +648,11 @@ const CartScreen = ({}) => {
         {/* ADD MORE ITEMS */}
         <TouchableOpacity
           onPress={() => {
-            navigation.goBack();
+            if (from == 'savedList') {
+              navigation.navigate('products');
+            } else {
+              navigation.navigate('products');
+            }
           }}
           style={styles.addMore}>
           <Text style={styles.addMoreText}>+ Add more items</Text>
@@ -602,7 +705,10 @@ const CartScreen = ({}) => {
             </ScrollView>
 
             {/* COMMON SLOT TIMINGS */}
-            <View style={styles.slotRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.slotRow}>
               {deliverySlots?.map(slot => {
                 const isSelected = selectedSlot?.id === slot.id;
 
@@ -613,6 +719,7 @@ const CartScreen = ({}) => {
                     style={[
                       styles.slotButton,
                       isSelected && styles.activeSlotButton,
+                      {marginRight: 10}, // gap between slots
                     ]}>
                     <Text
                       style={[
@@ -624,7 +731,7 @@ const CartScreen = ({}) => {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
 
             <Text style={styles.slotNote}>
               Please book bulk orders 1 day in advance
@@ -636,27 +743,40 @@ const CartScreen = ({}) => {
           <Ionicons name="create-outline" size={20} color={GREEN} />
           <TextInput
             style={styles.rowText}
-            placeholder="write instructions"
+            placeholder="Write instructions"
             placeholderTextColor={'#111'}
             value={orderInstructions}
             onChangeText={setOrderInstructions}
           />
         </View>
         {/* DELIVERY ADDRESS */}
-        <TouchableOpacity onPress={handleAddress}>
-          <View style={styles.rowBox}>
-            <Ionicons name="home-outline" size={20} color={GREEN} />
-            <View style={{flex: 1}}>
-              <Text style={styles.rowTitle}>
-                {selectedAddress?.address_type || 'Select Address'}
-              </Text>
-              <Text style={styles.rowSub}>
-                {selectedAddress?.full_address || 'Choose delivery address'}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} />
-          </View>
-        </TouchableOpacity>
+     <TouchableOpacity onPress={handleAddress}>
+  <View style={styles.rowBox}>
+
+    {/* Address Icon Box */}
+    <View style={styles.addressIconBox}>
+      <Ionicons
+        name={getAddressIcon(selectedAddress?.address_type)}
+        size={18}
+        color="#fff"
+      />
+    </View>
+
+    {/* Address Info */}
+    <View style={{flex: 1}}>
+      <Text style={styles.rowTitle}>
+        {selectedAddress?.address_type || 'Select Address'}
+      </Text>
+
+      <Text style={styles.rowSub} numberOfLines={2}>
+        {selectedAddress?.full_address || 'Choose delivery address'}
+      </Text>
+    </View>
+
+    <Ionicons name="chevron-forward" size={20} color="#888" />
+
+  </View>
+</TouchableOpacity>
         {/* NAME */}
         <View style={styles.rowBox}>
           <Ionicons name="person-outline" size={20} color={GREEN} />
@@ -798,10 +918,17 @@ const CartScreen = ({}) => {
               {/* <Text style={styles.strikeText}>₹{deliveryFee.toFixed(2)}</Text> */}
               <Text style={styles.freeText}>
                 {' '}
-                ₹{deliveryFee.toFixed(2) > 0 ? deliveryFee.toFixed(2) : 'FREE'}
+                {deliveryFee > 0 ? `₹${deliveryFee.toFixed(2)}` : 'FREE'}
               </Text>
             </View>
           </View>
+          {/* Tip */}
+          {tipAmount > 0 && (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Tip for delivery partner</Text>
+              <Text style={styles.priceText}>₹{tipAmount.toFixed(2)}</Text>
+            </View>
+          )}
 
           {/* Handling */}
           {/* <View style={styles.row}>
@@ -821,10 +948,51 @@ const CartScreen = ({}) => {
           </View>
         </View>
         {/* PAYMENT METHOD */}
-        <View style={styles.rowBox}>
-          <Ionicons name="wallet-outline" size={20} color={GREEN} />
-          <Text style={styles.rowText}>Cash on Delivery</Text>
-          <Ionicons name="chevron-down" size={20} />
+        <View style={styles.paymentContainer}>
+          {/* Main Row */}
+          <TouchableOpacity
+            style={styles.rowBox1}
+            activeOpacity={0.8}
+            onPress={() => setShowOptions(!showOptions)}>
+            <View style={styles.leftRow}>
+              {/* <Ionicons name="wallet-outline" size={20} color={GREEN} /> */}
+              <Ionicons
+                name={
+                  paymentMethod === 'Cash on Delivery'
+                    ? 'cash-outline'
+                    : 'card-outline'
+                }
+                size={18}
+                color={GREEN}
+              />
+              <Text style={styles.rowText1}>{paymentMethod}</Text>
+            </View>
+
+            <Ionicons
+              name={showOptions ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color="#555"
+            />
+          </TouchableOpacity>
+
+          {/* Options */}
+          {showOptions && (
+            <View style={styles.optionBox1}>
+              <TouchableOpacity
+                style={styles.optionRow1}
+                onPress={() => selectPayment('Cash on Delivery')}>
+                <Ionicons name="cash-outline" size={18} color={GREEN} />
+                <Text style={styles.optionText1}>Cash on Delivery</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.optionRow1}
+                onPress={() => selectPayment('Online Payment')}>
+                <Ionicons name="card-outline" size={18} color={GREEN} />
+                <Text style={styles.optionText1}>Online Payment</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -958,7 +1126,7 @@ const styles = StyleSheet.create({
 
   slotRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    paddingHorizontal: 5,
   },
 
   slotButton: {
@@ -966,10 +1134,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 12,
     paddingVertical: 10,
+    paddingHorizontal: 10,
     marginRight: 8,
     borderWidth: 1,
     borderColor: '#ddd',
     alignItems: 'center',
+    height: 'auto',
+    width: 'auto',
   },
 
   activeSlotButton: {
@@ -1006,6 +1177,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
     marginBottom: 15,
+    marginRight: 5,
   },
 
   dateText: {
@@ -1246,6 +1418,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     minHeight: 50, // Layout fix: Minimum height for touch targets
   },
+  addressIconBox: {
+  width: 36,
+  height: 36,
+  borderRadius: 10,
+  backgroundColor: GREEN,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginRight: 10,
+},
 
   rowText: {
     flex: 1,
@@ -1263,6 +1444,57 @@ const styles = StyleSheet.create({
     color: '#777',
     marginLeft: SCREEN_WIDTH * 0.038, // Layout fix: Responsive margin
     marginTop: 2,
+  },
+  paymentContainer: {
+    marginTop: 15,
+  },
+
+  rowBox1: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fff',
+    paddingVertical: 14,
+    paddingHorizontal: 15,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+  },
+
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  rowText1: {
+    fontSize: 15,
+    marginLeft: 10,
+    fontWeight: '500',
+    color: '#333',
+  },
+
+  optionBox1: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+    overflow: 'hidden',
+  },
+
+  optionRow1: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    borderBottomWidth: 0.5,
+    borderColor: '#eee',
+  },
+
+  optionText1: {
+    fontSize: 15,
+    marginLeft: 10,
+    color: '#333',
   },
   inputField: {
     flex: 1,

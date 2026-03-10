@@ -323,7 +323,8 @@ const ProductsScreen = ({route}) => {
           {/* ⭐ RATING (FIXED) */}
           <View style={styles.ratingRow}>
             {renderStars(item.product_rating)}
-            <Text style={styles.ratingText}>({item.product_rating || 0})</Text>
+            <Text style={styles.ratingText}> ({Number(item?.product_rating || 0).toFixed(1)})</Text>
+           
           </View>
 
           {/* OFFER */}

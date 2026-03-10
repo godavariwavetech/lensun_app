@@ -31,10 +31,10 @@ const GREEN = '#1fa24a';
 const GOOGLE_API_KEY = 'AIzaSyByo-9q_FBV47m-yTQilQ4eQaP-lumarXk';
 
 const DEFAULT_REGION = {
-latitude: 16.9891,
-longitude: 81.7785,
-latitudeDelta: 0.01,
-longitudeDelta: 0.01,
+  latitude: 16.9891,
+  longitude: 81.7785,
+  latitudeDelta: 0.01,
+  longitudeDelta: 0.01,
 };
 
 const AddressScreen = () => {
@@ -59,39 +59,22 @@ const AddressScreen = () => {
   const [mobile, setMobile] = useState('');
   const [addressType, setAddressType] = useState('Home');
 
-
-    const {
-      addressList,
-      loading: addressLoading,
-      error: addressError,
-      selectedAddress: reduxSelectedAddress,
-    } = useSelector(state => state.address);
+  /* NEW STATE FOR OTHER ADDRESS TYPE */
+  const [customAddressType, setCustomAddressType] = useState('');
 
   /* ================= REVERSE GEOCODING ================= */
+
   const fetchAddressFromCoords = async (latitude, longitude) => {
-    console.log(latitude,longitude)
     try {
       const response = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${GOOGLE_API_KEY}`
       );
-      console.log(response,">>>>>>>>>>>>>>>RESPONSEEE,,E")
 
       const data = await response.json();
-      console.log(data,">>>>>>>>>>>>>>>>>>>>>>>>>>>>dataaaaaaaaa")
-      const shortAddress=data?.results[0]?.address_components[4]?.long_name
-      console.log(shortAddress,'???????????????????????????')
 
       if (data.results && data.results.length > 0) {
         const addressResult = data.results[0];
-
         setFullAddress(addressResult.formatted_address);
-
-        const short = addressResult.address_components
-          .slice(0, 3)
-          .map(comp => comp.long_name)
-          .join(', ');
-
-        // setHouseDetails(short);
       }
     } catch (err) {
       console.log('Reverse Geocode Error:', err);
@@ -99,6 +82,7 @@ const AddressScreen = () => {
   };
 
   /* ================= LOCATE ME ================= */
+
   const locateMe = async () => {
     try {
       const currentLocation = await LocationService.getLocation();
@@ -136,13 +120,20 @@ const AddressScreen = () => {
       latitude: region.latitude,
       longitude: region.longitude,
     });
+
     fetchAddressFromCoords(region.latitude, region.longitude);
   };
 
   /* ================= SAVE ADDRESS ================= */
+
   const handleSaveAddress = () => {
     if (!receiverName || !houseDetails || !fullAddress || !mobile) {
       Alert.alert('Missing Info', 'Please fill all address fields');
+      return;
+    }
+
+    if (addressType === 'Other' && !customAddressType) {
+      Alert.alert('Address Type', 'Please enter address type');
       return;
     }
 
@@ -152,14 +143,13 @@ const AddressScreen = () => {
     const payload = {
       customer_name: receiverName,
       customer_mobile_number: mobile || mobileNumber,
-      address_type: addressType,
+      address_type: addressType === 'Other' ? customAddressType : addressType,
       full_address: fullAddress,
       short_address: houseDetails,
       customer_latitude: markerPosition.latitude.toString(),
       customer_longitude: markerPosition.longitude.toString(),
       location_id: locationId,
       customer_id: customerId,
-      // city_name: warehouse?.city_name || 'City',z
       location_name: warehouse?.location_name || 'Location',
     };
 
@@ -167,6 +157,7 @@ const AddressScreen = () => {
   };
 
   /* ================= SUCCESS / ERROR ================= */
+
   useEffect(() => {
     locateMe();
 
@@ -202,8 +193,9 @@ const AddressScreen = () => {
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
-            
+
             {/* MAP */}
+
             <View style={styles.mapWrapper}>
               <MapView
                 ref={mapRef}
@@ -221,7 +213,8 @@ const AddressScreen = () => {
 
               <TouchableOpacity
                 style={styles.backBtn}
-                onPress={() => navigation.goBack()}>
+                onPress={() => navigation.goBack()}
+              >
                 <Ionicons name="arrow-back" size={22} color="#000" />
               </TouchableOpacity>
 
@@ -232,43 +225,68 @@ const AddressScreen = () => {
             </View>
 
             {/* FORM */}
+
             <ScrollView contentContainerStyle={styles.content}>
               <Text style={styles.infoTitle}>Add Detailed Address</Text>
               <Text style={styles.infoSub}>
                 A detailed address helps our delivery partner reach you easily.
               </Text>
 
-              {/* <View>Recent address</View> */}
+              {/* SAVE AS */}
 
               <Text style={styles.saveAs}>Save as</Text>
+
               <View style={styles.saveRow}>
-                {['Home', 'Work', 'Friends & Family'].map(type => (
+                {[
+                  { label: 'Home', icon: 'home-outline' },
+                  { label: 'Work', icon: 'briefcase-outline' },
+                  { label: 'Friends & Family', icon: 'people-outline' },
+                  { label: 'Other', icon: 'location-outline' },
+                ].map(item => (
                   <TouchableOpacity
-                    key={type}
-                    onPress={() => setAddressType(type)}
+                    key={item.label}
+                    onPress={() => setAddressType(item.label)}
                     style={[
                       styles.saveChip,
-                      addressType === type && styles.activeSave,
+                      addressType === item.label && styles.activeSave,
                     ]}
                   >
+                    <Ionicons
+                      name={item.icon}
+                      size={16}
+                      color={addressType === item.label ? '#fff' : '#555'}
+                      style={{ marginRight: 6 }}
+                    />
+
                     <Text
                       style={[
                         styles.saveChipText,
-                        addressType === type && styles.activeSaveText,
+                        addressType === item.label && styles.activeSaveText,
                       ]}
                     >
-                      {type}
+                      {item.label}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {/* SHOW INPUT IF OTHER */}
+
+              {addressType === 'Other' && (
+                <TextInput
+                  placeholder="Enter address type (Example: Hostel, PG)"
+                  style={styles.input}
+                  value={customAddressType}
+                  onChangeText={setCustomAddressType}
+                  placeholderTextColor="#999"
+                />
+              )}
 
               <TextInput
                 placeholder="Receiver Name"
                 style={styles.input}
                 value={receiverName}
                 onChangeText={setReceiverName}
-                autoCapitalize="words"
                 placeholderTextColor="#999"
               />
 
@@ -302,6 +320,7 @@ const AddressScreen = () => {
             </ScrollView>
 
             {/* FOOTER */}
+
             <View style={styles.footer}>
               <TouchableOpacity
                 style={[styles.saveBtn, loading && styles.saveBtnDisabled]}
@@ -322,139 +341,145 @@ const AddressScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  mapWrapper: { height: 280 },
-  map: { width: '100%', height: '100%' },
 
-  backBtn: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 5,
+  container:{ flex:1, backgroundColor:'#fff' },
+
+  mapWrapper:{ height:280 },
+
+  map:{ width:'100%', height:'100%' },
+
+  backBtn:{
+    position:'absolute',
+    top:12,
+    left:12,
+    width:40,
+    height:40,
+    borderRadius:20,
+    backgroundColor:'#fff',
+    justifyContent:'center',
+    alignItems:'center',
+    elevation:5,
   },
 
-  locateBtn: {
-    position: 'absolute',
-    bottom: 16,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GREEN,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
-    elevation: 5,
+  locateBtn:{
+    position:'absolute',
+    bottom:16,
+    right:16,
+    flexDirection:'row',
+    alignItems:'center',
+    backgroundColor:GREEN,
+    paddingHorizontal:16,
+    paddingVertical:10,
+    borderRadius:24,
+    elevation:5,
   },
 
-  locateText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 6,
+  locateText:{
+    color:'#fff',
+    fontSize:14,
+    fontWeight:'600',
+    marginLeft:6,
   },
 
-  content: {
-    padding: 20,
-    paddingBottom: 140,
+  content:{
+    padding:20,
+    paddingBottom:140,
   },
 
-  infoTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
+  infoTitle:{
+    fontSize:20,
+    fontWeight:'700',
+    marginBottom:8,
   },
 
-  infoSub: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 24,
+  infoSub:{
+    fontSize:14,
+    color:'#666',
+    marginBottom:24,
   },
 
-  saveAs: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+  saveAs:{
+    fontSize:16,
+    fontWeight:'600',
+    marginBottom:12,
   },
 
-  saveRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 24,
+  saveRow:{
+    flexDirection:'row',
+    flexWrap:'wrap',
+    marginBottom:16,
   },
 
-  saveChip: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: '#f5f5f5',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    marginRight: 12,
-    marginBottom: 12,
+  saveChip:{
+    flexDirection:'row',
+    alignItems:'center',
+    paddingHorizontal:16,
+    paddingVertical:10,
+    borderRadius:20,
+    backgroundColor:'#f5f5f5',
+    borderWidth:1,
+    borderColor:'#e0e0e0',
+    marginRight:10,
+    marginBottom:10,
   },
 
-  activeSave: {
-    backgroundColor: GREEN,
-    borderColor: GREEN,
+  activeSave:{
+    backgroundColor:GREEN,
+    borderColor:GREEN,
   },
 
-  saveChipText: {
-    fontSize: 14,
-    color: '#666',
+  saveChipText:{
+    fontSize:14,
+    color:'#666',
   },
 
-  activeSaveText: {
-    color: '#fff',
+  activeSaveText:{
+    color:'#fff',
   },
 
-  input: {
-    backgroundColor: '#f9f9f9',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    marginBottom: 16,
+  input:{
+    backgroundColor:'#f9f9f9',
+    borderRadius:8,
+    paddingHorizontal:16,
+    paddingVertical:14,
+    fontSize:16,
+    borderWidth:1,
+    borderColor:'#e0e0e0',
+    marginBottom:16,
   },
 
-  fullAddressInput: {
-    minHeight: 100,
+  fullAddressInput:{
+    minHeight:100,
   },
 
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#fff',
-    padding: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#eee',
+  footer:{
+    position:'absolute',
+    bottom:0,
+    left:0,
+    right:0,
+    backgroundColor:'#fff',
+    padding:20,
+    borderTopWidth:1,
+    borderTopColor:'#eee',
   },
 
-  saveBtn: {
-    backgroundColor: GREEN,
-    borderRadius: 8,
-    paddingVertical: 16,
-    alignItems: 'center',
+  saveBtn:{
+    backgroundColor:GREEN,
+    borderRadius:8,
+    paddingVertical:16,
+    alignItems:'center',
   },
 
-  saveBtnDisabled: {
-    opacity: 0.6,
+  saveBtnDisabled:{
+    opacity:0.6,
   },
 
-  saveBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  saveBtnText:{
+    color:'#fff',
+    fontSize:16,
+    fontWeight:'600',
   },
+
 });
 
 export default AddressScreen;

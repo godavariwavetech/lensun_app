@@ -15,14 +15,13 @@ import {
   removeCartItem,
   removeTotalCartItems,
 } from '../redux/cartSaveSlice';
+import useAddToCart from '../hooks/useAddToCart';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
+  const { handleAddToCart } = useAddToCart();
 
-  const {
-    savedCartData,
-    fetchLoading,
-  } = useSelector(state => state.cartSave);
+  const { savedCartData } = useSelector(state => state.cartSave);
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -36,9 +35,46 @@ const SavedListScreen = ({ navigation }) => {
   const SavedCart = savedCartData;
   const isEmpty = !SavedCart?.data || SavedCart?.data.length === 0;
 
-  // ------------------ PRODUCT CARD ------------------
+  // ---------------- ADD TO CART (same flow as ProductDetails / other screens) ----------------
+  const HandleCart = (items, orderId) => {
+    if (!items || items.length === 0) return;
+
+    items.forEach(product => {
+      const payload = {
+        id: product.item_id,
+        unique_code: product.unique_code || String(product.item_id),
+        variant_id: product.variant_id ?? product.item_id,
+        name: product.item_name,
+        item_name: product.item_name,
+        price: product.selling_price ?? product.item_price,
+        selling_price: product.selling_price ?? product.item_price,
+        actual_price: product.actual_price ?? product.actualitem_price,
+        image: product.item_image,
+        item_image: product.item_image,
+        quantity: product.sub_item_count ?? 1,
+        variant: product.item_size,
+        category_id: product.category_id,
+        sub_category_id: product.sub_category_id,
+        shop_id: product.shop_id,
+        filter_two: product.filter_two,
+      };
+      handleAddToCart(payload);
+    });
+
+    // Remove this list from saved list after adding to cart
+    if (orderId != null) {
+      dispatch(removeTotalCartItems({ order_id: orderId }))
+        .unwrap()
+        .then(() => {
+          dispatch(getSavedCart({ customer_id: customerId }));
+        });
+    }
+
+    navigation.navigate('CartScreen');
+  };
+
+  // ---------------- PRODUCT CARD ----------------
   const renderProduct = item => (
-    
     <View style={styles.productCard}>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={2} style={styles.productTitle}>
@@ -68,15 +104,11 @@ const SavedListScreen = ({ navigation }) => {
 
         <TouchableOpacity
           onPress={async () => {
-            console.log(">>>>>>>>>>>>>>>>>>>>>>BNBNBNBNBNBBNNBBN")
-         const resp =    await dispatch(removeCartItem({ id: item.id}))
+            await dispatch(removeCartItem({ id: item.id }))
               .unwrap()
               .then(() => {
-                console.log(">>>>>>>>>>>>>>>>CALLINGGGGGGG<<<><><><")
                 dispatch(getSavedCart({ customer_id: customerId }));
               });
-
-              console.log(resp,">>>>>>>>>>>>>>RESPOOOO")
           }}
           style={styles.deleteIcon}
         >
@@ -84,10 +116,9 @@ const SavedListScreen = ({ navigation }) => {
         </TouchableOpacity>
       </View>
     </View>
-    
   );
 
-  // ------------------ LIST CARD ------------------
+  // ---------------- LIST CARD ----------------
   const renderList = ({ item }) => (
     <View style={styles.listCard}>
       <View style={styles.listHeader}>
@@ -112,13 +143,16 @@ const SavedListScreen = ({ navigation }) => {
         <View key={product.id}>{renderProduct(product)}</View>
       ))}
 
-      <TouchableOpacity style={styles.addButton}>
+      <TouchableOpacity
+        onPress={() => HandleCart(item.items, item.order_id)}
+        style={styles.addButton}
+      >
         <Text style={styles.addButtonText}>Add to cart</Text>
       </TouchableOpacity>
     </View>
   );
 
-  // ------------------ MAIN RETURN ------------------
+  // ---------------- MAIN RETURN ----------------
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />

@@ -10,6 +10,7 @@ export const placeOrder = createAsyncThunk(
       const response = await api.post('/public_app/orderplaced', orderData);
       return response.data;
     } catch (error) {
+      console.log(">>>>>>>>>>>>>>>>>>>ERROR",error)
       return rejectWithValue(
         error.response?.data || {message: 'Order failed'}
       );

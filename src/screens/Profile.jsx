@@ -30,6 +30,7 @@ const Profile = () => {
 
   /* ===================== REDUX STATE ===================== */
   const profileUser = useSelector(state => state.profile?.user);
+  console.log(profileUser,'>>>>>>>>>>>>>>>>>>>>>>???????')
   const authCustomer = useSelector(state => state.Auth?.customer);
   const {mobile} = useSelector(state => state.Auth);
   const customer = useSelector(state => state.Auth?.customer);

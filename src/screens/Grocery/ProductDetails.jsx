@@ -493,11 +493,11 @@ const ProductDetails = ({route}) => {
                           )}
 
                           {/* RATING BADGE */}
-                          <View style={styles.ratingBadge}>
+                          {i.product_rating>0 && <View style={styles.ratingBadge}>
                             <Text style={styles.ratingValue}>
-                              {i.product_rating || 4.1} ★
+                              {i.product_rating } ★
                             </Text>
-                          </View>
+                          </View>}
 
                           {/* ADD BUTTON */}
                           {isInCart?.length === 0 ? (
@@ -1096,11 +1096,15 @@ const styles = StyleSheet.create({
 
   cartBtn: {
     backgroundColor: '#D32F2F',
-    paddingHorizontal: 28,
-    paddingVertical: 12,
+    paddingHorizontal: 25,
+    paddingVertical: 10,
     borderRadius: 10,
+    height:'auto',
+    width:'auto',
+    justifyContent:'center',alignItems:'center'
   },
-  cartText: {color: '#fff', fontWeight: '700'},
+   cartText: {color: '#fff',fontSize:17, fontWeight: '700'},
+
 
   qtyContainer: {
     flexDirection: 'row',
@@ -1108,6 +1112,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#0C831F',
     borderRadius: 8,
     paddingHorizontal: 10,
+    
+     height:35,
+    width:'auto',
   },
 
   qtyBtn: {

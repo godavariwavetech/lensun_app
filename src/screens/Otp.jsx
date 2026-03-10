@@ -6,59 +6,93 @@ import {
   TextInput,
   TouchableOpacity,
   StatusBar,
+  Image,
 } from 'react-native';
-import { useDispatch, useSelector } from 'react-redux';
-import { requestLoginOtp } from '../redux/reducers/auth';
-import { CommonActions } from '@react-navigation/native';
-import {customerLogin} from '../redux/reducers/auth';
+import {useDispatch, useSelector} from 'react-redux';
+import {requestLoginOtp, customerLogin} from '../redux/reducers/auth';
+import {CommonActions} from '@react-navigation/native';
 import ScreenLoader from '../components/ScreenLoader';
+import Icon from 'react-native-vector-icons/Ionicons';
+
 
 const Otp = ({navigation, route}) => {
-  const mobile = route?.params?.mobile ;
-  // const otpValue=route?.params?.otpValue;
+  const mobile = route?.params?.mobile;
+  const [otpValue, setOtpValue] = useState(route?.params?.otpValue);
 
-  const [otp, setOtp] = useState('');
-  const [otpValue,setotpValue]=useState(route?.params?.otpValue);
-  const [timer, setTimer] = useState(5);
-  const inputRef = useRef(null);
+  const [otp, setOtp] = useState(['', '', '', '']);
+  const [timer, setTimer] = useState(30);
+
+  const inputs = useRef([]);
+
   const dispatch = useDispatch();
-  // Countdown timer
+  const authLoading = useSelector(state => state.Auth?.loading);
+
+  /* TIMER */
   useEffect(() => {
-    console.log(otp,otpValue)
-    if (otp.length === 4 && otp ==otpValue) {
-      dispatch(customerLogin({ mobile, locationId: 1 }))
-      navigation.dispatch(
-                CommonActions.reset({
-                  index: 0,
-                  routes: [{ name: 'HomeScreen' }],
-                })
-              )
-
-      
-    }else if(otp.length ===4 && otp !=otpValue){
-      alert('Invalid OTP. Please try again.');
-      setOtp('');
-    }
-
     if (timer === 0) return;
+
     const interval = setInterval(() => {
       setTimer(t => t - 1);
     }, 1000);
+
     return () => clearInterval(interval);
-  }, [timer,otp]);
+  }, [timer]);
 
+  /* VERIFY OTP */
+  useEffect(() => {
+    const code = otp.join('');
 
-  const authLoading = useSelector(state => state.Auth?.loading);
+    if (code.length === 4) {
+      if (code === otpValue) {
+        dispatch(customerLogin({mobile, locationId: 1}));
 
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{name: 'HomeScreen'}],
+          }),
+        );
+      } else {
+        alert('Invalid OTP');
+        setOtp(['', '', '', '']);
+        inputs.current[0]?.focus();
+      }
+    }
+  }, [otp]);
+
+  /* INPUT CHANGE */
+  const handleChange = (text, index) => {
+    if (!/^[0-9]*$/.test(text)) return;
+
+    const newOtp = [...otp];
+    newOtp[index] = text;
+    setOtp(newOtp);
+
+    if (text && index < 3) {
+      inputs.current[index + 1].focus();
+    }
+  };
+
+  /* BACKSPACE SUPPORT */
+  const handleKeyPress = (e, index) => {
+    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
+      inputs.current[index - 1].focus();
+    }
+  };
+
+  /* RESEND OTP */
   const reSend = async () => {
     const response = await dispatch(requestLoginOtp(mobile));
-    if (response.payload?.status === 200 ) {
-      setotpValue(response.payload.loginotp);
-      setTimer(5);
-    }
-  }
 
-  if (authLoading && otp.length !== 4) {
+    if (response.payload?.status === 200) {
+      setOtpValue(response.payload.loginotp);
+      setTimer(30);
+      setOtp(['', '', '', '']);
+      inputs.current[0].focus();
+    }
+  };
+
+  if (authLoading) {
     return <ScreenLoader message="Verifying..." />;
   }
 
@@ -66,58 +100,57 @@ const Otp = ({navigation, route}) => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Header */}
+      {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backArrow}>←</Text>
+                    <Icon name="arrow-back" size={24} />
+          
         </TouchableOpacity>
+
         <Text style={styles.headerTitle}>OTP Verification</Text>
+
         <View style={{width: 30}} />
       </View>
 
-      {/* Brand */}
-      <Text style={styles.brand}>LenSun</Text>
+      {/* BRAND */}
+  <View style={styles.logoContainer}>
+  <Image
+    source={require('../assets/Logo.png')}
+    style={styles.logo}
+    resizeMode="contain"
+  />
+</View>
 
-      {/* Info */}
-      <Text style={styles.info}>We Have Sent a verification code to</Text>
+      {/* INFO */}
+      <Text style={styles.info}>
+        We Have Sent a verification code to
+      </Text>
+
       <Text style={styles.mobile}>{mobile}</Text>
 
-      {/* OTP Boxes */}
-      <TouchableOpacity
-        activeOpacity={1}
-        onPress={() => inputRef.current.focus()}
-        style={styles.otpRow}>
-        {[0, 1, 2, 3].map(index => (
-          <View
+      {/* OTP INPUT */}
+      <View style={styles.otpRow}>
+        {otp.map((digit, index) => (
+          <TextInput
             key={index}
-            style={[styles.otpBox, otp.length === index && styles.activeBox]}>
-            <Text style={styles.otpText}>{otp[index] || ''}</Text>
-          </View>
+            ref={ref => (inputs.current[index] = ref)}
+            value={digit}
+            onChangeText={text => handleChange(text, index)}
+            onKeyPress={e => handleKeyPress(e, index)}
+            keyboardType="number-pad"
+            maxLength={1}
+            style={styles.otpBox}
+            autoFocus={index === 0}
+          />
         ))}
+      </View>
+
+      {/* RESEND */}
+      <TouchableOpacity disabled={timer > 0} onPress={reSend}>
+        <Text style={styles.resend}>
+          {timer > 0 ? `Resend OTP in ${timer}s` : 'Resend OTP'}
+        </Text>
       </TouchableOpacity>
-
-      {/* Hidden Input */}
-      <TextInput
-        ref={inputRef}
-        value={otp}
-        onChangeText={text => {
-          if (text.length <= 4) setOtp(text.replace(/[^0-9]/g, ''));
-        }}
-        keyboardType="number-pad"
-        maxLength={4}
-        style={styles.hiddenInput}
-        autoFocus
-      />
-
-      {/* Resend */}
-     <TouchableOpacity
-     onPress={reSend}>
-
-      <Text style={styles.resend}>
-        {timer > 0 ? `Resend OTP in ${timer}` : 'Resend OTP'}
-      </Text>
-     </TouchableOpacity>
-
     </View>
   );
 };
@@ -126,18 +159,16 @@ export default Otp;
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    height: '100%',
-    width: '100%',
     paddingHorizontal: 24,
   },
 
-  /* Header */
   header: {
     marginTop: 50,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
 
   backArrow: {
@@ -148,19 +179,18 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#000',
   },
 
-  /* Brand */
-  brand: {
-    marginTop: 80,
-    fontSize: 40,
-    fontWeight: '800',
-    color: '#000',
-    textAlign: 'center',
+   logoContainer: {
+    alignItems: 'center',
+    marginTop: 70,
   },
 
-  /* Info */
+  logo: {
+    width: 260,
+    height: 120,
+  },
+
   info: {
     marginTop: 40,
     fontSize: 16,
@@ -172,57 +202,33 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 18,
     fontWeight: '700',
-    color: '#000',
     textAlign: 'center',
   },
 
-  /* OTP */
   otpRow: {
     marginTop: 40,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 30,
+    paddingHorizontal: 20,
   },
 
   otpBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
+    width: 60,
+    height: 60,
     borderWidth: 1.5,
     borderColor: '#D0D0D0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  activeBox: {
-    borderColor: '#000',
-  },
-
-  otpText: {
+    borderRadius: 12,
+    textAlign: 'center',
     fontSize: 22,
     fontWeight: '700',
-    color: '#000',
   },
 
-  hiddenInput: {
-    position: 'absolute',
-    opacity: 0,
-  },
-
-  /* Resend */
   resend: {
     marginTop: 30,
     fontSize: 16,
-    color: '#0d0d0d',
     textAlign: 'center',
-    alignContent:'center',  
-    alignItems:'center',
-    justifyContent:'center',
-    
-    height: 50,
-    width: '100%',
     backgroundColor: '#06f335',
-    padding:12,
-    borderRadius:8,
+    padding: 14,
+    borderRadius: 8,
   },
 });

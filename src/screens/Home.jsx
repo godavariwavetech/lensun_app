@@ -452,7 +452,18 @@ const Home = () => {
 
         {/* 🔶 Categories */}
         <View style={styles.sectionWrapper}>
-          <Text style={styles.sectionTitle}>Shop By Category</Text>
+          <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <Text style={styles.sectionTitle}>Shop By Category</Text>
+
+            <View
+              style={{
+                flex: 1,
+                height: 1,
+                backgroundColor: '#E5E5E5',
+                marginLeft: -10,
+              }}
+            />
+          </View>
 
           {subCategoriesLoading ? (
             <SkeletonLoader type="subcategory" count={6} />
@@ -504,7 +515,23 @@ const Home = () => {
 
                 return (
                   <View style={styles.sectionWrapper} key={sectionTitle}>
-                    <Text style={styles.sectionTitle}>{sectionTitle}</Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        marginBottom: 10,
+                      }}>
+                      <Text style={styles.sectionTitle}>{sectionTitle}</Text>
+
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 2,
+                          backgroundColor: '#E5E5E5',
+                          marginLeft: 10,
+                        }}
+                      />
+                    </View>
 
                     <ScrollView
                       horizontal
@@ -668,7 +695,7 @@ const Home = () => {
                               <View style={styles.ratingBadge}>
                                 {renderStars(item.product_rating)}
                                 <Text style={styles.ratingValue}>
-                                  ({item.product_rating || 0})
+                                ({Number(item?.product_rating || 0).toFixed(1)})
                                 </Text>
                               </View>
                               {/* OFFER */}
@@ -690,11 +717,15 @@ const Home = () => {
                                 )}
                               </View> */}
 
-                               {/* PRICE */}
-                                        <View style={styles.priceRow}>
-                                          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
-                                          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
-                                        </View>
+                              {/* PRICE */}
+                              <View style={styles.priceRow}>
+                                <Text style={styles.productPrice}>
+                                  ₹{item.selling_price}
+                                </Text>
+                                <Text style={styles.actualPrice}>
+                                  MRP ₹{item.actual_price}
+                                </Text>
+                              </View>
                             </View>
                           </TouchableOpacity>
                         );
@@ -838,7 +869,8 @@ const styles = StyleSheet.create({
   cartInfo: {
     flex: 1,
   },
-  cartText: {color: '#fff', fontWeight: '700', fontSize: 14},
+   cartText: {color: '#fff',fontSize:17, fontWeight: '700'},
+
   cartPrice: {color: '#fff', fontSize: 12, opacity: 0.8, marginTop: 2},
   viewCartBtn: {
     paddingLeft: 12,
@@ -854,10 +886,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  sectionWrapper: {
-    // marginTop: SCREEN_HEIGHT * 0.05, // Responsive margin
-    // padding: SCREEN_WIDTH * 0.025, // Responsive padding
-  },
+ sectionWrapper: {
+  marginTop: 10,
+  marginBottom: 10,
+},
 
   sectionTitle: {
     fontSize: Math.min(SCREEN_WIDTH * 0.05, 20), // Responsive font size with max cap
@@ -866,7 +898,6 @@ const styles = StyleSheet.create({
     marginHorizontal: SCREEN_WIDTH * 0.04, // Responsive margin
     marginBottom: 12,
   },
-  
 
   priceRow: {flexDirection: 'row', alignItems: 'center', marginTop: 4},
   productPrice: {fontSize: 16, fontWeight: '800'},
@@ -1069,7 +1100,6 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   offerText: {fontSize: 12, fontWeight: '700', color: '#3B82F6'},
-
 
   preBooking: {
     position: 'absolute',

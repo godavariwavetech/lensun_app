@@ -24,6 +24,12 @@ import {updateCustomer, customerLogin} from '../redux/reducers/auth';
 import {Calendar} from 'react-native-calendars';
 import Modal from 'react-native-modal';
 import ImagePreviewModal from '../components/ImagePreviewModal';
+import {
+  KeyboardAvoidingView,
+  Keyboard,
+  TouchableWithoutFeedback,
+  Platform,
+} from 'react-native';
 
 const GREEN = '#58A773';
 
@@ -56,11 +62,10 @@ const ProfileScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
 
-  const {user, loading, success, error} = useSelector(
-    state => state.profile,
-  );
+  const {user, loading, success, error} = useSelector(state => state.profile);
   const customer = useSelector(state => state.Auth?.customer);
   const authMobile = useSelector(state => state.Auth?.mobile);
+
   const locationId = useSelector(
     state =>
       state?.warehouse?.warehouses?.[0]?.location_id ||
@@ -70,10 +75,12 @@ const ProfileScreen = () => {
   const customerId = customer?.id || customer?.customer_id;
 
   /* ================= STATE ================= */
+
   const [name, setName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [email, setEmail] = useState('');
-  const [dob, setDob] = useState('');
+  const [dob, setDob] = useState(null);
+
   const [imageUri, setImageUri] = useState('');
   const [imageBase64, setImageBase64] = useState('');
   const [imageChanged, setImageChanged] = useState(false);
@@ -83,16 +90,19 @@ const ProfileScreen = () => {
   const [imageModalVisible, setImageModalVisible] = useState(false);
 
   /* ================= INITIAL LOAD ================= */
+
   useEffect(() => {
     const source = user || customer;
 
     if (source) {
       setName(source.customer_name || '');
-      setMobileNumber(
-        source.customer_mobile_number || authMobile || '',
-      );
+      setMobileNumber(source.customer_mobile_number || authMobile || '');
       setEmail(source.customer_email || '');
-      setDob(source.customer_dob || '');
+
+      if (source.customer_dob) {
+        const [year, month, day] = source.customer_dob.split('-');
+        setDob(`${day}-${month}-${year}`);
+      }
 
       if (source.profile_image) {
         setImageUri(source.profile_image);
@@ -101,20 +111,8 @@ const ProfileScreen = () => {
     }
   }, []);
 
-  /* ================= SYNC IMAGE FROM REDUX ================= */
-  useEffect(() => {
-    const latestImage =
-      user?.profile_image ||
-      customer?.profile_image ||
-      '';
-
-    if (!imageChanged && latestImage) {
-      setImageUri(latestImage);
-      setImageKey(Date.now());
-    }
-  }, [user?.profile_image, customer?.profile_image]);
-
   /* ================= SUCCESS ================= */
+
   useEffect(() => {
     if (success && user) {
       dispatch(
@@ -131,9 +129,6 @@ const ProfileScreen = () => {
       Alert.alert('Success', 'Profile updated successfully');
       dispatch(clearProfileStatus());
 
-      setImageChanged(false);
-      setImageBase64('');
-
       if (authMobile && locationId) {
         dispatch(customerLogin({mobile: authMobile, locationId}));
       }
@@ -141,6 +136,7 @@ const ProfileScreen = () => {
   }, [success]);
 
   /* ================= ERROR ================= */
+
   useEffect(() => {
     if (error) {
       Alert.alert('Error', error);
@@ -148,34 +144,16 @@ const ProfileScreen = () => {
     }
   }, [error]);
 
-  /* ================= PULL TO REFRESH ================= */
-  const onRefresh = useCallback(() => {
-    if (!authMobile || !locationId) return;
-
-    setRefreshing(true);
-
-    dispatch(customerLogin({mobile: authMobile, locationId}))
-      .finally(() => setRefreshing(false));
-  }, [authMobile, locationId]);
-
   /* ================= IMAGE PICKER ================= */
+
   const handleImagePicker = useCallback(() => {
     launchImageLibrary(
       {
         mediaType: 'photo',
         quality: 0.7,
         includeBase64: true,
-        maxWidth: 600,
-        maxHeight: 600,
       },
       response => {
-        if (response.didCancel) return;
-
-        if (response.errorCode) {
-          Alert.alert('Error', response.errorMessage);
-          return;
-        }
-
         const asset = response?.assets?.[0];
         if (!asset) return;
 
@@ -191,26 +169,25 @@ const ProfileScreen = () => {
   }, []);
 
   /* ================= VALIDATION ================= */
+
   const validateForm = () => {
     if (!name.trim()) {
       Alert.alert('Please enter your name');
       return false;
     }
+
     if (!mobileNumber.trim()) {
       Alert.alert('Please enter mobile number');
       return false;
     }
+
     return true;
   };
 
   /* ================= UPDATE ================= */
-  const handleUpdate = async() => {
-    if (!validateForm()) return;
 
-    if (!customerId) {
-      Alert.alert('Customer not found. Login again.');
-      return;
-    }
+  const handleUpdate = async () => {
+    if (!validateForm()) return;
 
     await dispatch(
       updateProfile({
@@ -219,11 +196,10 @@ const ProfileScreen = () => {
         customer_name: name.trim(),
         customer_mobile_number: mobileNumber.trim(),
         customer_email: email.trim(),
-        customer_dob: dob.trim(),
+        customer_dob: dob ? dob.split('-').reverse().join('-') : '',
         imageevent: imageChanged ? 1 : 0,
         image: imageChanged ? imageBase64 : user?.profile_image,
-        profile_image:  user.profile_image,
-        previous_image: user.profile_image,
+        previous_image: user?.profile_image,
       }),
     );
 
@@ -231,144 +207,172 @@ const ProfileScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={[GREEN]}
-          />
-        }
-        showsVerticalScrollIndicator={false}>
-        
-        {/* HEADER */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Your Profile</Text>
-        </View>
+    <KeyboardAvoidingView
+      style={{flex: 1}}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={styles.container}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{paddingBottom: 120}}>
+            {/* HEADER */}
 
-        {/* IMAGE */}
-        <TouchableOpacity 
-        onPress={() => setImageModalVisible(true)} 
-        style={styles.imageContainer}>
-          <Image
-            source={
-              imageUri
-                ? {uri: imageUri + '?v=' + imageKey}
-                : require('../assets/avatar.png')
-            }
-            style={styles.profileImage}
-          />
+            <View style={styles.header}>
+              <TouchableOpacity onPress={() => navigation.goBack()}>
+                <Ionicons name="arrow-back" size={24} />
+              </TouchableOpacity>
+
+              <Text style={styles.headerTitle}>Your Profile</Text>
+            </View>
+
+            {/* PROFILE IMAGE */}
+
+            <TouchableOpacity
+              onPress={() => setImageModalVisible(true)}
+              style={styles.imageContainer}>
+              <Image
+                source={
+                  imageUri
+                    ? {uri: imageUri + '?v=' + imageKey}
+                    : require('../assets/avatar.png')
+                }
+                style={styles.profileImage}
+              />
+
+              <TouchableOpacity
+                style={styles.cameraIcon}
+                onPress={handleImagePicker}>
+                <Ionicons name="camera" size={18} color="#fff" />
+              </TouchableOpacity>
+
+              <Text style={styles.changePhoto}>Tap to change photo</Text>
+            </TouchableOpacity>
+
+            {/* NAME */}
+
+            <InputField
+              label="FULL NAME"
+              icon="person-outline"
+              value={name}
+              onChangeText={setName}
+            />
+
+            {/* MOBILE */}
+
+            <InputField
+              label="MOBILE NUMBER"
+              icon="call-outline"
+              value={mobileNumber}
+              editable={false}
+              isDisabled
+            />
+
+            {/* EMAIL */}
+
+            <InputField
+              label="EMAIL ADDRESS"
+              icon="mail-outline"
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            {/* DOB INPUT */}
+
+            <View style={styles.fieldContainer}>
+              <Text style={styles.label}>DATE OF BIRTH</Text>
+
+              <View style={styles.inputBox}>
+                <Ionicons name="calendar-outline" size={20} color="#999" />
+
+                <TextInput
+                  style={styles.input}
+                  value={dob || ''}
+                  placeholder="DD-MM-YYYY"
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  onChangeText={text => {
+                    const cleaned = text.replace(/[^0-9]/g, '');
+
+                    let formatted = cleaned;
+
+                    if (cleaned.length > 2 && cleaned.length <= 4) {
+                      formatted = cleaned.slice(0, 2) + '-' + cleaned.slice(2);
+                    } else if (cleaned.length > 4) {
+                      formatted =
+                        cleaned.slice(0, 2) +
+                        '-' +
+                        cleaned.slice(2, 4) +
+                        '-' +
+                        cleaned.slice(4, 8);
+                    }
+
+                    setDob(formatted);
+                  }}
+                />
+
+                <TouchableOpacity onPress={() => setShowCalendar(true)}>
+                  <Ionicons name="chevron-down" size={20} color="#999" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* CALENDAR */}
+
+            <Modal
+              isVisible={showCalendar}
+              onBackdropPress={() => setShowCalendar(false)}>
+              <View style={styles.calendarCard}>
+                <Calendar
+                  maxDate={new Date().toISOString().split('T')[0]}
+                  onDayPress={day => {
+                    const [year, month, date] = day.dateString.split('-');
+                    setDob(`${date}-${month}-${year}`);
+                    setShowCalendar(false);
+                  }}
+                  markedDates={
+                    dob
+                      ? {
+                          [dob.split('-').reverse().join('-')]: {
+                            selected: true,
+                            selectedColor: GREEN,
+                          },
+                        }
+                      : {}
+                  }
+                />
+              </View>
+            </Modal>
+          </ScrollView>
+
+          {/* UPDATE BUTTON */}
 
           <TouchableOpacity
-            style={styles.cameraIcon}
-            onPress={handleImagePicker}>
-            <Ionicons name="camera" size={18} color="#fff" />
+            style={styles.updateButton}
+            onPress={handleUpdate}
+            disabled={loading}>
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={20}
+                  color="#fff"
+                />
+                <Text style={styles.updateText}>Update Profile</Text>
+              </>
+            )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleImagePicker}>
-            <Text style={styles.changePhoto}>
-              Tap to change photo
-            </Text>
-          </TouchableOpacity>
-        </TouchableOpacity>
-
-        {/* FIELDS */}
-        <InputField
-          label="FULL NAME"
-          icon="person-outline"
-          value={name}
-          onChangeText={setName}
-        />
-
-        <InputField
-          label="MOBILE NUMBER"
-          icon="call-outline"
-          value={mobileNumber}
-          onChangeText={setMobileNumber}
-          keyboardType="phone-pad"
-          maxLength={10}
-          editable={false}
-          isDisabled={true}
-        />
-
-        <InputField
-          label="EMAIL ADDRESS"
-          icon="mail-outline"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <TouchableOpacity onPress={() => setShowCalendar(true)}>
-          <InputField
-            label="DATE OF BIRTH"
-            icon="calendar-outline"
-            value={dob}
-            editable={false}
+          <ImagePreviewModal
+            visible={imageModalVisible}
+            imageUri={imageUri}
+            onClose={() => setImageModalVisible(false)}
           />
-        </TouchableOpacity>
-
-        <Modal
-          isVisible={showCalendar}
-          onBackdropPress={() => setShowCalendar(false)}>
-          <View style={styles.calendarCard}>
-            <Calendar
-              maxDate={new Date().toISOString().split('T')[0]}
-              onDayPress={day => {
-                setDob(day.dateString);
-                setShowCalendar(false);
-              }}
-              markedDates={{
-                [dob]: {
-                  selected: true,
-                  selectedColor: GREEN,
-                },
-              }}
-              theme={{
-                selectedDayBackgroundColor: GREEN,
-                todayTextColor: GREEN,
-              }}
-            />
-          </View>
-        </Modal>
-      </ScrollView>
-
-      {/* UPDATE BUTTON */}
-      <TouchableOpacity
-        style={[
-          styles.updateButton,
-          loading && {opacity: 0.6},
-        ]}
-        onPress={handleUpdate}
-        disabled={loading}>
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <>
-            <Ionicons
-              name="checkmark-circle-outline"
-              size={20}
-              color="#fff"
-            />
-            <Text style={styles.updateText}>
-              Update Profile
-            </Text>
-          </>
-        )}
-      </TouchableOpacity>
-
-      
-      <ImagePreviewModal
-  visible={imageModalVisible}
-  imageUri={imageUri}
-  onClose={() => setImageModalVisible(false)}
-/>
-    </View>
+        </View>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 };
 

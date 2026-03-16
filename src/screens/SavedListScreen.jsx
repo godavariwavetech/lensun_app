@@ -16,12 +16,13 @@ import {
   removeTotalCartItems,
 } from '../redux/cartSaveSlice';
 import useAddToCart from '../hooks/useAddToCart';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { handleAddToCart } = useAddToCart();
 
-  const { savedCartData } = useSelector(state => state.cartSave);
+  const { savedCartData, fetchLoading } = useSelector(state => state.cartSave);
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -81,22 +82,33 @@ const SavedListScreen = ({ navigation }) => {
           {item.item_name}
         </Text>
 
-        <View style={styles.weightRow}>
-          <View style={styles.vegDot} />
-          <Text style={styles.weightText}>{item.weight}</Text>
-        </View>
+        {  <View style={styles.weightRow}>
+                    <Image
+                      source={
+                        item.filter_two == 1
+                          ? require('../assets/nv.png')
+                          : require('../assets/veg.png')
+                      }
+                      style={styles.weightDot}
+                    />
+                    <Text style={styles.weightText}>
+                      {item.item_size || item?.variants?.[0]?.quantity}
+                    </Text>
+        
+                    <Text></Text>
+                  </View>}
 
         <View style={styles.priceRow}>
           <Text style={styles.price}>₹{item.item_price}</Text>
           <Text style={styles.oldPrice}>₹{item.actualitem_price}</Text>
         </View>
 
-        <View style={styles.ratingRow}>
+        {/* <View style={styles.ratingRow}>
           {[1, 2, 3, 4].map(i => (
             <Icon key={i} name="star" size={14} color="#f4b400" />
           ))}
           <Icon name="star" size={14} color="#ddd" />
-        </View>
+        </View> */}
       </View>
 
       <View style={styles.imageWrapper}>
@@ -164,7 +176,9 @@ const SavedListScreen = ({ navigation }) => {
         <Text style={styles.headerTitle}>Saved List</Text>
       </View>
 
-      {isEmpty ? (
+      {fetchLoading && isEmpty ? (
+        <SkeletonLoader type="savedList" count={2} />
+      ) : isEmpty ? (
         <View style={styles.emptyContainer}>
           <Icon name="shopping-cart" size={70} color="#ccc" />
           <Text style={styles.emptyTitle}>No Saved Products</Text>
@@ -254,27 +268,25 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
 
-  weightRow: {
+ weightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginTop: 12,
+    gap: 8,
   },
 
-  vegDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: 'green',
-    marginRight: 6,
+  weightDot: {
+    width: 18,
+    height: 18,
   },
-
   weightText: {
-    fontSize: 13,
-    backgroundColor: '#eee',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    backgroundColor: '#F2F2F2',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 10,
   },
 
   priceRow: {

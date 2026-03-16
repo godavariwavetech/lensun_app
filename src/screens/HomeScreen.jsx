@@ -7,6 +7,7 @@ import {
   FlatList,
   Image,
   TouchableOpacity,
+  StatusBar,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -15,7 +16,7 @@ import {useNavigation} from '@react-navigation/native';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {fetchSubCategories} from '../redux/subcategorySlice';
-import { ImageBackground } from 'react-native';
+import {ImageBackground} from 'react-native';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
@@ -45,6 +46,20 @@ const HomeScreen = () => {
       dispatch(getCustomerAddresses(customerId));
     }
   }, [dispatch, customerId]);
+  const getBackgroundImage = (id) => {
+  switch (id) {
+    case 1:
+      return require('../assets/grocery.png');
+    case 2:
+      return require('../assets/vegetable.png');
+    case 3:
+      return require('../assets/meat.png');
+    case 4:
+      return require('../assets/seafood.png');
+    default:
+      return require('../assets/grocery.png');
+  }
+};
 
   /* ---------------- RENDER ITEM ---------------- */
 
@@ -54,14 +69,17 @@ const HomeScreen = () => {
 
       return (
         <TouchableOpacity
-          activeOpacity={0.8}
+          activeOpacity={0.9}
           onPress={() => {
             dispatch(UpdatingCategoryId(item?.id));
-            // dispatch(fetchSubCategories(item?.id))
             navigation.navigate('BottomTabs');
           }}
           style={styles.card}>
-          <View style={styles.cardContent}>
+          {/* Top Background Shape */}
+          <ImageBackground
+            source={getBackgroundImage(item.id)}
+            style={styles.cardTop}
+            resizeMode="cover">
             <Text style={styles.cardTitle}>
               {item?.category_name || 'Category'}
             </Text>
@@ -75,12 +93,13 @@ const HomeScreen = () => {
                 <Text style={styles.offerText}>{item?.category_offer}</Text>
               </View>
             ) : null}
+          </ImageBackground>
 
-            <Image
-              source={{uri: item?.category_image}}
-              style={styles.cardImage}
-            />
-          </View>
+          {/* Category Image */}
+          <Image
+            source={{uri: item?.category_image}}
+            style={styles.cardImage}
+          />
         </TouchableOpacity>
       );
     },
@@ -100,51 +119,39 @@ const HomeScreen = () => {
   }
 
   return (
-    
-    <View style={styles.container}>
-      {/* Header */}
-      {/* <ImageBackground
-  source={require('../assets/Logo.png')}
-  style={styles.bg}
-  resizeMode="cover"
->   */}
-
-
-  <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
-          <Text style={styles.deliverText}>
-            Deliver to{' '}
-            <Text numberOfLines={1} style={{fontWeight: '700'}}>
-              {reduxSelectedAddress?.address_type}
+    <ImageBackground
+      source={require('../assets/Splash.png')}
+      style={styles.container}>
+    <StatusBar backgroundColor={'transparent'} translucent />
+        
+      {/* HEADER */}
+      <View style={styles.header}>
+        <View style={{flex: 1}}>
+          <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
+            <Text style={styles.deliverText}>
+              Deliver to{' '}
+              <Text style={{fontWeight: '700'}}>
+                {' '}
+                {reduxSelectedAddress?.address_type}{' '}
+              </Text>{' '}
+              ▼{' '}
             </Text>{' '}
-            ▼
-          </Text>
-          <Text numberOfLines={1} style={styles.address}>
-            {reduxSelectedAddress?.full_address}
-          </Text>
-        </TouchableOpacity>
-
-        {/* <Text style={styles.address}>
-          {reduxSelectedAddress?.full_address || 'Select Address'}
-        </Text> */}
+            <Text numberOfLines={1} style={styles.address}>
+              {' '}
+              {reduxSelectedAddress?.full_address}{' '}
+            </Text>{' '}
+          </TouchableOpacity>{' '}
+        </View>{' '}
+        <Image source={require('../assets/Logo.png')} style={styles.logo} />{' '}
       </View>
       {/* </ImageBackground>   */}
-
       {/* Search */}
-      <TouchableOpacity 
-      onPress={() => navigation.navigate('Search')}
-      >
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={20} color="#E53935" />
-        <Text
-          style={styles.searchInput}
-        >  search for items        </Text>
-         
-        
-        
-      </View>
+      <TouchableOpacity onPress={() => navigation.navigate('Search')}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={20} color="#E53935" />
+          <Text style={styles.searchInput}> search for items </Text>
+        </View>
       </TouchableOpacity>
-
       {/* Grid */}
       <FlatList
         data={MainCategories}
@@ -156,7 +163,7 @@ const HomeScreen = () => {
         contentContainerStyle={{paddingBottom: 20}}
         showsVerticalScrollIndicator={false}
       />
-    </View>
+    </ImageBackground>
   );
 };
 
@@ -167,17 +174,15 @@ export default HomeScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF5F5',
     paddingHorizontal: 16,
     paddingTop: 25,
   },
+  logo: {width: 100, height: 50, resizeMode: 'contain'},
 
-  header: {
-    marginBottom: 16,
-  },
+  header: {flexDirection: 'row', alignItems: 'center', marginBottom: 18},
 
   deliverText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#333',
   },
 
@@ -186,7 +191,7 @@ const styles = StyleSheet.create({
   },
 
   address: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#666',
     marginTop: 2,
   },
@@ -211,19 +216,26 @@ const styles = StyleSheet.create({
 
   card: {
     width: '48%',
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    marginBottom: 16,
-    marginTop: 30,
+    height: 250,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 22,
+    overflow: 'hidden',
+    marginBottom: 18,
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 4},
     elevation: 4,
+  },
+  cardTop: {
+    height: 130,
+    padding: 14,
+    justifyContent: 'flex-start',
+    // backgroundColor:'red',
   },
 
   cardContent: {
-    padding: 14,
+    padding: 18,
   },
 
   cardTitle: {
@@ -234,29 +246,31 @@ const styles = StyleSheet.create({
 
   cardSubtitle: {
     fontSize: 13,
-    color: '#666',
-    marginVertical: 4,
+    color: '#444',
+    marginTop: 4,
+    marginLeft: 5,
   },
-
   offerBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFEAEA',
+    marginTop: 12,
+    backgroundColor: '#ffff',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
-    marginVertical: 8,
+    alignSelf: 'flex-start',
   },
 
   offerText: {
-    color: '#E53935',
     fontSize: 12,
     fontWeight: '600',
+    color: '#E53935',
   },
 
   cardImage: {
-    width: '100%',
-    height: 110,
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 120,
+    height: 120,
     resizeMode: 'contain',
-    marginTop: 10,
   },
 });

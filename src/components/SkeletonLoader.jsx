@@ -23,7 +23,8 @@ const skeletonProps = {
  *
  * @param {string} type - Type of skeleton: 'category', 'subcategory', 'productCard',
  *                        'productList', 'searchItem', 'banner', 'homeBanner', 'sidebarCategory',
- *                        'orderCard', 'couponCard', 'productDetail', 'categoryGrid', 'onboarding'
+ *                        'orderCard', 'couponCard', 'productDetail', 'categoryGrid', 'onboarding',
+ *                        'myOrderCard', 'orderDetails', 'wishlistGrid', 'savedList', 'bulkGrid', 'support'
  * @param {number} count - Number of skeleton items to render (default: 3)
  * @param {object} style - Additional styles to apply
  */
@@ -49,6 +50,69 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
                       <View style={styles.orderCardBtn} />
                       <View style={styles.orderCardBtn} />
                     </View>
+                  </View>
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
+      case 'myOrderCard':
+        return (
+          <View style={[styles.myOrderContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={12} {...skeletonProps}>
+                <View style={styles.myOrderCard}>
+                  <View style={styles.myOrderTopRow}>
+                    <View style={styles.myOrderImage} />
+                    <View style={styles.myOrderTopRight}>
+                      <View style={styles.myOrderLabel} />
+                      <View style={styles.myOrderId} />
+                      <View style={styles.myOrderStatus} />
+                    </View>
+                  </View>
+                  <View style={styles.myOrderInfoRow}>
+                    <View style={styles.myOrderInfoBlock}>
+                      <View style={styles.myOrderInfoLabel} />
+                      <View style={styles.myOrderInfoValue} />
+                    </View>
+                    <View style={styles.myOrderInfoBlockRight}>
+                      <View style={styles.myOrderInfoLabel} />
+                      <View style={styles.myOrderInfoValueShort} />
+                    </View>
+                  </View>
+                  <View style={styles.myOrderButtonRow}>
+                    <View style={styles.myOrderButton} />
+                    <View style={styles.myOrderButtonIcon} />
+                  </View>
+                </View>
+              </SkeletonPlaceholder>
+            ))}
+          </View>
+        );
+
+      case 'orderDetails':
+        return (
+          <View style={[styles.orderDetailsContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={16} {...skeletonProps}>
+                <View style={styles.orderDetailsCard}>
+                  <View style={styles.orderDetailsTopRow}>
+                    <View style={styles.orderDetailsLeft}>
+                      <View style={styles.orderDetailsTitleLine1} />
+                      <View style={styles.orderDetailsTitleLine2} />
+                      <View style={styles.orderDetailsPriceRow}>
+                        <View style={styles.orderDetailsGreenPrice} />
+                        <View style={styles.orderDetailsStrikePrice} />
+                      </View>
+                    </View>
+                    <View style={styles.orderDetailsImage} />
+                  </View>
+                  <View style={styles.orderDetailsRatingRow}>
+                    <View style={styles.orderDetailsStars} />
+                  </View>
+                  <View style={styles.orderDetailsSubmitRow}>
+                    <View style={styles.orderDetailsSubmitText} />
                   </View>
                 </View>
               </SkeletonPlaceholder>
@@ -93,6 +157,87 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
               <View style={styles.productDetailDesc} />
               <View style={styles.productDetailDescShort} />
             </SkeletonPlaceholder>
+          </View>
+        );
+
+      case 'wishlistGrid': {
+        const rows = [];
+        for (let r = 0; r < count; r += 2) {
+          const rowItems = [r, r + 1].filter(i => i < count);
+          rows.push(
+            <View key={r} style={styles.wishlistRow}>
+              {rowItems.map(index => (
+                <View key={index} style={styles.wishlistCardWrap}>
+                  <SkeletonPlaceholder borderRadius={18} {...skeletonProps}>
+                    <View style={styles.wishlistCard}>
+                      <View style={styles.wishlistImageWrapper}>
+                        <View style={styles.wishlistImage} />
+                        <View style={styles.wishlistHeartBtn} />
+                      </View>
+                      <View style={styles.wishlistMeta}>
+                        <View style={styles.wishlistWeightRow}>
+                          <View style={styles.wishlistVegDot} />
+                          <View style={styles.wishlistWeightBadge} />
+                        </View>
+                        <View style={styles.wishlistTitleLine1} />
+                        <View style={styles.wishlistTitleLine2} />
+                        <View style={styles.wishlistRatingRow}>
+                          <View style={styles.wishlistStars} />
+                          <View style={styles.wishlistReviewText} />
+                        </View>
+                        <View style={styles.wishlistPriceRow}>
+                          <View style={styles.wishlistPrice} />
+                          <View style={styles.wishlistMrp} />
+                        </View>
+                      </View>
+                    </View>
+                  </SkeletonPlaceholder>
+                </View>
+              ))}
+            </View>,
+          );
+        }
+        return <View style={[styles.wishlistContainer, style]}>{rows}</View>;
+      }
+
+      case 'savedList':
+        return (
+          <View style={[styles.savedListContainer, style]}>
+            {Array.from({length: count}).map((_, index) => (
+              <SkeletonPlaceholder key={index} borderRadius={14} {...skeletonProps}>
+                <View style={styles.savedListCard}>
+                  <View style={styles.savedListHeader}>
+                    <View style={styles.savedListItemsText} />
+                    <View style={styles.savedListRemoveText} />
+                  </View>
+
+                  {[1, 2].map(i => (
+                    <View key={i} style={styles.savedListProductCard}>
+                      <View style={styles.savedListProductLeft}>
+                        <View style={styles.savedListProductTitle} />
+                        <View style={styles.savedListWeightRow}>
+                          <View style={styles.savedListVegDot} />
+                          <View style={styles.savedListWeightBadge} />
+                        </View>
+                        <View style={styles.savedListPriceRow}>
+                          <View style={styles.savedListPrice} />
+                          <View style={styles.savedListOldPrice} />
+                        </View>
+                        <View style={styles.savedListRatingRow}>
+                          <View style={styles.savedListRating} />
+                        </View>
+                      </View>
+                      <View style={styles.savedListImageWrap}>
+                        <View style={styles.savedListImage} />
+                        <View style={styles.savedListTrashBtn} />
+                      </View>
+                    </View>
+                  ))}
+
+                  <View style={styles.savedListAddBtn} />
+                </View>
+              </SkeletonPlaceholder>
+            ))}
           </View>
         );
 
@@ -199,6 +344,42 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
           </View>
         );
 
+      case 'bulkGrid': {
+        const rows = [];
+        for (let r = 0; r < count; r += 2) {
+          const rowItems = [r, r + 1].filter(i => i < count);
+          rows.push(
+            <View key={r} style={styles.bulkRow}>
+              {rowItems.map(index => (
+                <View key={index} style={styles.bulkCardWrap}>
+                  <SkeletonPlaceholder borderRadius={12} {...skeletonProps}>
+                    <View style={styles.bulkCard}>
+                      <View style={styles.bulkImageWrapper}>
+                        <View style={styles.bulkImage} />
+                        <View style={styles.bulkHeartBtn} />
+                        <View style={styles.bulkAddBtn} />
+                      </View>
+                      <View style={styles.bulkWeightRow}>
+                        <View style={styles.bulkWeightDot} />
+                        <View style={styles.bulkWeightBadge} />
+                      </View>
+                      <View style={styles.bulkBrand} />
+                      <View style={styles.bulkNameLine1} />
+                      <View style={styles.bulkNameLine2} />
+                      <View style={styles.bulkPriceRow}>
+                        <View style={styles.bulkPrice} />
+                        <View style={styles.bulkMrp} />
+                      </View>
+                    </View>
+                  </SkeletonPlaceholder>
+                </View>
+              ))}
+            </View>,
+          );
+        }
+        return <View style={[styles.bulkContainer, style]}>{rows}</View>;
+      }
+
       case 'productList': {
         const rows = [];
         for (let r = 0; r < count; r += 2) {
@@ -247,6 +428,27 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
                 </View>
               </SkeletonPlaceholder>
             ))}
+          </View>
+        );
+
+      case 'support':
+        return (
+          <View style={[styles.supportContainer, style]}>
+            <SkeletonPlaceholder borderRadius={18} {...skeletonProps}>
+              <View style={styles.supportHeading} />
+              <View style={styles.supportSubHeading} />
+              <View style={styles.supportCard}>
+                {[1, 2, 3].map(i => (
+                  <View key={i} style={styles.supportButton}>
+                    <View style={styles.supportIcon} />
+                    <View style={styles.supportTextBlock}>
+                      <View style={styles.supportLabel} />
+                      <View style={styles.supportValue} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </SkeletonPlaceholder>
           </View>
         );
 
@@ -751,6 +953,169 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
 
+  // My Orders List (MyOrderScreen.jsx) – exact match to card/image/button sizing
+  myOrderContainer: {
+    padding: 14,
+  },
+  myOrderCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e5e5e5',
+  },
+  myOrderTopRow: {
+    flexDirection: 'row',
+    marginBottom: 12,
+  },
+  myOrderImage: {
+    width: 75,
+    height: 75,
+    borderRadius: 8,
+  },
+  myOrderTopRight: {
+    marginLeft: 12,
+    justifyContent: 'center',
+    flex: 1,
+  },
+  myOrderLabel: {
+    width: 55,
+    height: 12,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  myOrderId: {
+    width: 110,
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 10,
+  },
+  myOrderStatus: {
+    width: 90,
+    height: 24,
+    borderRadius: 12,
+  },
+  myOrderInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  myOrderInfoBlock: {
+    width: '55%',
+  },
+  myOrderInfoBlockRight: {
+    width: '40%',
+    alignItems: 'flex-end',
+  },
+  myOrderInfoLabel: {
+    width: 75,
+    height: 12,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  myOrderInfoValue: {
+    width: '85%',
+    height: 14,
+    borderRadius: 7,
+  },
+  myOrderInfoValueShort: {
+    width: 90,
+    height: 14,
+    borderRadius: 7,
+  },
+  myOrderButtonRow: {
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#f4f4f4',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+  },
+  myOrderButton: {
+    width: 90,
+    height: 14,
+    borderRadius: 7,
+  },
+  myOrderButtonIcon: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+
+  // Order Details (OrderDetails.jsx) – match productCard + image 70x70 + submit row
+  orderDetailsContainer: {
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+  orderDetailsCard: {
+    backgroundColor: '#EFEFEF',
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 16,
+  },
+  orderDetailsTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  orderDetailsLeft: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  orderDetailsTitleLine1: {
+    width: '85%',
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 6,
+  },
+  orderDetailsTitleLine2: {
+    width: '70%',
+    height: 14,
+    borderRadius: 7,
+  },
+  orderDetailsPriceRow: {
+    flexDirection: 'row',
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  orderDetailsGreenPrice: {
+    width: 60,
+    height: 14,
+    borderRadius: 7,
+    marginRight: 8,
+  },
+  orderDetailsStrikePrice: {
+    width: 50,
+    height: 12,
+    borderRadius: 6,
+  },
+  orderDetailsImage: {
+    width: 70,
+    height: 70,
+    borderRadius: 12,
+  },
+  orderDetailsRatingRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 8,
+  },
+  orderDetailsStars: {
+    width: 90,
+    height: 16,
+    borderRadius: 8,
+  },
+  orderDetailsSubmitRow: {
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  orderDetailsSubmitText: {
+    width: 160,
+    height: 14,
+    borderRadius: 7,
+  },
+
   // Coupon Card
   couponCardContainer: {
     padding: 16,
@@ -795,6 +1160,211 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 8,
     marginLeft: 10,
+  },
+
+  // Wishlist Grid (Wishlist.jsx) – exact match: 2 columns, image height 180, borderRadius 18
+  wishlistContainer: {
+    paddingTop: 10,
+    paddingBottom: 20,
+    paddingHorizontal: 16,
+  },
+  wishlistRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  wishlistCardWrap: {
+    width: '48%',
+  },
+  wishlistCard: {
+    width: '100%',
+  },
+  wishlistImageWrapper: {
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
+  },
+  wishlistImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 18,
+  },
+  wishlistHeartBtn: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  wishlistMeta: {
+    paddingHorizontal: 4,
+  },
+  wishlistWeightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  wishlistVegDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  wishlistWeightBadge: {
+    width: 70,
+    height: 20,
+    borderRadius: 8,
+  },
+  wishlistTitleLine1: {
+    width: '90%',
+    height: 14,
+    borderRadius: 7,
+    marginTop: 8,
+  },
+  wishlistTitleLine2: {
+    width: '75%',
+    height: 14,
+    borderRadius: 7,
+    marginTop: 6,
+  },
+  wishlistRatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  wishlistStars: {
+    width: 80,
+    height: 14,
+    borderRadius: 7,
+  },
+  wishlistReviewText: {
+    width: 40,
+    height: 12,
+    borderRadius: 6,
+    marginLeft: 6,
+  },
+  wishlistPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  wishlistPrice: {
+    width: 60,
+    height: 18,
+    borderRadius: 9,
+    marginRight: 8,
+  },
+  wishlistMrp: {
+    width: 50,
+    height: 13,
+    borderRadius: 6,
+  },
+
+  // Saved List (SavedListScreen.jsx)
+  savedListContainer: {
+    paddingBottom: 20,
+  },
+  savedListCard: {
+    backgroundColor: '#fff',
+    margin: 12,
+    borderRadius: 14,
+    padding: 14,
+    elevation: 3,
+  },
+  savedListHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  savedListItemsText: {
+    width: 90,
+    height: 16,
+    borderRadius: 8,
+  },
+  savedListRemoveText: {
+    width: 80,
+    height: 14,
+    borderRadius: 7,
+  },
+  savedListProductCard: {
+    flexDirection: 'row',
+    backgroundColor: '#fafafa',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 12,
+  },
+  savedListProductLeft: {
+    flex: 1,
+  },
+  savedListProductTitle: {
+    width: '85%',
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 8,
+  },
+  savedListWeightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  savedListVegDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    marginRight: 6,
+  },
+  savedListWeightBadge: {
+    width: 70,
+    height: 18,
+    borderRadius: 4,
+  },
+  savedListPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  savedListPrice: {
+    width: 60,
+    height: 16,
+    borderRadius: 8,
+  },
+  savedListOldPrice: {
+    width: 50,
+    height: 12,
+    borderRadius: 6,
+    marginLeft: 8,
+  },
+  savedListRatingRow: {
+    marginTop: 2,
+  },
+  savedListRating: {
+    width: 90,
+    height: 14,
+    borderRadius: 7,
+  },
+  savedListImageWrap: {
+    width: 90,
+    height: 90,
+    marginLeft: 10,
+  },
+  savedListImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+  },
+  savedListTrashBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  savedListAddBtn: {
+    height: 48,
+    borderRadius: 12,
+    marginTop: 10,
   },
 
   // Product Detail – match ProductDetails imageContainer height 300
@@ -856,6 +1426,98 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginHorizontal: 16,
     marginBottom: 24,
+  },
+
+  // Bulk Orders Grid (BulkOrders.jsx) – exact match: 2 columns, image height 150, borderRadius 12
+  bulkContainer: {
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  bulkRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  bulkCardWrap: {
+    width: '48%',
+  },
+  bulkCard: {
+    width: '100%',
+  },
+  bulkImageWrapper: {
+    position: 'relative',
+  },
+  bulkImage: {
+    width: '100%',
+    height: 150,
+    borderRadius: 12,
+  },
+  bulkHeartBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+  },
+  bulkAddBtn: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: 64,
+    height: 28,
+    borderRadius: 12,
+  },
+  bulkWeightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 10,
+  },
+  bulkWeightDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+  },
+  bulkWeightBadge: {
+    width: 70,
+    height: 18,
+    borderRadius: 6,
+  },
+  bulkBrand: {
+    width: 90,
+    height: 22,
+    borderRadius: 6,
+    marginTop: 6,
+  },
+  bulkNameLine1: {
+    width: '90%',
+    height: 14,
+    borderRadius: 7,
+    marginTop: 6,
+  },
+  bulkNameLine2: {
+    width: '70%',
+    height: 14,
+    borderRadius: 7,
+    marginTop: 6,
+  },
+  bulkPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  bulkPrice: {
+    width: 60,
+    height: 16,
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  bulkMrp: {
+    width: 60,
+    height: 12,
+    borderRadius: 6,
   },
 
   // Category Grid – match HomeScreen 47%, card height 160
@@ -972,6 +1634,60 @@ const styles = StyleSheet.create({
     width: '60%',
     height: 10,
     borderRadius: 5,
+  },
+
+  // Support Screen (Support.jsx) – match card + 3 rows
+  supportContainer: {
+    padding: 25,
+    justifyContent: 'center',
+    flex: 1,
+  },
+  supportHeading: {
+    width: '70%',
+    height: 26,
+    borderRadius: 10,
+    alignSelf: 'center',
+    marginBottom: 8,
+  },
+  supportSubHeading: {
+    width: '55%',
+    height: 15,
+    borderRadius: 7,
+    alignSelf: 'center',
+    marginBottom: 30,
+  },
+  supportCard: {
+    borderRadius: 25,
+    paddingVertical: 20,
+    paddingHorizontal: 15,
+  },
+  supportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 10,
+    marginBottom: 15,
+    borderRadius: 18,
+  },
+  supportIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 15,
+    marginRight: 15,
+  },
+  supportTextBlock: {
+    flex: 1,
+  },
+  supportLabel: {
+    width: 70,
+    height: 14,
+    borderRadius: 7,
+  },
+  supportValue: {
+    width: '60%',
+    height: 17,
+    borderRadius: 8,
+    marginTop: 8,
   },
 
   // Onboarding – full-screen image + bottom content + footer (match page.jsx / Page2.jsx)

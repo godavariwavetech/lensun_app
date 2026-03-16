@@ -15,6 +15,7 @@ import {
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import { useNavigation } from '@react-navigation/native';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const GREEN = '#138A36';
 
@@ -28,6 +29,7 @@ const Wishlist = () => {
 
   const wishlistItems =
     useSelector(state => state?.wishlist?.wishlistItems) || [];
+  const wishlistLoading = useSelector(state => state?.wishlist?.fetchLoading);
 
   useEffect(() => {
     if (customerId) {
@@ -155,7 +157,9 @@ const Wishlist = () => {
       </View>
 
       {/* EMPTY STATE */}
-      {isEmpty ? (
+      {wishlistLoading && isEmpty ? (
+        <SkeletonLoader type="wishlistGrid" count={6} />
+      ) : isEmpty ? (
         <View style={styles.emptyContainer}>
           <Icon
             name="heart-outline"

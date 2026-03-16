@@ -11,6 +11,7 @@ import {
   Alert,
   Dimensions,
   Platform,
+  Modal,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -36,6 +37,7 @@ import {fetchFCMToken} from '../services/NotificationsService';
 import {updatePaymentDetails} from '../redux/updatePaymentSlice';
 import RazorpayCheckout from 'react-native-razorpay';
 import {getProfile} from '../redux/profileSlice';
+import {getChargesInfo} from '../redux/chargesSlice';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -49,6 +51,12 @@ const CartScreen = ({route}) => {
   const dispatch = useDispatch();
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
+  /* ================= charges ================= */
+  const {chargesInfo, loading} = useSelector(state => state.charges);
+  console.log(
+    chargesInfo?.data[0]?.min_order_val_handling,
+    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>charges',
+  );
 
   const getNextSevenDays = () => {
     const today = new Date();
@@ -70,11 +78,13 @@ const CartScreen = ({route}) => {
   /* ================= CART ================= */
   const cartItems = useSelector(selectCartItems);
   const totalItems = useSelector(selectCartTotalItems);
+  const TotalActual = useSelector(selectCartTotalAmount);
 
   console.log(totalItems, '-------------------------------');
   const totalAmount = useSelector(selectCartTotalAmount);
 
   console.log('CartItems:>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', cartItems);
+  console.log('totalAmount:>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', totalAmount);
   const SavingAmount = cartItems.reduce(
     (total, item) =>
       parseInt(item.discount_amount) * parseInt(item.quantity) + total,
@@ -106,7 +116,29 @@ const CartScreen = ({route}) => {
     Number(totalAmount || 0) +
     Number(deliveryFee || 0) +
     Number(tipAmount || 0);
+  // ================= GST + FINAL TOTAL =================
+  const totalGstAmount = cartItems.reduce(
+    (sum, item) =>
+      sum + Number(item?.gst_amount || 0) * Number(item?.quantity || 0),
+    0,
+  );
+  const totalAcutalAmount = cartItems.reduce(
+    (sum, item) =>
+      sum + Number(item?.actual_price || 0) * Number(item?.quantity || 0),
+    0,
+  );
 
+  /* ================= EXTRA CHARGES ================= */
+
+  const platformFee =
+    Number(totalAmount || 0) <
+    Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
+      ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
+      : 0;
+
+  const surchargeAmount = Number(chargesInfo?.data?.[0]?.surcharge_amount || 0);
+
+  const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
   /* ================= AUTH ================= */
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -125,13 +157,14 @@ const CartScreen = ({route}) => {
   // Use Redux selected address, fallback to first address if available
   const selectedAddress =
     reduxSelectedAddress || (addressList?.length > 0 ? addressList[0] : null);
+  console.log(selectedAddress, '>>>>>>>>>123');
 
   /* ================= CUSTOMER INFO ================= */
   const [customerName, setCustomerName] = useState(
-    customer?.name || selectedAddress?.customer_name || '',
+    selectedAddress?.customer_name || '',
   );
   const [customerPhone, setCustomerPhone] = useState(
-    mobile || selectedAddress?.customer_mobile_number || '',
+    selectedAddress?.customer_mobile_number || '',
   );
   const profileUser = useSelector(state => state.profile?.user);
   console.log(profileUser, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>user');
@@ -174,6 +207,9 @@ const CartScreen = ({route}) => {
   const couponDiscount = selectCoupon
     ? Math.min(couponPercent, selectCoupon?.coupon_upto_price)
     : 0;
+
+  console.log(couponPercent, 'couponPercent', couponDiscount);
+
   /* ================= SLOT TIMINGS ================= */
 
   const deliverySlots = useSelector(state => state?.slots?.slots);
@@ -188,18 +224,21 @@ const CartScreen = ({route}) => {
   });
 
   const [showOptions, setShowOptions] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('Cash on Delivery');
+  const [paymentMethod, setPaymentMethod] = useState('Payment Method');
 
   const selectPayment = method => {
     setPaymentMethod(method);
     setShowOptions(false);
   };
 
+  const [showBillDetails, setShowBillDetails] = useState(false);
+  const [billModalVisible, setBillModalVisible] = useState(false);
   /* ================= FETCH ADDRESSES ================= */
   useEffect(() => {
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
     }
+    dispatch(getChargesInfo());
   }, [customerId, dispatch]);
 
   /* ================= SYNC SELECTED ADDRESS FROM REDUX ================= */
@@ -208,35 +247,6 @@ const CartScreen = ({route}) => {
     // This effect ensures we have a selected address when addresses are loaded
     dispatch(getProfile(customerId));
   }, [addressList, reduxSelectedAddress]);
-
-  /* ================= ORDER SUCCESS ================= */
-  // useEffect(() => {
-  //   if (success && orderDetails) {
-  //     // Calculate total savings BEFORE clearing cart
-  //     const totalSavings = cartItems.reduce((sum, item) => {
-  //       const itemActualPrice = Number(
-  //         item.actual_price || item.mrp || item.price,
-  //       );
-  //       const itemSellingPrice = Number(item.price);
-  //       const savings = (itemActualPrice - itemSellingPrice) * item.quantity;
-  //       return sum + savings;
-  //     }, 0);
-
-  //     // Clear cart after successful order
-  //     dispatch(clearCart());
-
-  //     navigation.replace('orderPlaced', {
-  //       address: selectedAddress,
-  //       orderDetails: orderDetails,
-  //       savings: totalSavings,
-  //     });
-
-  //     // Reset order state after navigation
-  //     setTimeout(() => {
-  //       dispatch(resetOrderState());
-  //     }, 100);
-  //   }
-  // }, [success, orderDetails, navigation, selectedAddress, dispatch, cartItems]);
 
   /* ================= ORDER ERROR ================= */
   useEffect(() => {
@@ -275,6 +285,30 @@ const CartScreen = ({route}) => {
     }
   };
 
+  /* ================= FINAL TOTAL ================= */
+
+  const overallTotalAmount =
+    Number(totalAmount || 0) -
+    Number(couponDiscount || 0) +
+    Number(deliveryFee || 0) +
+    Number(tipAmount || 0) +
+    Number(platformFee || 0) +
+    Number(surchargeAmount || 0) +
+    Number(donationFee || 0);
+
+  console.log(
+    overallTotalAmount,
+    '//////////////////////////////////////////////////',
+    totalAmount,
+    couponDiscount,
+    deliveryFee,
+  );
+  const overAllAmount =
+    totalAcutalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+  const YourTotal =
+    totalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+  const OverallSavedAmount = overAllAmount - YourTotal + couponDiscount;
+
   /* ================= BUILD SUB ORDER ARRAY ================= */
 
   const buildSubOrderArray = items =>
@@ -309,14 +343,20 @@ const CartScreen = ({route}) => {
         savingsamount: savingsPerItem * quantity,
         shop_id: item.shop_id || '',
         filter_one: item.filter_one || '',
-        item_gst_amount: Number(item.item_gst_amount || 0),
-        item_gst: Number(item.item_gst || 0),
+        item_gst_amount: Number(item.gst_amount * quantity || 0),
+        item_gst: Number(item.gst || 0),
       };
     });
   console.log(buildSubOrderArray, '>>>>>>>>>>>>>>>>>>>>>>>>>>.suborder');
 
   /* ================= PLACE ORDER ================= */
   const handlePlaceOrder = async () => {
+    const totalGstAmount = cartItems.reduce(
+      (sum, item) => sum + item.gst_amount * item.quantity,
+      0,
+    );
+    console.log(totalGstAmount, 'gggggggggst');
+
     if (cartItems[0]?.prebookingstatus == 1 && !selectedSlot) {
       Alert.alert('Select Slot', 'Please select delivery slot');
       return;
@@ -346,6 +386,13 @@ const CartScreen = ({route}) => {
       Alert.alert('Invalid Address', 'Please select a valid delivery address');
       return;
     }
+    if (paymentMethod === 'Payment Method') {
+      Alert.alert(
+        'Select Payment Method',
+        'Please select Cash on Delivery or Online Payment',
+      );
+      return;
+    }
 
     // Calculate amounts
     const actualTotalAmount = cartItems.reduce((sum, item) => {
@@ -370,6 +417,21 @@ const CartScreen = ({route}) => {
       return;
     }
     const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+    const cartTotalAmount = cartItems.reduce(
+      (sum, item) => sum + item.totalPrice,
+      0,
+    );
+
+    const platformFee =
+      Number(totalAmount || 0) <
+      Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
+        ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
+        : 0;
+
+    const surchargeAmount = Number(
+      chargesInfo?.data?.[0]?.surcharge_amount || 0,
+    );
+    const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
 
     // Build payload according to API spec
     const payload = {
@@ -385,10 +447,10 @@ const CartScreen = ({route}) => {
 
       category_id: categoryId,
 
-      deliveryType: paymentMethod === 'Cash on Delivery' ? 0 : 1,
+      deliveryType: selectedAddress?.address_type,
       payment_type: paymentMethod,
 
-      grand_total: grandTotal - couponDiscount,
+      grand_total: overallTotalAmount,
 
       actual_total_amount: actualTotalAmount,
       total_amount: totalAmount,
@@ -401,9 +463,10 @@ const CartScreen = ({route}) => {
 
       delivery_charges: deliveryFee || 0,
       packing_charges: warehouse?.packing_charges || 10,
-      surcharges: warehouse?.surcharges || 0,
+      surcharges: surchargeAmount || 0,
+      donation_charges: donationFee || 0,
       tip_amount: tipAmount,
-      platform_fee: warehouse?.platform_fee || 0,
+      platform_fee: platformFee,
 
       item_count: totalItems,
 
@@ -423,7 +486,7 @@ const CartScreen = ({route}) => {
 
       order_image: warehouse?.image || '',
 
-      item_total_gst_fee: warehouse?.item_total_gst_fee || 0,
+      item_total_gst_fee: totalGstAmount || 0,
       packing_gst_fee: warehouse?.packing_gst_fee || 0,
 
       slot_timings: selectedSlot?.slot_timings || '',
@@ -445,7 +508,8 @@ const CartScreen = ({route}) => {
 
     if (paymentMethod === 'Cash on Delivery' && res.payload?.status == 200) {
       dispatch(clearCart());
-      navigation.replace('orderPlaced');
+      navigation.replace('orderPlaced', {res});
+      dispatch(removeCoupon());
       return;
     }
 
@@ -517,7 +581,7 @@ const CartScreen = ({route}) => {
         sub_category_id: item?.sub_category_id,
         category_name: item?.category_name,
         sub_category_name: item?.sub_category_name,
-        actual_price: item?.mrp,
+        actual_price: item?.actual_price,
         selling_price: item?.price,
         sub_item_count: item?.quantity,
         itemsamount: item?.selling_price * item?.quantity,
@@ -533,6 +597,7 @@ const CartScreen = ({route}) => {
         slot_date: selectedDate.toISOString().split('T')[0],
         filter_two: item?.filter_two,
         item_size: item?.variant,
+        ...item,
       };
     });
 
@@ -750,33 +815,31 @@ const CartScreen = ({route}) => {
           />
         </View>
         {/* DELIVERY ADDRESS */}
-     <TouchableOpacity onPress={handleAddress}>
-  <View style={styles.rowBox}>
+        <TouchableOpacity onPress={handleAddress}>
+          <View style={styles.rowBox}>
+            {/* Address Icon Box */}
+            <View style={styles.addressIconBox}>
+              <Ionicons
+                name={getAddressIcon(selectedAddress?.address_type)}
+                size={18}
+                color="#fff"
+              />
+            </View>
 
-    {/* Address Icon Box */}
-    <View style={styles.addressIconBox}>
-      <Ionicons
-        name={getAddressIcon(selectedAddress?.address_type)}
-        size={18}
-        color="#fff"
-      />
-    </View>
+            {/* Address Info */}
+            <View style={{flex: 1}}>
+              <Text style={styles.rowTitle}>
+                {selectedAddress?.address_type || 'Select Address'}
+              </Text>
 
-    {/* Address Info */}
-    <View style={{flex: 1}}>
-      <Text style={styles.rowTitle}>
-        {selectedAddress?.address_type || 'Select Address'}
-      </Text>
+              <Text style={styles.rowSub} numberOfLines={2}>
+                {selectedAddress?.full_address || 'Choose delivery address'}
+              </Text>
+            </View>
 
-      <Text style={styles.rowSub} numberOfLines={2}>
-        {selectedAddress?.full_address || 'Choose delivery address'}
-      </Text>
-    </View>
-
-    <Ionicons name="chevron-forward" size={20} color="#888" />
-
-  </View>
-</TouchableOpacity>
+            <Ionicons name="chevron-forward" size={20} color="#888" />
+          </View>
+        </TouchableOpacity>
         {/* NAME */}
         <View style={styles.rowBox}>
           <Ionicons name="person-outline" size={20} color={GREEN} />
@@ -784,7 +847,7 @@ const CartScreen = ({route}) => {
             style={styles.inputField}
             placeholder="Enter your name"
             placeholderTextColor="#999"
-            value={customerName}
+            value={selectedAddress?.customer_name}
             onChangeText={setCustomerName}
           />
         </View>
@@ -795,7 +858,7 @@ const CartScreen = ({route}) => {
             style={styles.inputField}
             placeholder="Enter phone number"
             placeholderTextColor="#999"
-            value={customerPhone}
+            value={selectedAddress?.customer_mobile_number}
             onChangeText={setCustomerPhone}
             keyboardType="phone-pad"
             maxLength={10}
@@ -804,24 +867,47 @@ const CartScreen = ({route}) => {
         {/* APPLY COUPON */}
         <TouchableOpacity
           onPress={() => {
-            {
-              selectCoupon?.coupon_name
-                ? dispatch(removeCoupon())
-                : navigation.navigate('CouponScreen', {
-                    location_id: warehouse?.location_id,
-                    grandTotal,
-                  });
-            }
+            selectCoupon?.coupon_name
+              ? dispatch(removeCoupon())
+              : navigation.navigate('CouponScreen', {
+                  location_id: warehouse?.location_id,
+                  grandTotal,
+                  customerId
+                });
           }}>
-          <View style={styles.rowBox}>
-            <Ionicons name="pricetag-outline" size={20} color={GREEN} />
+          <View
+            style={[
+              styles.rowBox,
+              selectCoupon?.coupon_name && styles.appliedBox2,
+            ]}>
+            <Ionicons
+              name={
+                selectCoupon?.coupon_name
+                  ? 'checkmark-circle'
+                  : 'pricetag-outline'
+              }
+              size={20}
+              color={selectCoupon?.coupon_name ? '#16A34A' : GREEN}
+            />
 
-            <Text style={styles.rowText}>
-              {selectCoupon?.coupon_name || ' Available coupons  '}
-            </Text>
+            <View style={{flex: 1, marginLeft: 10}}>
+              <Text style={styles.rowText}>
+                {selectCoupon?.coupon_name || 'Available Coupons'}
+              </Text>
 
-            <Text style={styles.applyText}>
-              {selectCoupon?.coupon_name ? 'Remove coupon' : 'Apply'}
+              {selectCoupon?.coupon_name && (
+                <Text style={styles.appliedText2}>
+                  Coupon Applied Successfully
+                </Text>
+              )}
+            </View>
+
+            <Text
+              style={[
+                styles.applyText2,
+                selectCoupon?.coupon_name && styles.removeText2,
+              ]}>
+              {selectCoupon?.coupon_name ? 'Remove' : 'Apply'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -873,79 +959,101 @@ const CartScreen = ({route}) => {
         <View style={styles.billContainer}>
           {/* Header */}
           <View style={styles.billHeader}>
-            <Text style={styles.billTitle}>Bill details</Text>
-            {/* <TouchableOpacity style={styles.viewMoreRow}>
-              <Text style={styles.viewMoreText}>View More</Text>
-            </TouchableOpacity> */}
+            <Text style={styles.billTitle}>Bill Details</Text>
           </View>
 
-          {/* Items Total */}
-          <View style={styles.row}>
-            <View style={styles.leftRow}>
-              <Text style={styles.rowLabel}>Items total</Text>
-              <View style={styles.savedBadge}>
-                <Text style={styles.savedText}>
-                  SAVED ₹ {SavingAmount > 0 ? SavingAmount : '0'}
-                </Text>
-              </View>
-            </View>
+          {/* Items total */}
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Overall total</Text>
 
-            <View style={styles.rightRow}>
-              {/* <Text style={styles.strikeText}>₹100</Text> */}
-              <Text style={styles.priceText}> ₹{totalAmount.toFixed(2)}</Text>
-            </View>
+            <Text style={styles.billPrice1}>₹{overAllAmount}</Text>
           </View>
 
           {/* Coupon */}
-          {couponPercent > 0 && (
-            <View style={styles.row}>
-              <Text
-                style={[
-                  styles.rowLabel,
-                  {color: '#0A8F2F', fontWeight: '600'},
-                ]}>
-                Flat ₹{couponDiscount} OFF
+          {/* {couponDiscount > 0 && (
+            <View style={styles.billRow}>
+              <Text style={[styles.billLabel, {color: '#16a34a'}]}>
+                Coupon Discount
               </Text>
-              <Text style={{color: '#0A8F2F', fontWeight: '600'}}>
-                -₹{couponPercent}
+              <Text style={[styles.billPrice, {color: '#16a34a'}]}>
+                -₹{couponDiscount.toFixed(2)}
               </Text>
             </View>
-          )}
+          )} */}
+
           {/* Delivery */}
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Delivery charge</Text>
-            <View style={styles.rightRow}>
-              {/* <Text style={styles.strikeText}>₹{deliveryFee.toFixed(2)}</Text> */}
-              <Text style={styles.freeText}>
-                {' '}
-                {deliveryFee > 0 ? `₹${deliveryFee.toFixed(2)}` : 'FREE'}
-              </Text>
-            </View>
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Your Price</Text>
+            <Text style={styles.billPrice}>{YourTotal}</Text>
           </View>
+
           {/* Tip */}
-          {tipAmount > 0 && (
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Tip for delivery partner</Text>
-              <Text style={styles.priceText}>₹{tipAmount.toFixed(2)}</Text>
+          {/* {tipAmount > 0 && (
+            <View style={styles.billRow}>
+              <Text style={styles.billLabel}>Tip</Text>
+              <Text style={styles.billPrice}>₹{tipAmount}</Text>
             </View>
-          )}
+          )} */}
 
-          {/* Handling */}
-          {/* <View style={styles.row}>
-            <Text style={styles.rowLabel}>Handling charge</Text>
-            <Text style={styles.priceText}>₹{deliveryFee.toFixed(2)}</Text>
-          </View> */}
+          <View style={styles.saved}>
+            <Text style={styles.savedname}>Total Saved</Text>
 
-          {/* Divider */}
-          <View style={styles.divider} />
-
-          {/* Grand Total */}
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Grand total</Text>
-            <Text style={styles.totalValue}>
-              ₹{(grandTotal - couponDiscount).toFixed(2)}
+            <Text style={styles.savedprice}>
+              ₹{Number(OverallSavedAmount).toFixed(2)}
             </Text>
           </View>
+
+          {/* EXTRA DETAILS */}
+          {/* {showBillDetails && (
+            <>
+              {platformFee > 0 && (
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Platform fee</Text>
+                  <Text style={styles.billPrice}>₹{platformFee}</Text>
+                </View>
+              )}
+
+              {surchargeAmount > 0 && (
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Surcharge</Text>
+                  <Text style={styles.billPrice}>₹{surchargeAmount}</Text>
+                </View>
+              )}
+
+              {donationFee > 0 && (
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Donation</Text>
+                  <Text style={styles.billPrice}>₹{donationFee}</Text>
+                </View>
+              )}
+
+              {totalGstAmount > 0 && (
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>GST</Text>
+                  <Text style={styles.billPrice}>₹{totalGstAmount}</Text>
+                </View>
+              )}
+            </>
+          )} */}
+
+          {/* Divider */}
+          <View style={styles.billDivider} />
+
+          {/* Grand total */}
+          <View style={styles.billTotalRow}>
+            <Text style={styles.billTotalLabel}>Grand Total</Text>
+            <Text style={styles.billTotalPrice}>
+              ₹{Number(overallTotalAmount).toFixed(2)}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setBillModalVisible(true)}
+            style={styles.detailsBtn}>
+            <Text style={styles.detailsText}>
+              <Text>Inc.All taxes</Text>
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color="#16a34a" />
+          </TouchableOpacity>
         </View>
         {/* PAYMENT METHOD */}
         <View style={styles.paymentContainer}>
@@ -993,6 +1101,97 @@ const CartScreen = ({route}) => {
               </TouchableOpacity>
             </View>
           )}
+          <Modal
+            animationType="slide"
+            transparent={true}
+            visible={billModalVisible}
+            onRequestClose={() => setBillModalVisible(false)}>
+            <View style={styles.modalOverlay}>
+              <View style={styles.billModalContainer}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Bill Details</Text>
+
+                  <TouchableOpacity onPress={() => setBillModalVisible(false)}>
+                    <Ionicons name="close" size={24} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.billRow}>
+                  <Text>Items Total</Text>
+
+                  <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                    <Text
+                      style={{
+                        textDecorationLine: 'line-through',
+                        fontWeight: '700',
+                        color: '#888',
+                        marginRight: 6,
+                      }}>
+                      ₹{overAllAmount - totalGstAmount}
+                    </Text>
+
+                    <Text style={{fontWeight: '400'}}>
+                      ₹{(TotalActual - totalGstAmount).toFixed(2)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.billRow}>
+                  <Text>Item GST and merchant charges </Text>
+                  <Text>₹{totalGstAmount.toFixed(2)}</Text>
+                </View>
+
+                <View style={styles.billRow}>
+                  <Text>Delivery Fee</Text>
+                  <Text>{deliveryFee > 0 ? `₹${deliveryFee}` : 'FREE'}</Text>
+                </View>
+
+                {platformFee > 0 && (
+                  <View style={styles.billRow}>
+                    <Text>Platform Fee</Text>
+                    <Text>₹{platformFee}</Text>
+                  </View>
+                )}
+
+                {surchargeAmount > 0 && (
+                  <View style={styles.billRow}>
+                    <Text>Surcharge</Text>
+                    <Text>₹{surchargeAmount}</Text>
+                  </View>
+                )}
+
+                {couponDiscount > 0 && (
+                  <View style={styles.billRow}>
+                    <Text>Coupon Discount</Text>
+                    <Text>-₹{couponDiscount.toFixed(2)}</Text>
+                  </View>
+                )}
+
+                {tipAmount > 0 && (
+                  <View style={styles.billRow}>
+                    <Text>Tip</Text>
+                    <Text>₹{tipAmount}</Text>
+                  </View>
+                )}
+
+                {donationFee > 0 && (
+                  <View style={styles.billRow}>
+                    <Text>Donation</Text>
+                    <Text>₹{donationFee}</Text>
+                  </View>
+                )}
+
+                <View style={styles.billDivider} />
+
+                <View style={styles.billRow}>
+                  <Text style={{fontWeight: '700'}}>Grand Total</Text>
+                  <Text style={{fontWeight: '700'}}>
+                    ₹{Number(overallTotalAmount).toFixed(2)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </Modal>
         </View>
       </ScrollView>
 
@@ -1010,9 +1209,9 @@ const CartScreen = ({route}) => {
           disabled={orderLoading || !selectedAddress}>
           <View style={styles.totalContainer}>
             <Text style={styles.totalAmount}>
-              ₹{(grandTotal - couponDiscount).toFixed(2)}
+              ₹{Number(overallTotalAmount || 0).toFixed(2)}
             </Text>
-            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalAmount}>Total</Text>
           </View>
 
           <View style={styles.placeRow}>
@@ -1037,9 +1236,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'centre',
   },
+
+  /* EMPTY CART */
+
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -1077,32 +1277,33 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 40,
     borderRadius: 10,
-    elevation: 3,
   },
 
   shopButtonText: {
-    color: '#FFF',
+    color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
+
+  /* ADD MORE */
 
   addMore: {
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: GREEN,
     borderRadius: 12,
-    padding: SCREEN_WIDTH * 0.035, // Layout fix: Responsive padding
-    margin: SCREEN_WIDTH * 0.04, // Layout fix: Responsive margin
-    alignItems: 'center', // Layout fix: Center align
-    justifyContent: 'center', // Layout fix: Center align
+    padding: SCREEN_WIDTH * 0.035,
+    margin: SCREEN_WIDTH * 0.04,
+    alignItems: 'center',
   },
 
   addMoreText: {
     color: GREEN,
     fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.038, 15), // Layout fix: Responsive font size
+    fontSize: 15,
   },
-  /* ================= SLOT TIMING ================= */
+
+  /* SLOT */
 
   slotContainer: {
     backgroundColor: '#F6F6F6',
@@ -1126,30 +1327,22 @@ const styles = StyleSheet.create({
 
   slotRow: {
     flexDirection: 'row',
-    paddingHorizontal: 5,
   },
 
   slotButton: {
-    flex: 1,
     backgroundColor: '#fff',
     borderRadius: 12,
     paddingVertical: 10,
-    paddingHorizontal: 10,
-    marginRight: 8,
+    paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: '#ddd',
     alignItems: 'center',
-    height: 'auto',
-    width: 'auto',
+    marginRight: 8,
   },
 
   activeSlotButton: {
     backgroundColor: GREEN,
     borderColor: GREEN,
-    justifyContent: 'center',
-    alignContent: 'center',
-    height: 'auto',
-    width: 'auto',
   },
 
   slotText: {
@@ -1167,6 +1360,7 @@ const styles = StyleSheet.create({
     color: '#777',
     marginTop: 10,
   },
+
   datePickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1176,91 +1370,69 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#ddd',
-    marginBottom: 15,
-    marginRight: 5,
+    marginRight: 8,
   },
 
   dateText: {
-    marginLeft: 8,
+    marginLeft: 6,
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
   },
+
+  /* CART CARD */
 
   card: {
     flexDirection: 'row',
-    padding: SCREEN_WIDTH * 0.03, // Layout fix: Responsive padding
-    marginHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Responsive margin
+    padding: SCREEN_WIDTH * 0.03,
+    marginHorizontal: SCREEN_WIDTH * 0.04,
     borderRadius: 16,
     backgroundColor: '#fff',
     elevation: 2,
     marginBottom: 12,
-    marginTop: SCREEN_HEIGHT * 0.04, // Layout fix: Responsive top margin
-    alignItems: 'flex-start', // Layout fix: Align items to top
+    marginTop: SCREEN_HEIGHT * 0.03,
   },
 
   image: {
-    width: SCREEN_WIDTH * 0.18, // Layout fix: Responsive width
-    height: SCREEN_WIDTH * 0.18, // Layout fix: Responsive height (square)
+    width: SCREEN_WIDTH * 0.18,
+    height: SCREEN_WIDTH * 0.18,
     borderRadius: 12,
-    aspectRatio: 1, // Layout fix: Maintain square aspect ratio
-    minWidth: 70, // Layout fix: Minimum size
-    minHeight: 70,
   },
 
   details: {
     flex: 1,
-    marginLeft: SCREEN_WIDTH * 0.03, // Layout fix: Responsive margin
-    justifyContent: 'space-between', // Layout fix: Space between sections
-    minHeight: SCREEN_WIDTH * 0.18, // Layout fix: Match image height
+    marginLeft: SCREEN_WIDTH * 0.03,
+    justifyContent: 'space-between',
   },
-  detailsTop: {
-    flex: 1, // Layout fix: Take available space
-  },
-  detailsBottom: {
-    flexDirection: 'row', // Layout fix: Horizontal layout
-    justifyContent: 'space-between', // Layout fix: Space between price and qty
-    alignItems: 'center', // Layout fix: Center align vertically
-    marginTop: 'auto', // Layout fix: Push to bottom
-    paddingTop: SCREEN_HEIGHT * 0.01, // Layout fix: Add spacing
-  },
-
-  offerPill: {
-    backgroundColor: '#e0ecff',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-
-  offerText: {fontSize: 11, color: '#2563eb', fontWeight: '600'},
 
   name: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.038, 15), // Layout fix: Responsive font size
+    fontSize: 15,
     fontWeight: '700',
     marginBottom: 4,
   },
+
   variant: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.033, 13), // Layout fix: Responsive font size
+    fontSize: 13,
     color: '#666',
-    marginTop: 2,
   },
 
   priceRow: {
-    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8, // Layout fix: Add gap between MRP and price
   },
+
   mrp: {
     textDecorationLine: 'line-through',
     color: '#999',
-    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    marginRight: 4,
+    fontSize: 14,
+    marginRight: 6,
   },
+
   price: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Layout fix: Responsive font size
+    fontSize: 16,
     fontWeight: '800',
   },
+
+  /* QUANTITY */
 
   qtyBox: {
     backgroundColor: GREEN,
@@ -1276,175 +1448,260 @@ const styles = StyleSheet.create({
     top: -25,
     left: 150,
   },
-
   qtyBtnTouchable: {
     padding: 4,
-    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1, // Layout fix: Equal distribution
   },
+
   qtyBtn: {
     color: '#fff',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
+    fontSize: 18,
     fontWeight: '700',
-    lineHeight: 18,
   },
+
   qty: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
-    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
-    textAlign: 'center',
+    fontSize: 14,
+    marginHorizontal: 8,
   },
 
+  /* BILL */
+
   billContainer: {
-    backgroundColor: '#F2F2F2',
-    borderRadius: 20,
+    backgroundColor: '#F6F6F6',
     padding: 16,
     margin: 16,
+    borderRadius: 16,
   },
 
   billHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
 
   billTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#222',
-  },
-
-  viewMoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  viewMoreText: {
-    color: '#0A8F2F',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  rightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  rowLabel: {
-    fontSize: 15,
-    color: '#444',
-  },
-
-  priceText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#222',
-  },
-
-  strikeText: {
-    fontSize: 14,
-    color: '#999',
-    textDecorationLine: 'line-through',
-  },
-
-  savedBadge: {
-    backgroundColor: '#0A8F2F',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginLeft: 8,
-  },
-
-  savedText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  freeText: {
-    color: '#1E73FF',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: '#ddd',
-    marginVertical: 10,
-  },
-
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  totalLabel: {
     fontSize: 18,
     fontWeight: '700',
     color: '#222',
   },
 
-  totalValue: {
+  detailsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  detailsText: {
+    color: GREEN,
+    fontWeight: '600',
+    marginRight: 4,
+  },
+  saved: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    // backgroundColor:"#e8f8ec",
+    // marginHorizontal:16,
+    marginTop: 10,
+    // paddingVertical:12,
+    // paddingHorizontal:16,
+    // borderRadius:12,
+    // borderWidth:1,
+    // borderColor:"#b7e4c7"
+  },
+
+  savedname: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#130f8f',
+  },
+
+  savedprice: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#130f8f',
+  },
+  billRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+
+  billLabel: {
+    fontSize: 14,
+    color: '#444',
+  },
+
+  billPrice1: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111',
+    textDecorationLine: 'line-through',
+  },
+  billPrice: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#111',
+  },
+
+  billDivider: {
+    height: 1,
+    backgroundColor: '#ddd',
+    marginVertical: 12,
+  },
+
+  billTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  billTotalLabel: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  billTotalPrice: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#222',
   },
+  // coupoon
+  rowBox2: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    marginVertical: 10,
+  },
+
+  appliedBox2: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#16A34A',
+  },
+
+  rowText2: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+  },
+
+  appliedText2: {
+    fontSize: 12,
+    color: '#16A34A',
+    marginTop: 2,
+  },
+
+  applyText2: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: GREEN,
+  },
+
+  removeText2: {
+    color: '#EF4444',
+  },
+
+  /* INPUT ROW */
 
   rowBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: GRAY,
-    padding: SCREEN_WIDTH * 0.035, // Layout fix: Responsive padding
-    marginHorizontal: SCREEN_WIDTH * 0.04, // Layout fix: Responsive margin
+    padding: SCREEN_WIDTH * 0.035,
+    marginHorizontal: SCREEN_WIDTH * 0.04,
     borderRadius: 12,
     marginBottom: 10,
-    minHeight: 50, // Layout fix: Minimum height for touch targets
   },
+
   addressIconBox: {
-  width: 36,
-  height: 36,
-  borderRadius: 10,
-  backgroundColor: GREEN,
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginRight: 10,
-},
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: GREEN,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
 
   rowText: {
     flex: 1,
-    marginLeft: SCREEN_WIDTH * 0.03, // Layout fix: Responsive margin
+    marginLeft: SCREEN_WIDTH * 0.03,
     fontWeight: '600',
-    fontSize: Math.min(SCREEN_WIDTH * 0.038, 15), // Layout fix: Responsive font size
+    fontSize: 15,
   },
+
   rowTitle: {
     fontWeight: '700',
-    marginLeft: SCREEN_WIDTH * 0.038, // Layout fix: Responsive margin
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Layout fix: Responsive font size
+    marginLeft: SCREEN_WIDTH * 0.03,
+    fontSize: 16,
   },
+
   rowSub: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Layout fix: Responsive font size
+    fontSize: 12,
     color: '#777',
-    marginLeft: SCREEN_WIDTH * 0.038, // Layout fix: Responsive margin
-    marginTop: 2,
+    marginLeft: SCREEN_WIDTH * 0.03,
   },
+
+  /* TIP */
+
+  tipBox: {
+    backgroundColor: GRAY,
+    margin: SCREEN_WIDTH * 0.04,
+    padding: SCREEN_WIDTH * 0.035,
+    borderRadius: 12,
+  },
+
+  tipTitle: {
+    fontWeight: '700',
+    marginBottom: 6,
+    fontSize: 16,
+  },
+
+  tipSub: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 10,
+  },
+
+  tipRow: {
+    flexDirection: 'row',
+  },
+
+  tipChip: {
+    backgroundColor: '#fff',
+    padding: 10,
+    borderRadius: 10,
+    marginRight: 8,
+  },
+
+  tipChipActive: {
+    backgroundColor: '#27ae60',
+  },
+
+  tipText: {
+    fontSize: 14,
+  },
+
+  tipTextActive: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+
+  tipInput: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 10,
+    padding: 10,
+  },
+
+  /* PAYMENT */
+
   paymentContainer: {
     marginTop: 15,
   },
@@ -1460,17 +1717,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e5e5e5',
   },
-
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  leftRow: {flex: 1, flexDirection: 'row', alignItems: 'center'},
 
   rowText1: {
     fontSize: 15,
     marginLeft: 10,
     fontWeight: '500',
-    color: '#333',
   },
 
   optionBox1: {
@@ -1479,7 +1731,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
     borderWidth: 1,
     borderColor: '#e5e5e5',
-    overflow: 'hidden',
   },
 
   optionRow1: {
@@ -1494,103 +1745,33 @@ const styles = StyleSheet.create({
   optionText1: {
     fontSize: 15,
     marginLeft: 10,
-    color: '#333',
   },
-  inputField: {
+  modalOverlay: {
     flex: 1,
-    marginLeft: SCREEN_WIDTH * 0.03, // Layout fix: Responsive margin
-    fontSize: Math.min(SCREEN_WIDTH * 0.038, 15), // Layout fix: Responsive font size
-    fontWeight: '600',
-    color: '#000',
-    paddingVertical: 0, // Layout fix: Remove extra padding
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
   },
 
-  applyText: {
-    color: GREEN,
-    fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.038, 15), // Layout fix: Responsive font size
-  },
-
-  tipBox: {
-    backgroundColor: GRAY,
-    margin: SCREEN_WIDTH * 0.04, // Layout fix: Responsive margin
-    padding: SCREEN_WIDTH * 0.035, // Layout fix: Responsive padding
-    borderRadius: 12,
-  },
-
-  tipTitle: {
-    fontWeight: '700',
-    marginBottom: 6,
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Layout fix: Responsive font size
-  },
-  tipSub: {
-    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Layout fix: Responsive font size
-    color: '#666',
-    marginBottom: 10,
-  },
-  tipChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    marginRight: 10,
-  },
-
-  tipChipActive: {
-    backgroundColor: '#27ae60',
-    borderColor: '#27ae60',
-  },
-
-  tipText: {
-    fontSize: 14,
-  },
-
-  tipTextActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-
-  tipInput: {
-    // marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    padding: 10,
-  },
-
-  tipRow: {flexDirection: 'row'},
-  tipChip: {
+  billModalContainer: {
     backgroundColor: '#fff',
-    padding: SCREEN_WIDTH * 0.02, // Layout fix: Responsive padding
-    borderRadius: 10,
-    marginRight: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    padding: 20,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
   },
 
-  billBox: {
-    backgroundColor: '#fff',
-    margin: SCREEN_WIDTH * 0.04, // Layout fix: Responsive margin
-    padding: SCREEN_WIDTH * 0.05, // Layout fix: Responsive padding
-    borderRadius: 12,
-    elevation: 5,
-    justifyContent: 'center',
-  },
-  billTitle: {
-    width: '100%', // Layout fix: Full width instead of fixed
-    color: '#212121',
-    fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.05, 18), // Layout fix: Responsive font size
-    marginBottom: SCREEN_HEIGHT * 0.015, // Layout fix: Responsive margin
-    paddingBottom: SCREEN_HEIGHT * 0.01, // Layout fix: Add padding bottom
-  },
-
-  billRow: {
+  modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center', // Layout fix: Center align vertically
-    marginBottom: 8,
-    paddingVertical: 2, // Layout fix: Add vertical padding
+    alignItems: 'center',
+    marginBottom: 15,
   },
+
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  /* BOTTOM BAR */
 
   bottomBar: {
     position: 'absolute',
@@ -1600,30 +1781,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 16,
     backgroundColor: '#fff',
-    height: '10%',
-    width: '100%',
   },
 
-  /* SAVE BUTTON */
   saveLaterBtn: {
     flex: 1,
     borderWidth: 1.5,
-    borderColor: '#16a34a',
-    backgroundColor: '#e7f6ee',
+    borderColor: GREEN,
+    backgroundColor: LIGHT_GREEN,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 5,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
 
   saveLaterText: {
-    color: '#16a34a',
-    fontSize: 16,
-    fontWeight: '600',
+    color: GREEN,
+    fontSize: 15,
+    fontWeight: '800',
   },
 
-  /* PLACE ORDER BUTTON */
   placeOrderBtn: {
     flex: 1.4,
     backgroundColor: '#0f8f1f',
@@ -1641,9 +1818,8 @@ const styles = StyleSheet.create({
 
   totalAmount: {
     color: '#fff',
-    fontSize: 20,
+    fontSize: 15,
     fontWeight: '800',
-    marginTop: 7,
   },
 
   placeRow: {

@@ -35,6 +35,8 @@ import profileReducer from './profileSlice'
 import wishlistReducer from './wishlistSlice'
 import supportReducer from './SupportSlice'
 import bulkReducer from './bulkOrderSlice'
+import chargesReducer from './chargesSlice';
+import  deleteAccountReducer from './deleteAccountSlice'
 const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
@@ -74,7 +76,9 @@ export const store = configureStore({
           cartSave: cartSaveReducer,
           profile: profileReducer,
           support: supportReducer,
-          bulk:bulkReducer
+          bulk:bulkReducer,
+            charges: chargesReducer,
+             deleteAccount: deleteAccountReducer
   },
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({

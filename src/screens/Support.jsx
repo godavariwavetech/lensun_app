@@ -8,12 +8,12 @@ import {
   Alert,
   StatusBar,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { getSupport } from '../redux/SupportSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const SupportScreen = () => {
   const dispatch = useDispatch();
@@ -40,10 +40,10 @@ const SupportScreen = () => {
     return number.replace(/\s+/g, '').replace('+', '');
   };
 
-  if (loading) {
+  if (loading && !supportData) {
     return (
       <LinearGradient colors={['#1CB5E0', '#000851']} style={styles.container}>
-        <ActivityIndicator size="large" color="#fff" />
+        <SkeletonLoader type="support" />
       </LinearGradient>
     );
   }

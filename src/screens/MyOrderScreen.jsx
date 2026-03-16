@@ -1,5 +1,5 @@
-import { useNavigation } from '@react-navigation/native';
-import React, { useEffect } from 'react';
+import {useNavigation} from '@react-navigation/native';
+import React, {useEffect} from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,9 @@ import {
   SafeAreaView,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchOrderList } from '../redux/orderListSlice';
+import {useDispatch, useSelector} from 'react-redux';
+import {fetchOrderList} from '../redux/orderListSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const GREEN = '#008314';
 
@@ -20,65 +21,70 @@ const MyOrderScreen = () => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
 
-  const customerId = useSelector(
-    state => state?.Auth?.customer?.customer_id,
-  );
+  const customerId = useSelector(state => state?.Auth?.customer?.customer_id);
 
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
+  const ordersLoading = useSelector(state => state?.orderList?.loading);
 
   useEffect(() => {
     if (customerId) {
-      dispatch(fetchOrderList({ customer_id: customerId }));
+      dispatch(fetchOrderList({customer_id: customerId}));
     }
   }, [customerId]);
 
-  const renderItem = ({ item }) => (
+  const renderItem = ({item}) => (
     <View style={styles.card}>
-      {/* Top Row */}
+      {/* TOP ROW */}
       <View style={styles.topRow}>
-        <Image
-          source={{ uri: item.order_image }}
-          style={styles.image}
-        />
+        <Image source={{uri: item.order_image}} style={styles.image} />
 
         <View style={styles.topRight}>
-          <Text style={styles.orderLabel}>Order ID:</Text>
-          <Text style={styles.orderId}>#{item.order_id}</Text>
+          {/* ORDER ID + OTP ROW */}
+          <View style={styles.orderRow}>
+            <View>
+              <Text style={styles.orderLabel}>Order ID</Text>
+              <Text style={styles.orderId}>#{item.order_id}</Text>
+            </View>
 
-          <View style={styles.statusContainer}>
+            {item?.customer_otp && (
+              <View style={styles.otpSideBox}>
+                <Text style={styles.otpSideLabel}>OTP</Text>
+                <Text style={styles.otpSideValue}>{item.customer_otp}</Text>
+              </View>
+            )}
+          </View>
+
+          {/* STATUS */}
+          <View
+            style={[
+              styles.statusContainer,
+              item.order_status_name == 'Rejected' && styles.statusRejected,
+            ]}>
             <Ionicons
               name="checkmark-circle"
               size={14}
               color="#fff"
-              style={{ marginRight: 4 }}
+              style={{marginRight: 4}}
             />
-            <Text style={styles.statusText}>
-              {item.order_status === 0
-                ? 'Undelivered'
-                : 'Delivered'}
-            </Text>
+            <Text style={styles.statusText}>{item.order_status_name}</Text>
           </View>
         </View>
       </View>
 
-      {/* Date & Amount */}
+      {/* DATE + TOTAL */}
       <View style={styles.infoRow}>
         <View>
-          <Text style={styles.infoLabel}>Date & Time:</Text>
-          <Text style={styles.infoValue}>
-            {item.order_date_time}
-          </Text>
+          <Text style={styles.infoLabel}>Date & Time</Text>
+          <Text style={styles.infoValue}>{item.order_date_time}</Text>
         </View>
 
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.infoLabel}>Total Amount:</Text>
-          <Text style={styles.infoValue}>
-            ₹{item.total_amount}/-
-          </Text>
+        <View style={{alignItems: 'flex-end'}}>
+          <Text style={styles.infoLabel}>Total Amount</Text>
+          <Text style={styles.infoValue}>₹{item.grand_total}/-</Text>
         </View>
       </View>
 
-      {/* View Details */}
+      {/* VIEW DETAILS BUTTON */}
       <TouchableOpacity
         style={styles.button}
         onPress={() =>
@@ -88,48 +94,45 @@ const MyOrderScreen = () => {
           })
         }>
         <Text style={styles.buttonText}>View details</Text>
-        <Ionicons
-          name="chevron-forward"
-          size={16}
-          color="#1fa24a"
-        />
+        <Ionicons name="chevron-forward" size={16} color="#1fa24a" />
       </TouchableOpacity>
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: GREEN }}>
+    <SafeAreaView style={{flex: 1, backgroundColor: GREEN}}>
       <StatusBar barStyle="light-content" backgroundColor={GREEN} />
 
-      {/* Header */}
+      {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
 
-        <View style={{ marginLeft: 12 }}>
+        <View style={{marginLeft: 12}}>
           <Text style={styles.headerTitle}>Your orders</Text>
-          <Text style={styles.headerSub}>
-            {ORDERS.length} items
-          </Text>
+          <Text style={styles.headerSub}>{ORDERS.length} items</Text>
         </View>
       </View>
 
+      {/* BODY */}
       <View style={styles.body}>
-        <FlatList
-          data={ORDERS}
-          keyExtractor={(item, index) => index.toString()}
-          renderItem={renderItem}
-          showsVerticalScrollIndicator={false}
-        />
+        {ordersLoading && (!ORDERS || ORDERS.length === 0) ? (
+          <SkeletonLoader type="myOrderCard" count={4} />
+        ) : (
+          <FlatList
+            data={ORDERS}
+            keyExtractor={(item, index) => index.toString()}
+            renderItem={renderItem}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
       </View>
     </SafeAreaView>
   );
 };
 
 export default MyOrderScreen;
-
-/* ================= STYLES ================= */
 
 const styles = StyleSheet.create({
   header: {
@@ -185,6 +188,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  orderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
   orderLabel: {
     fontSize: 12,
     color: '#777',
@@ -193,7 +202,26 @@ const styles = StyleSheet.create({
   orderId: {
     fontSize: 14,
     fontWeight: '700',
-    marginVertical: 4,
+    marginTop: 2,
+  },
+
+  otpSideBox: {
+    backgroundColor: '#e8f8ec',
+    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+
+  otpSideLabel: {
+    fontSize: 10,
+    color: '#666',
+  },
+
+  otpSideValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#16a34a',
   },
 
   statusContainer: {
@@ -204,6 +232,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 20,
     alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+
+  statusRejected: {
+    backgroundColor: '#cf1414',
   },
 
   statusText: {

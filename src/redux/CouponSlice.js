@@ -6,13 +6,13 @@ import api from '../utils/api'; // <-- your axios instance
 =========================== */
 export const fetchCoupons = createAsyncThunk(
   'coupon/fetchCoupons',
-  async ({ location_id }, { rejectWithValue }) => {
+  async ({ location_id,customer_id }, { rejectWithValue }) => {
     try {
       const response = await api.post(
         '/public_app/getcouponlist',
-        { location_id }
+        { location_id,customer_id }
       );
-      console.log(response,location_id,"&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&")
+      console.log(response,location_id,"&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",customer_id)
 
       if (response.data?.status === 200) {
         return response.data.data;

@@ -4,7 +4,7 @@ import api from '../utils/api';
 /* 🔹 FETCH ORDER LIST */
 export const fetchOrderList = createAsyncThunk(
   'orderList/fetchOrderList',
-  async ({customer_id, order_id = 0}, {rejectWithValue}) => {
+  async ({customer_id, order_id =0}, {rejectWithValue}) => {
     console.log({customer_id, order_id },'+++++++++++++++++++++++++++++++++++++++++++')
     try {
       const response = await api.post('/public_app/getorderlist', {

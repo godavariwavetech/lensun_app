@@ -222,17 +222,18 @@ const ProductsScreen = ({route}) => {
                       cartItems[0].prebookingstatus == item.prebookingstatus
                     ) {
                       handleAddToCart({
-                        id: item.id,
-                        name: item.item_name,
-                        image: item.item_image,
-                        price: item.selling_price,
-                        selling_price: item.selling_price,
-                        actual_price: item.actual_price,
-                        category_id: item.category_id,
-                        sub_category_id: item.sub_category_id,
-                        weight: item.weight,
-                        quantity: item.quantity,
-                        variants: item.variants,
+                        
+                        id: item?.id,
+                        name: item?.item_name,
+                        image: item?.item_image,
+                        price: item?.selling_price,
+                        selling_price: item?.selling_price,
+                        actual_price: item?.actual_price,
+                        category_id: item?.category_id,
+                        sub_category_id: item?.sub_category_id,
+                        weight: item?.weight,
+                        quantity: item?.quantity,
+                        variants: item?.variants,
                         ...item,
                       });
                     } else {

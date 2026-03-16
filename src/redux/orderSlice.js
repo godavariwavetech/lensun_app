@@ -6,11 +6,14 @@ export const placeOrder = createAsyncThunk(
   'order/placeOrder',
   async (orderData, {rejectWithValue}) => {
     try {
-      console.log(orderData,"order payload")
+      console.log(orderData, "order payload");
+
       const response = await api.post('/public_app/orderplaced', orderData);
+
       return response.data;
     } catch (error) {
-      console.log(">>>>>>>>>>>>>>>>>>>ERROR",error)
+      console.log(">>>>>>>>>>>>>>>>>>>ERROR", error);
+
       return rejectWithValue(
         error.response?.data || {message: 'Order failed'}
       );
@@ -18,34 +21,84 @@ export const placeOrder = createAsyncThunk(
   },
 );
 
+/* ================= CANCEL ORDER ================= */
+export const cancelOrder = createAsyncThunk(
+  'order/cancelOrder',
+  async (orderId, {rejectWithValue}) => {
+    try {
+      console.log("Cancel Order ID:", orderId);
+
+      const response = await api.post('/public_app/updateorderstatus', {
+        id: orderId,
+      });
+
+      return response.data;
+    } catch (error) {
+      console.log("Cancel Order Error:", error);
+
+      return rejectWithValue(
+        error.response?.data || {message: 'Cancel order failed'}
+      );
+    }
+  },
+);
+
 const orderSlice = createSlice({
   name: 'order',
+
   initialState: {
     loading: false,
     success: false,
+    cancelSuccess: false,
     orderDetails: null,
     error: null,
   },
+
   reducers: {
     resetOrderState: state => {
       state.loading = false;
       state.success = false;
+      state.cancelSuccess = false;
       state.orderDetails = null;
       state.error = null;
     },
   },
+
   extraReducers: builder => {
     builder
+
+      /* PLACE ORDER */
+
       .addCase(placeOrder.pending, state => {
         state.loading = true;
         state.error = null;
       })
+
       .addCase(placeOrder.fulfilled, (state, action) => {
         state.loading = false;
         state.success = true;
         state.orderDetails = action.payload;
       })
+
       .addCase(placeOrder.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      /* CANCEL ORDER */
+
+      .addCase(cancelOrder.pending, state => {
+        state.loading = true;
+        state.error = null;
+        state.cancelSuccess = false;
+      })
+
+      .addCase(cancelOrder.fulfilled, (state, action) => {
+        state.loading = false;
+        state.cancelSuccess = true;
+      })
+
+      .addCase(cancelOrder.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       });
@@ -53,4 +106,5 @@ const orderSlice = createSlice({
 });
 
 export const {resetOrderState} = orderSlice.actions;
+
 export default orderSlice.reducer;

@@ -347,7 +347,7 @@ const ProductDetails = ({route}) => {
               ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
               : Details?.serve ?? Details?.serves;
 
-            if (serveValue && serveValue !== 0) {
+            if (serveValue && serveValue > 0) {
               return (
                 <View style={styles.serveCard}>
                   <View style={styles.iconContainer}>

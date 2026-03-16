@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {actionLogout} from '../redux/reducers/auth';
 import {getProfile} from '../redux/profileSlice';
 import ImagePreviewModal from '../components/ImagePreviewModal';
+import { deleteAccount } from '../redux/deleteAccountSlice';
 
 const GREEN = '#138A36';
 
@@ -77,7 +78,7 @@ const Profile = () => {
 
   /* ===================== DELETE ACCOUNT ===================== */
   const handleDeleteAccount = () => {
-    setSettingsVisible(false);
+    // setSettingsVisible(false);
 
     Alert.alert(
       'Delete Account',
@@ -87,16 +88,23 @@ const Profile = () => {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: async () => {
-            await AsyncStorage.clear();
-            dispatch(clearState());
-            navigation.dispatch(
-              CommonActions.reset({
-                index: 0,
-                routes: [{name: 'Login'}],
-              }),
-            );
-          },
+          // onPress: async () => {
+          //   await AsyncStorage.clear();
+          //   dispatch(deleteAccount({customer_id:customerId}));
+          //   navigation.navigate(
+          //     CommonActions.reset({
+          //       index: 0,
+          //       routes: [{name: 'Login'}],
+          //     }),
+          //   );
+          // },
+          onPress:async()=>{
+           const res= await dispatch(deleteAccount({customer_id:customerId}))
+           console.log(res,">>>>>>>>>>>>>.res")
+           if (res){
+            navigation.navigate('Login')
+           }
+          }
         },
       ],
     );

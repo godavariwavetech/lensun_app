@@ -128,7 +128,7 @@ const Home = () => {
 
   // console.log(specialTagsData,">>>>>>>>>>>>>>>>>>specialTagsData")
 
-  console.log(cartItems, '>>>>>>>>>>>>>>>>>>>>>>cartItems');
+  // console.log(cartItems, '>>>>>>>>>>>>>>>>>>>>>>cartItems');
 
   const locateMe = async () => {
     try {
@@ -483,10 +483,12 @@ const Home = () => {
                     style={{
                       backgroundColor: '#FFF9F3',
                       borderRadius: 20,
-                      width: '100%', // Full width of card
-                      aspectRatio: 1, // Maintain square aspect ratio
+                      width: '100%',
+                      aspectRatio: 1,
                       alignItems: 'center',
                       justifyContent: 'center',
+                      overflow: 'hidden',
+                      padding: 8,
                     }}>
                     <Image
                       style={styles.categoryImg}
@@ -695,7 +697,9 @@ const Home = () => {
                               <View style={styles.ratingBadge}>
                                 {renderStars(item.product_rating)}
                                 <Text style={styles.ratingValue}>
-                                ({Number(item?.product_rating || 0).toFixed(1)})
+                                  (
+                                  {Number(item?.product_rating || 0).toFixed(1)}
+                                  )
                                 </Text>
                               </View>
                               {/* OFFER */}
@@ -812,10 +816,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   categoryImg: {
-    width: SCREEN_WIDTH * 0.3, // Responsive width
-    height: SCREEN_WIDTH * 0.3 * 0.7, // Responsive height (maintaining aspect ratio)
-    resizeMode: 'contain', // Fixed resizeMode
-    alignSelf: 'center',
+    width: '70%',
+    height: '70%',
+    resizeMode: 'contain',
   },
   categoryText: {
     fontSize: 12,
@@ -869,7 +872,7 @@ const styles = StyleSheet.create({
   cartInfo: {
     flex: 1,
   },
-   cartText: {color: '#fff',fontSize:17, fontWeight: '700'},
+  cartText: {color: '#fff', fontSize: 17, fontWeight: '700'},
 
   cartPrice: {color: '#fff', fontSize: 12, opacity: 0.8, marginTop: 2},
   viewCartBtn: {
@@ -886,10 +889,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
- sectionWrapper: {
-  marginTop: 10,
-  marginBottom: 10,
-},
+  sectionWrapper: {
+    marginTop: 10,
+    marginBottom: 10,
+  },
 
   sectionTitle: {
     fontSize: Math.min(SCREEN_WIDTH * 0.05, 20), // Responsive font size with max cap

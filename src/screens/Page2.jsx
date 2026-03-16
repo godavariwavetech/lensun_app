@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
+import SkeletonLoader from '../components/SkeletonLoader';
 
 const { width, height } = Dimensions.get('window');
 let timeoutId = null;
@@ -48,21 +49,7 @@ const Page2 = () => {
     return (
       <View style={styles.container}>
         <StatusBar translucent backgroundColor="transparent" />
-
-        <View style={styles.skeletonImage} />
-
-        <View style={styles.skeletonSkip} />
-
-        <View style={styles.skeletonContent}>
-          <View style={styles.skeletonTitle} />
-          <View style={styles.skeletonSubtitle} />
-          <View style={[styles.skeletonSubtitle, { width: '70%' }]} />
-        </View>
-
-        <View style={styles.skeletonFooter}>
-          <View style={styles.skeletonDots} />
-          <View style={styles.skeletonNextBtn} />
-        </View>
+        <SkeletonLoader type="onboarding" />
       </View>
     );
   }

@@ -14,12 +14,14 @@ import {CommonActions} from '@react-navigation/native';
 import ScreenLoader from '../components/ScreenLoader';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-
 const Otp = ({navigation, route}) => {
   const mobile = route?.params?.mobile;
-  const [otpValue, setOtpValue] = useState(route?.params?.otpValue);
+  const [otpValue, setOtpValue] = useState(String(route?.params?.otpValue));
+  console.log(otpValue,">>>>>>>>>>value")
 
   const [otp, setOtp] = useState(['', '', '', '']);
+  console.log(otp,'???????????????????????')
+
   const [timer, setTimer] = useState(30);
 
   const inputs = useRef([]);
@@ -40,10 +42,12 @@ const Otp = ({navigation, route}) => {
 
   /* VERIFY OTP */
   useEffect(() => {
-    const code = otp.join('');
+    const enteredOtp = otp.join('').trim();
+    const serverOtp = String(otpValue).trim();
 
-    if (code.length === 4) {
-      if (code === otpValue) {
+    if (enteredOtp.length == 4) {
+      console.log(enteredOtp,serverOtp)
+      if (enteredOtp == serverOtp) {
         dispatch(customerLogin({mobile, locationId: 1}));
 
         navigation.dispatch(
@@ -60,23 +64,25 @@ const Otp = ({navigation, route}) => {
     }
   }, [otp]);
 
-  /* INPUT CHANGE */
+  /* HANDLE INPUT */
   const handleChange = (text, index) => {
-    if (!/^[0-9]*$/.test(text)) return;
+    const cleaned = text.replace(/[^0-9]/g, '');
+
+    if (cleaned.length > 1) return;
 
     const newOtp = [...otp];
-    newOtp[index] = text;
+    newOtp[index] = cleaned;
     setOtp(newOtp);
 
-    if (text && index < 3) {
-      inputs.current[index + 1].focus();
+    if (cleaned && index < 3) {
+      inputs.current[index + 1]?.focus();
     }
   };
 
   /* BACKSPACE SUPPORT */
   const handleKeyPress = (e, index) => {
     if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-      inputs.current[index - 1].focus();
+      inputs.current[index - 1]?.focus();
     }
   };
 
@@ -85,10 +91,10 @@ const Otp = ({navigation, route}) => {
     const response = await dispatch(requestLoginOtp(mobile));
 
     if (response.payload?.status === 200) {
-      setOtpValue(response.payload.loginotp);
+      setOtpValue(String(response.payload.loginotp));
       setTimer(30);
       setOtp(['', '', '', '']);
-      inputs.current[0].focus();
+      inputs.current[0]?.focus();
     }
   };
 
@@ -103,8 +109,7 @@ const Otp = ({navigation, route}) => {
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-                    <Icon name="arrow-back" size={24} />
-          
+          <Icon name="arrow-back" size={24} />
         </TouchableOpacity>
 
         <Text style={styles.headerTitle}>OTP Verification</Text>
@@ -112,14 +117,14 @@ const Otp = ({navigation, route}) => {
         <View style={{width: 30}} />
       </View>
 
-      {/* BRAND */}
-  <View style={styles.logoContainer}>
-  <Image
-    source={require('../assets/Logo.png')}
-    style={styles.logo}
-    resizeMode="contain"
-  />
-</View>
+      {/* LOGO */}
+      <View style={styles.logoContainer}>
+        <Image
+          source={require('../assets/Logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+      </View>
 
       {/* INFO */}
       <Text style={styles.info}>
@@ -171,17 +176,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  backArrow: {
-    fontSize: 24,
-    color: '#000',
-  },
-
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
   },
 
-   logoContainer: {
+  logoContainer: {
     alignItems: 'center',
     marginTop: 70,
   },

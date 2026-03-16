@@ -15,6 +15,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import useAddToCart from '../hooks/useAddToCart';
+import SkeletonLoader from '../components/SkeletonLoader';
 import {
   addToWishlist,
   deleteWishlistItem,
@@ -332,19 +333,23 @@ const BulkOrders = () => {
       </View>
 
       {/* Products */}
-      <FlatList
-        data={filteredProducts}
-        keyExtractor={item => item?.id?.toString()}
-        numColumns={2}
-        renderItem={renderItem}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Icon name="basket-outline" size={60} color="#D1D5DB" />
-            <Text style={styles.emptyText}>No Products Found</Text>
-          </View>
-        }
-      />
+      {BulkProducts?.loading && (!BulkProducts?.bulkItems || BulkProducts.bulkItems.length === 0) ? (
+        <SkeletonLoader type="bulkGrid" count={6} />
+      ) : (
+        <FlatList
+          data={filteredProducts}
+          keyExtractor={item => item?.id?.toString()}
+          numColumns={2}
+          renderItem={renderItem}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Icon name="basket-outline" size={60} color="#D1D5DB" />
+              <Text style={styles.emptyText}>No Products Found</Text>
+            </View>
+          }
+        />
+      )}
       <FloatingCart />
     </View>
   );

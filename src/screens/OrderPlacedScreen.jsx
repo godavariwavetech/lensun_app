@@ -14,8 +14,12 @@ const OrderPlacedScreen = ({route}) => {
   const navigation = useNavigation();
 
   // 🔹 Get data passed from CartScreen
-  const {address, savings = 0} = route?.params || {};
-  console.log(address,'***************')
+  const data = route?.params ;
+  const orderData=route?.params?.res?.payload
+  const orderAddress=route?.params?.res?.meta
+
+  console.log(orderAddress,'***************1')
+  console.log(orderData,'123//')
 
   /* ================= AUTO NAVIGATE ================= */
   useEffect(() => {
@@ -37,22 +41,23 @@ const OrderPlacedScreen = ({route}) => {
         </View>
 
         {/* ORDER TEXT */}
-        <Text style={styles.orderPlacedText}>Order Placed for</Text>
+        <Text style={styles.orderPlacedText}>Order Placed for <Text style={{fontSize:18,fontWeight:600}}>{orderData?.order_id}</Text> </Text>
 
         <Text style={styles.placeText}>
-          {address?.address_type }
+                   {orderAddress?.arg?.deliveryType}
+
         </Text>
 
         {/* ADDRESS */}
         <Text style={styles.addressText}>
-          {address?.full_address }
+          {orderAddress?.arg?.delivery_address}
         </Text>
 
         {/* SAVINGS */}
         <View style={styles.savingBox}>
           <Ionicons name="pricetag" size={18} color={GREEN} />
           <Text style={styles.savingText}>
-            ₹{savings} saved from this order
+            ₹{orderAddress?.arg?.total_saving_amount} saved from this order
           </Text>
         </View>
       </View>

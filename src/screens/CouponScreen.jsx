@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -10,20 +10,22 @@ import {
   StatusBar,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchCoupons, applyCoupon } from '../redux/CouponSlice';
+import {useDispatch, useSelector} from 'react-redux';
+import {fetchCoupons, applyCoupon} from '../redux/CouponSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import Icon from 'react-native-vector-icons/Ionicons';
 
-const CouponScreen = ({ route, navigation }) => {
+const CouponScreen = ({route, navigation}) => {
   const dispatch = useDispatch();
-  const { location_id, grandTotal } = route.params;
+  const {location_id, grandTotal, customerId} = route.params;
 
-  const { coupons, loading } = useSelector(state => state.coupon);
+  const {coupons, loading} = useSelector(state => state.coupon);
   const [couponCode, setCouponCode] = useState('');
+  console.log(customerId, location_id, '????????', coupons);
 
   useEffect(() => {
     if (location_id) {
-      dispatch(fetchCoupons({ location_id }));
+      dispatch(fetchCoupons({location_id, customerId}));
     }
   }, [location_id]);
 
@@ -33,58 +35,106 @@ const CouponScreen = ({ route, navigation }) => {
       navigation.goBack();
     } else {
       Alert.alert(
-        `Minimum order should be ₹${coupon?.coupon_max_price_limit} to claim this offer`
+        `Minimum order should be ₹${coupon?.coupon_max_price_limit} to claim this offer`,
       );
     }
   };
 
-  const renderCoupon = ({ item }) => (
+  const [filteredCoupons, setFilteredCoupons] = useState([]);
+
+  useEffect(() => {
+    setFilteredCoupons(coupons);
+  }, [coupons]);
+
+  const handleSearch = text => {
+    setCouponCode(text);
+
+    if (text.trim() === '') {
+      setFilteredCoupons(coupons);
+      return;
+    }
+
+    const filtered = coupons.filter(c =>
+      c.coupon_name.toLowerCase().includes(text.toLowerCase()),
+    );
+
+    setFilteredCoupons(filtered);
+  };
+
+  // {===========secret coupon============}
+  const handleManualApply = () => {
+    if (!couponCode.trim()) {
+      Alert.alert('Please enter coupon code');
+      return;
+    }
+
+    const foundCoupon = coupons.find(
+      c => c.coupon_name.toLowerCase() === couponCode.toLowerCase(),
+    );
+
+    if (!foundCoupon) {
+      Alert.alert('Invalid Coupon');
+      return;
+    }
+
+    if (grandTotal < foundCoupon.coupon_max_price_limit) {
+      Alert.alert(
+        `Minimum order should be ₹${foundCoupon.coupon_max_price_limit} to claim this offer`,
+      );
+      return;
+    }
+
+    dispatch(applyCoupon(foundCoupon));
+    navigation.goBack();
+  };
+
+  const renderCoupon = ({item, index}) => (
     <View style={styles.card}>
-      <View style={styles.rowTop}>
-        <View style={styles.leftSection}>
-          <View style={styles.saveBadge}>
-            <Text style={styles.saveText}>
-              Save Upto ₹ {item.coupon_upto_price}
-            </Text>
-          </View>
+      {/* Top Brand Strip */}
+      <View style={styles.topStrip}>
+        <Icon name="cash-outline" size={22} color="#ffff" />
 
-          <Text style={styles.couponCode}>
-            {item.coupon_name}
-          </Text>
-        </View>
-
-        <TouchableOpacity onPress={() => handleApply(item)}>
-          <Text style={styles.applyBtn}>Apply</Text>
-        </TouchableOpacity>
+        <Text style={styles.brandText}> {item.coupon_name}</Text>
       </View>
 
-      <Text style={styles.description}>
-        {item.coupon_description}
-      </Text>
-{/* 
-      <TouchableOpacity style={styles.detailsRow}>
-        <Text style={styles.detailsText}>Details</Text>
-        <Ionicons name="chevron-down" size={16} color="#0A8F2F" />
-      </TouchableOpacity> */}
+      {/* Discount Section */}
+      <View style={styles.discountRow}>
+        <View>
+          <Text style={styles.discountText}>
+            Flat UpTo {item.coupon_percentage}% Off
+          </Text>
+
+          {/* <Text style={styles.couponCode}>
+            
+          </Text> */}
+
+          <Text style={styles.description}>{item.coupon_description}</Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.applyButton}
+          onPress={() => handleApply(item)}>
+          <Text style={styles.applyText}>Apply</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F3F3F3" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F6F6F6" />
 
-      {/* Header – always visible */}
+      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#000" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Available Offers</Text>
+        <Text style={styles.headerTitle}>Coupons</Text>
 
-        <View style={{ width: 24 }} />
+        <View style={{width: 24}} />
       </View>
 
-      {/* Content – skeleton only when API loading */}
       {loading ? (
         <SkeletonLoader type="couponCard" count={4} />
       ) : (
@@ -93,24 +143,26 @@ const CouponScreen = ({ route, navigation }) => {
           <View style={styles.inputContainer}>
             <TextInput
               placeholder="Enter coupon code"
-              placeholderTextColor="#999"
+              placeholderTextColor="#888"
               style={styles.input}
               value={couponCode}
-              onChangeText={setCouponCode}
+              onChangeText={handleSearch}
             />
 
-            <TouchableOpacity style={styles.inputApplyBtn}>
+            <TouchableOpacity
+              style={styles.inputApplyBtn}
+              onPress={handleManualApply}>
               <Text style={styles.inputApplyText}>Apply</Text>
             </TouchableOpacity>
           </View>
 
           {/* Coupon List */}
           <FlatList
-            data={coupons}
+            data={filteredCoupons}
             keyExtractor={item => item.id.toString()}
             renderItem={renderCoupon}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8 }}
             showsVerticalScrollIndicator={false}
+            contentContainerStyle={{padding: 16}}
           />
         </>
       )}
@@ -123,124 +175,118 @@ export default CouponScreen;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F3F3F3',
+    backgroundColor: '#F6F6F6',
   },
 
   /* Header */
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#F3F3F3',
-    borderBottomWidth: 0.5,
-    borderColor: '#DDD',
-    paddingTop:30
+    backgroundColor: '#fff',
+    elevation: 2,
+    paddingTop: 30,
   },
 
   headerTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#333',
+    color: '#000',
   },
 
-  /* Input */
+  /* Coupon Input */
+
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 16,
-    marginTop: 18,
-    marginBottom: 10,
+    margin: 16,
     borderWidth: 1,
-    borderColor: '#CDE7D6',
-    borderRadius: 14,
+    borderColor: '#E5E5E5',
+    borderRadius: 12,
     backgroundColor: '#fff',
-    paddingHorizontal: 14,
-    height: 52,
+    paddingHorizontal: 12,
+    height: 48,
   },
 
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#000',
   },
 
   inputApplyBtn: {
-    backgroundColor: '#0A8F2F',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    backgroundColor: '#FF7A00',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
     borderRadius: 8,
   },
 
   inputApplyText: {
     color: '#fff',
     fontWeight: '600',
-    fontSize: 14,
   },
 
   /* Coupon Card */
+
   card: {
-    backgroundColor: '#ECECEC',
+    backgroundColor: '#fff',
     borderRadius: 18,
-    padding: 18,
     marginBottom: 16,
+    overflow: 'hidden',
+    elevation: 3,
+  },
+  topStrip: {
+    flex: 1,
+    flexDirection: 'row', // makes items side by side
+    alignItems: 'center', // vertical center
+    justifyContent: 'center', // horizontal center
+    backgroundColor: '#16A34A',
+    paddingVertical: 8,
+    paddingHorizontal: 24,
+  },
+  brandText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 20,
   },
 
-  rowTop: {
+  discountRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    padding: 16,
     alignItems: 'center',
   },
 
-  leftSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-
-  saveBadge: {
-    backgroundColor: '#0A8F2F',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginRight: 12,
-  },
-
-  saveText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-
-  couponCode: {
-    fontSize: 18,
-    fontWeight: '700',
+  discountText: {
+    fontSize: 22,
+    fontWeight: '800',
     color: '#000',
   },
 
-  description: {
-    marginTop: 10,
-    fontSize: 15,
-    color: '#444',
-  },
-
-  detailsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-
-  detailsText: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginRight: 4,
-    color: '#333',
-  },
-
-  applyBtn: {
+  couponCode: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0A8F2F',
+    marginTop: 4,
+  },
+
+  description: {
+    fontSize: 13,
+    color: '#666',
+    marginTop: 4,
+    width: 220,
+  },
+
+  applyButton: {
+    backgroundColor: '#FF7A00',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+
+  applyText: {
+    color: '#fff',
+    fontWeight: '700',
   },
 });

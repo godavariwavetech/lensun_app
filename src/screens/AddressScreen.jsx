@@ -144,7 +144,7 @@ const AddressScreen = () => {
       customer_name: receiverName,
       customer_mobile_number: mobile || mobileNumber,
       address_type: addressType === 'Other' ? customAddressType : addressType,
-      full_address: fullAddress,
+      full_address:houseDetails +" "+ fullAddress,
       short_address: houseDetails,
       customer_latitude: markerPosition.latitude.toString(),
       customer_longitude: markerPosition.longitude.toString(),
@@ -152,6 +152,7 @@ const AddressScreen = () => {
       customer_id: customerId,
       location_name: warehouse?.location_name || 'Location',
     };
+    console.log(payload,'>>>>>>>>>>>>>>>>>>>>>>>>>>>>1')
 
     dispatch(postCustomerAddress(payload));
   };
@@ -240,8 +241,8 @@ const AddressScreen = () => {
                 {[
                   { label: 'Home', icon: 'home-outline' },
                   { label: 'Work', icon: 'briefcase-outline' },
-                  { label: 'Friends & Family', icon: 'people-outline' },
-                  { label: 'Other', icon: 'location-outline' },
+                  // { label: 'Friends & Family', icon: 'people-outline' },
+                  { label: 'Other', icon: 'people-outline' },
                 ].map(item => (
                   <TouchableOpacity
                     key={item.label}

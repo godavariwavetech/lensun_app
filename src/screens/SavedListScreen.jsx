@@ -7,6 +7,7 @@ import {
   Image,
   TouchableOpacity,
   StatusBar,
+  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,12 +18,15 @@ import {
 } from '../redux/cartSaveSlice';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { clearCart } from '../redux/CartSlice';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { handleAddToCart } = useAddToCart();
 
   const { savedCartData, fetchLoading } = useSelector(state => state.cartSave);
+
+  const cartItems = useSelector(state => state.cart?.cartItems || []);
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -31,12 +35,12 @@ const SavedListScreen = ({ navigation }) => {
     if (customerId) {
       dispatch(getSavedCart({ customer_id: customerId }));
     }
-  }, [customerId]);
+  }, [customerId, dispatch]);
 
   const SavedCart = savedCartData;
   const isEmpty = !SavedCart?.data || SavedCart?.data.length === 0;
 
-  // ---------------- ADD TO CART (same flow as ProductDetails / other screens) ----------------
+  // ---------------- ADD TO CART ----------------
   const HandleCart = (items, orderId) => {
     if (!items || items.length === 0) return;
 
@@ -62,7 +66,6 @@ const SavedListScreen = ({ navigation }) => {
       handleAddToCart(payload);
     });
 
-    // Remove this list from saved list after adding to cart
     if (orderId != null) {
       dispatch(removeTotalCartItems({ order_id: orderId }))
         .unwrap()
@@ -82,33 +85,24 @@ const SavedListScreen = ({ navigation }) => {
           {item.item_name}
         </Text>
 
-        {  <View style={styles.weightRow}>
-                    <Image
-                      source={
-                        item.filter_two == 1
-                          ? require('../assets/nv.png')
-                          : require('../assets/veg.png')
-                      }
-                      style={styles.weightDot}
-                    />
-                    <Text style={styles.weightText}>
-                      {item.item_size || item?.variants?.[0]?.quantity}
-                    </Text>
-        
-                    <Text></Text>
-                  </View>}
+        <View style={styles.weightRow}>
+          <Image
+            source={
+              item.filter_two == 1
+                ? require('../assets/nv.png')
+                : require('../assets/veg.png')
+            }
+            style={styles.weightDot}
+          />
+          <Text style={styles.weightText}>
+            {item.item_size || item?.variants?.[0]?.quantity}
+          </Text>
+        </View>
 
         <View style={styles.priceRow}>
           <Text style={styles.price}>₹{item.item_price}</Text>
           <Text style={styles.oldPrice}>₹{item.actualitem_price}</Text>
         </View>
-
-        {/* <View style={styles.ratingRow}>
-          {[1, 2, 3, 4].map(i => (
-            <Icon key={i} name="star" size={14} color="#f4b400" />
-          ))}
-          <Icon name="star" size={14} color="#ddd" />
-        </View> */}
       </View>
 
       <View style={styles.imageWrapper}>
@@ -156,7 +150,29 @@ const SavedListScreen = ({ navigation }) => {
       ))}
 
       <TouchableOpacity
-        onPress={() => HandleCart(item.items, item.order_id)}
+        onPress={() => {
+          if (
+            cartItems.length === 0 ||
+            cartItems[0].prebookingstatus === item?.prebookingstatus
+          ) {
+            HandleCart(item.items, item.order_id);
+          } else {
+            Alert.alert(
+              'Replace Cart Items',
+              'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart?',
+              [
+                { text: 'Keep Cart', style: 'cancel' },
+                {
+                  text: 'Clear Cart',
+                  onPress: () => {
+                    dispatch(clearCart());
+                    HandleCart(item.items, item.order_id);
+                  },
+                },
+              ],
+            );
+          }
+        }}
         style={styles.addButton}
       >
         <Text style={styles.addButtonText}>Add to cart</Text>
@@ -164,7 +180,7 @@ const SavedListScreen = ({ navigation }) => {
     </View>
   );
 
-  // ---------------- MAIN RETURN ----------------
+  // ---------------- MAIN ----------------
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
@@ -196,7 +212,9 @@ const SavedListScreen = ({ navigation }) => {
       ) : (
         <FlatList
           data={SavedCart?.data}
-          keyExtractor={item => item.id?.toString()}
+          keyExtractor={(item, index) =>
+            item.id?.toString() || index.toString()
+          }
           renderItem={renderList}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 20 }}
@@ -208,13 +226,10 @@ const SavedListScreen = ({ navigation }) => {
 
 export default SavedListScreen;
 
-// ------------------ STYLES ------------------
+// ---------------- STYLES ----------------
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f4f4f4',
-  },
+  container: { flex: 1, backgroundColor: '#f4f4f4' },
 
   header: {
     flexDirection: 'row',
@@ -244,15 +259,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  itemsText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  itemsText: { fontSize: 16, fontWeight: '600' },
 
-  removeList: {
-    color: 'red',
-    fontWeight: '500',
-  },
+  removeList: { color: 'red', fontWeight: '500' },
 
   productCard: {
     flexDirection: 'row',
@@ -268,17 +277,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
 
- weightRow: {
+  weightRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 12,
-    gap: 8,
   },
 
   weightDot: {
     width: 18,
     height: 18,
   },
+
   weightText: {
     backgroundColor: '#F2F2F2',
     paddingHorizontal: 10,
@@ -286,12 +295,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     fontSize: 12,
     fontWeight: '600',
-    marginLeft: 10,
+    marginLeft: 8,
   },
 
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: 6,
   },
 
   price: {
@@ -304,12 +314,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     textDecorationLine: 'line-through',
     color: '#888',
-  },
-
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
   },
 
   imageWrapper: {
@@ -347,8 +351,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-
-  // -------- EMPTY UI --------
 
   emptyContainer: {
     flex: 1,

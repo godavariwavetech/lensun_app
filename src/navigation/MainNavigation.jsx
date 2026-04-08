@@ -21,7 +21,6 @@ import AddressListScreen from '../screens/AddressListScreen';
 import OrderPlacedScreen from '../screens/OrderPlacedScreen';
 import MyOrderScreen from '../screens/MyOrderScreen';
 import OrderDetails from '../screens/OrderDetails';
-import TrackOrder from '../screens/TrackOrder';
 import CartScreen from '../screens/CartScreen';
 import CouponScreen from '../screens/CouponScreen';
 import ProfileScreen from '../screens/MyProfile';
@@ -29,6 +28,7 @@ import Wishlist from '../screens/Wishlist';
 import SavedListScreen from '../screens/SavedListScreen';
 import SupportScreen from '../screens/Support';
 import Page2 from '../screens/Page2';
+import DeliveryTracking from '../screens/deliveryTracking';
 
 const Stack = createNativeStackNavigator();
 
@@ -82,8 +82,8 @@ const MainNavigation = () => {
           {/* Orders */}
           <Stack.Screen name="Myorders" component={MyOrderScreen} />
           <Stack.Screen name="OrderDetails" component={OrderDetails} />
-          <Stack.Screen name="trackOrder" component={TrackOrder} />
           <Stack.Screen name="orderPlaced" component={OrderPlacedScreen} />
+          <Stack.Screen name="tracking" component={DeliveryTracking} />
 
           {/* Cart */}
           <Stack.Screen name="CartScreen" component={CartScreen} />

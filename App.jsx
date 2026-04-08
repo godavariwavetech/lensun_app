@@ -24,7 +24,6 @@ import AddressListScreen from './src/screens/AddressListScreen';
 import OrderPlacedScreen from './src/screens/OrderPlacedScreen';
 import MyOrderScreen from './src/screens/MyOrderScreen';
 import OrderDetails from './src/screens/OrderDetails';
-import TrackOrder from './src/screens/TrackOrder';
 import HomeScreen from './src/screens/HomeScreen';
 import CouponScreen from './src/screens/CouponScreen';
 import CartScreen from './src/screens/CartScreen';

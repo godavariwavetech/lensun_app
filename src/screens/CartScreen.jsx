@@ -313,9 +313,9 @@ const CartScreen = ({route}) => {
 
   const buildSubOrderArray = items =>
     items.map(item => {
-      const actualPrice = Number(item.actual_price || item.mrp || item.price);
-      const sellingPrice = Number(item.price);
-      const quantity = item.quantity;
+      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      const sellingPrice = Number(item?.price);
+      const quantity = item?.quantity;
       const savingsPerItem = actualPrice - sellingPrice;
       // const filter_two=item.filter_two
       console.log(
@@ -325,34 +325,34 @@ const CartScreen = ({route}) => {
       );
 
       return {
-        item_id: item.id,
-        item_name: item.name,
-        item_image: item.image || '',
-        category_id: item.category_id,
-        sub_category_id: item.sub_category_id || '',
-        category_name: item.category_name || '',
-        sub_category_name: item.sub_category_name || '',
+        item_id: item?.id,
+        item_name: item?.name,
+        item_image: item?.image || '',
+        category_id: item?.category_id,
+        sub_category_id: item?.sub_category_id || '',
+        category_name: item?.category_name || '',
+        sub_category_name: item?.sub_category_name || '',
         actual_price: actualPrice,
         selling_price: sellingPrice,
         itemscount: quantity,
         itemsamount: sellingPrice * quantity,
-        filterone: item.filterone || '',
+        filterone: item?.filterone || '',
         filter_two: item?.filter_two,
-        item_size: item.variant,
+        item_size: item?.variant,
         item_description: item?.item_description,
         savingsamount: savingsPerItem * quantity,
-        shop_id: item.shop_id || '',
-        filter_one: item.filter_one || '',
-        item_gst_amount: Number(item.gst_amount * quantity || 0),
-        item_gst: Number(item.gst || 0),
+        shop_id: item?.shop_id || '',
+        filter_one: item?.filter_one || '',
+        item_gst_amount: Number(item?.gst_amount * quantity || 0),
+        item_gst: Number(item?.gst || 0),
       };
     });
   console.log(buildSubOrderArray, '>>>>>>>>>>>>>>>>>>>>>>>>>>.suborder');
 
   /* ================= PLACE ORDER ================= */
   const handlePlaceOrder = async () => {
-    const totalGstAmount = cartItems.reduce(
-      (sum, item) => sum + item.gst_amount * item.quantity,
+    const totalGstAmount = cartItems?.reduce(
+      (sum, item) => sum + item?.gst_amount * item?.quantity,
       0,
     );
     console.log(totalGstAmount, 'gggggggggst');
@@ -372,7 +372,7 @@ const CartScreen = ({route}) => {
       return;
     }
 
-    if (cartItems.length === 0) {
+    if (cartItems?.length === 0) {
       Alert.alert('Cart Empty', 'Please add items to your cart');
       return;
     }
@@ -382,7 +382,7 @@ const CartScreen = ({route}) => {
       return;
     }
 
-    if (!selectedAddress.full_address) {
+    if (!selectedAddress?.full_address) {
       Alert.alert('Invalid Address', 'Please select a valid delivery address');
       return;
     }
@@ -395,15 +395,15 @@ const CartScreen = ({route}) => {
     }
 
     // Calculate amounts
-    const actualTotalAmount = cartItems.reduce((sum, item) => {
-      const actualPrice = Number(item.actual_price || item.mrp || item.price);
-      return sum + actualPrice * item.quantity;
+    const actualTotalAmount = cartItems?.reduce((sum, item) => {
+      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      return sum + actualPrice * item?.quantity;
     }, 0);
 
-    const totalSavingAmount = cartItems.reduce((sum, item) => {
-      const actualPrice = Number(item.actual_price || item.mrp || item.price);
-      const sellingPrice = Number(item.price);
-      return sum + (actualPrice - sellingPrice) * item.quantity;
+    const totalSavingAmount = cartItems?.reduce((sum, item) => {
+      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      const sellingPrice = Number(item?.price);
+      return sum + (actualPrice - sellingPrice) * item?.quantity;
     }, 0);
 
     // Validation for customer info
@@ -416,9 +416,9 @@ const CartScreen = ({route}) => {
       Alert.alert('Phone Required', 'Please enter your phone number');
       return;
     }
-    const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-    const cartTotalAmount = cartItems.reduce(
-      (sum, item) => sum + item.totalPrice,
+    const totalItems = cartItems?.reduce((sum, item) => sum + item?.quantity, 0);
+    const cartTotalAmount = cartItems?.reduce(
+      (sum, item) => sum + item?.totalPrice,
       0,
     );
 
@@ -442,8 +442,8 @@ const CartScreen = ({route}) => {
       location_id: selectedAddress?.location_id || warehouse?.location_id,
 
       customer_id: customerId,
-      customer_name: customerName.trim(),
-      customer_mobile_number: customerPhone.trim(),
+      customer_name: customerName?.trim(),
+      customer_mobile_number: customerPhone?.trim(),
 
       category_id: categoryId,
 

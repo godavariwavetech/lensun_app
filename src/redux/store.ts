@@ -37,6 +37,7 @@ import supportReducer from './SupportSlice'
 import bulkReducer from './bulkOrderSlice'
 import chargesReducer from './chargesSlice';
 import  deleteAccountReducer from './deleteAccountSlice'
+import orderTrackingReducer  from './orderTrackingSlice'
 const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
@@ -78,7 +79,8 @@ export const store = configureStore({
           support: supportReducer,
           bulk:bulkReducer,
             charges: chargesReducer,
-             deleteAccount: deleteAccountReducer
+             deleteAccount: deleteAccountReducer,
+             orderTracking: orderTrackingReducer
   },
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({

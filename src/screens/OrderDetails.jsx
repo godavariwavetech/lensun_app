@@ -12,6 +12,7 @@ import {
   TextInput,
   Animated,
   Linking,
+  Modal,
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -30,8 +31,15 @@ import {
   heightPercentageToDP as hp,
 } from 'react-native-responsive-screen';
 import {cancelOrder} from '../redux/orderSlice';
+import DeliveryTracking from './deliveryTracking';
 
 const GREEN = '#008314';
+const GRAY_900 = '#111827';
+const GRAY_700 = '#374151';
+const GRAY_500 = '#6B7280';
+const GRAY_300 = '#D1D5DB';
+const GRAY_200 = '#E5E7EB';
+const BG_SOFT = '#F6F7FB';
 
 const OrderDetails = ({route}) => {
   const navigation = useNavigation();
@@ -43,11 +51,22 @@ const OrderDetails = ({route}) => {
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
   const orderData = ORDERS?.find(item => item?.id == UniqueId) || {};
   console.log(orderData, '1111S');
-  const deliveryBoyData = orderData?.delivery_boy_array
-    ? JSON.parse(orderData?.delivery_boy_array)
-    : [];
+  let deliveryBoyData = [];
 
-  const deliveryBoy = deliveryBoyData[0];
+  if (orderData?.delivery_boy_array) {
+    try {
+      deliveryBoyData =
+        typeof orderData.delivery_boy_array === 'string'
+          ? JSON.parse(orderData.delivery_boy_array)
+          : orderData.delivery_boy_array;
+    } catch (error) {
+      console.log('Delivery boy parse error:', error);
+      deliveryBoyData = [];
+    }
+  }
+
+  const deliveryBoy = deliveryBoyData?.[0] || {};
+
   console.log(deliveryBoyData, '>>>>>>>>>>>>>>>>>>>125');
 
   const details = useSelector(state => state?.orderDetails?.items || {});
@@ -96,8 +115,44 @@ const OrderDetails = ({route}) => {
   const orderItems = details?.order_items || [];
   const timeline = details?.timeline || [];
 
+  const normalizeStatus = s => String(s || '').trim().toLowerCase();
+
+  const getStepMeta = status => {
+    const s = normalizeStatus(status);
+    if (s.includes('cancel')) {
+      return {icon: 'close', color: '#DC2626'};
+    }
+    if (s.includes('deliver')) {
+      return {icon: 'home-outline', color: GREEN};
+    }
+    if (s.includes('out for') || s.includes('dispatch') || s.includes('ship')) {
+      return {icon: 'bicycle-outline', color: GREEN};
+    }
+    if (s.includes('pack') || s.includes('ready')) {
+      return {icon: 'cube-outline', color: GREEN};
+    }
+    if (s.includes('confirm') || s.includes('accept')) {
+      return {icon: 'checkmark-done-outline', color: GREEN};
+    }
+    if (s.includes('place') || s.includes('created') || s.includes('order')) {
+      return {icon: 'cart-outline', color: GREEN};
+    }
+    return {icon: 'time-outline', color: GREEN};
+  };
+
+  const getActiveTimelineIndex = () => {
+    // Prefer last item that has a timestamp (completed/current),
+    // else assume the first step is current.
+    for (let i = timeline.length - 1; i >= 0; i -= 1) {
+      if (timeline?.[i]?.date_time) return i;
+    }
+    return timeline.length ? 0 : -1;
+  };
+
+  const activeIndex = getActiveTimelineIndex();
+
   return (
-    <View style={{flex: 1, backgroundColor: '#F6F7FB'}}>
+    <View style={{flex: 1, backgroundColor: BG_SOFT}}>
       <StatusBar barStyle="light-content" backgroundColor={GREEN} />
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
@@ -262,7 +317,6 @@ const OrderDetails = ({route}) => {
         {/* SHIPPING DETAILS */}
 
         <Text style={styles.sectionTitle}>Shipping Details</Text>
-
         <View style={styles.shippingCard}>
           <View style={styles.shippingRow}>
             <Icon name="person-circle-outline" size={22} color={GREEN} />
@@ -285,6 +339,7 @@ const OrderDetails = ({route}) => {
             </Text>
           </View>
         </View>
+
         {/* Delivery STATUS */}
         <Text style={styles.sectionTitle}>Delivery Partner</Text>
 
@@ -319,41 +374,118 @@ const OrderDetails = ({route}) => {
 
         {/* ORDER STATUS */}
 
-        <View style={styles.timelineContainer}>
-          {timeline.map((item, index) => {
-            const isLast = index === timeline.length - 1;
-
-            const scale = progressAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.7, 1],
-            });
-
-            return (
-              <View key={index} style={styles.timelineRow}>
-                <View style={styles.timelineLeft}>
-                  <Animated.View
-                    style={[styles.timelineCircle, {transform: [{scale}]}]}>
-                    <Icon name="checkmark" size={12} color="#fff" />
-                  </Animated.View>
-
-                  {!isLast && <View style={styles.timelineLine} />}
+        {!!timeline.length && (
+          <View style={styles.timelineContainer}>
+            <View style={styles.timelineHeaderRow}>
+              <Text style={styles.timelineHeaderTitle}>Order Status</Text>
+              {activeIndex >= 0 && (
+                <View style={styles.timelinePill}>
+                  <View style={styles.timelinePillDot} />
+                  <Text style={styles.timelinePillText}>
+                    Step {Math.min(activeIndex + 1, timeline.length)}/
+                    {timeline.length}
+                  </Text>
                 </View>
+              )}
+            </View>
 
-                <View style={styles.timelineContent}>
-                  <Text style={styles.timelineTitle}>{item.status}</Text>
+            {timeline.map((item, index) => {
+              const isLast = index === timeline.length - 1;
+              const isCompleted = activeIndex >= 0 && index < activeIndex;
+              const isCurrent = activeIndex >= 0 && index === activeIndex;
+              const isUpcoming = activeIndex >= 0 && index > activeIndex;
 
-                  {item?.description && (
-                    <Text style={styles.timelineDesc}>{item.description}</Text>
-                  )}
+              const scale = progressAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.92, 1],
+              });
 
-                  {item?.date_time && (
-                    <Text style={styles.timelineTime}>{item.date_time}</Text>
+              const meta = getStepMeta(item?.status);
+              const circleStyle = [
+                styles.timelineCircle,
+                isCompleted && styles.timelineCircleCompleted,
+                isCurrent && styles.timelineCircleCurrent,
+                isUpcoming && styles.timelineCircleUpcoming,
+                normalizeStatus(item?.status).includes('cancel') &&
+                  styles.timelineCircleCancelled,
+              ];
+
+              const lineStyle = [
+                styles.timelineLine,
+                (isCompleted || isCurrent) && styles.timelineLineCompleted,
+                isUpcoming && styles.timelineLineUpcoming,
+              ];
+
+              return (
+                <View key={`${item?.status ?? 'step'}-${index}`}>
+                  <View style={styles.timelineRow}>
+                    <View style={styles.timelineLeft}>
+                      <Animated.View
+                        style={[
+                          ...circleStyle,
+                          isCurrent ? {transform: [{scale}]} : null,
+                        ]}>
+                        {isCompleted ? (
+                          <Icon name="checkmark" size={13} color="#fff" />
+                        ) : isCurrent ? (
+                          <Icon name={meta.icon} size={14} color={GREEN} />
+                        ) : (
+                          <Text style={styles.timelineIndexText}>
+                            {index + 1}
+                          </Text>
+                        )}
+                      </Animated.View>
+
+                      {!isLast && (
+                        <View style={[...lineStyle, styles.timelineLineAbsolute]} />
+                      )}
+                    </View>
+
+                    <View style={styles.timelineContent}>
+                      <View style={styles.timelineTitleRow}>
+                        <Text
+                          style={[
+                            styles.timelineTitle,
+                            isUpcoming && styles.timelineTitleUpcoming,
+                          ]}>
+                          {item.status}
+                        </Text>
+
+                        {isCurrent && (
+                          <View style={styles.timelineNowBadge}>
+                            <Text style={styles.timelineNowText}>Now</Text>
+                          </View>
+                        )}
+                      </View>
+
+                      {item?.description ? (
+                        <Text
+                          style={[
+                            styles.timelineDesc,
+                            isUpcoming && styles.timelineDescUpcoming,
+                          ]}>
+                          {item.description}
+                        </Text>
+                      ) : null}
+
+                      {item?.date_time ? (
+                        <Text style={styles.timelineTime}>{item.date_time}</Text>
+                      ) : isUpcoming ? (
+                        <Text style={styles.timelineTimeUpcoming}>
+                          Pending
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {isCurrent && !!item?.date_time && (
+                    <View style={styles.timelineCurrentHighlight} />
                   )}
                 </View>
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </View>
+        )}
         {/* PAYMENT SUMMARY */}
 
         <Text style={styles.sectionTitle}>Payment Summary</Text>
@@ -403,8 +535,9 @@ const OrderDetails = ({route}) => {
 
         <View style={{height: 40}} />
       </ScrollView>
-      {orderData?.order_status === 0 && (
-        <View style={styles.bottomContainer}>
+      <View style={styles.bottomContainer}>
+        {/* Cancel Order Button */}
+        {orderData?.order_status === 0 && (
           <TouchableOpacity
             style={styles.cancelButton}
             onPress={() => {
@@ -427,13 +560,10 @@ const OrderDetails = ({route}) => {
                         } else if (response?.payload?.status === 300) {
                           Alert.alert(
                             'Unable to Cancel',
-                            'You are unable to cancel the order because it is already accepted. Please contact customer support.',
+                            'Order already accepted. Please contact support.',
                           );
                         } else {
-                          Alert.alert(
-                            'Error',
-                            'Something went wrong. Please try again.',
-                          );
+                          Alert.alert('Error', 'Something went wrong.');
                         }
                       } catch (error) {
                         Alert.alert(
@@ -449,8 +579,29 @@ const OrderDetails = ({route}) => {
             <Icon name="close-circle-outline" size={20} color="#fff" />
             <Text style={styles.cancelButtonText}>Cancel Order</Text>
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+
+        {/* View Order Button */}
+        {orderData?.order_status === 8 && (
+          <TouchableOpacity
+            style={styles.trackButton}
+            onPress={() =>
+              navigation.navigate('tracking', {
+                orderId: UniqueId,
+              }
+            
+            
+            )
+           
+            }
+
+            // onPress={()=>{}}
+            >
+            <Icon name="eye-outline" size={20} color="#fff" />
+            <Text style={styles.cancelButtonText}>View Order</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 };
@@ -458,7 +609,7 @@ const OrderDetails = ({route}) => {
 export default OrderDetails;
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#F6F7FB'},
+  container: {flex: 1, backgroundColor: BG_SOFT},
 
   header: {
     backgroundColor: GREEN,
@@ -721,33 +872,124 @@ const styles = StyleSheet.create({
     marginHorizontal: wp(4),
     borderRadius: 16,
     padding: wp(4),
+    borderWidth: 1,
+    borderColor: '#F0F2F6',
+  },
+
+  timelineHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: hp(1.8),
+  },
+
+  timelineHeaderTitle: {
+    fontSize: wp(4.2),
+    fontWeight: '800',
+    color: GRAY_900,
+    letterSpacing: 0.2,
+  },
+
+  timelinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#E7F7EE',
+    borderRadius: 999,
+    paddingHorizontal: wp(3),
+    paddingVertical: hp(0.6),
+    borderWidth: 1,
+    borderColor: '#CDEEDB',
+  },
+
+  timelinePillDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: GREEN,
+  },
+
+  timelinePillText: {
+    color: GREEN,
+    fontWeight: '800',
+    fontSize: wp(3.1),
   },
 
   timelineRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: hp(2.2),
+    paddingVertical: hp(0.7),
   },
 
   timelineLeft: {
     alignItems: 'center',
-    width: wp(8),
+    width: wp(10),
+    position: 'relative',
+    alignSelf: 'stretch',
   },
 
   timelineCircle: {
-    width: wp(6),
-    height: wp(6),
-    borderRadius: 20,
-    backgroundColor: GREEN,
+    width: wp(7.2),
+    height: wp(7.2),
+    borderRadius: 999,
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: GRAY_200,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 5},
+    elevation: 2,
+  },
+
+  timelineCircleCompleted: {
+    backgroundColor: GREEN,
+    borderColor: GREEN,
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+
+  timelineCircleCurrent: {
+    borderColor: GREEN,
+    backgroundColor: '#E7F7EE',
+  },
+
+  timelineCircleUpcoming: {
+    borderColor: GRAY_200,
+    backgroundColor: '#fff',
+  },
+
+  timelineCircleCancelled: {
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FEF2F2',
+  },
+
+  timelineIndexText: {
+    color: GRAY_500,
+    fontWeight: '800',
+    fontSize: wp(3.2),
   },
 
   timelineLine: {
     width: 2,
-    flex: 1,
-    backgroundColor: '#E0E0E0',
-    marginTop: 4,
+    backgroundColor: GRAY_200,
+    borderRadius: 999,
+  },
+
+  timelineLineAbsolute: {
+    position: 'absolute',
+    top: wp(7.2) + 6, // below the circle
+    bottom: 0,
+  },
+
+  timelineLineCompleted: {
+    backgroundColor: '#9DE2B2',
+  },
+
+  timelineLineUpcoming: {
+    backgroundColor: GRAY_200,
   },
 
   timelineContent: {
@@ -755,22 +997,67 @@ const styles = StyleSheet.create({
     paddingLeft: wp(3),
   },
 
+  timelineTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+
   timelineTitle: {
     fontSize: wp(3.8),
+    fontWeight: '800',
+    color: GRAY_900,
+  },
+
+  timelineTitleUpcoming: {
+    color: GRAY_700,
     fontWeight: '700',
-    color: '#222',
+  },
+
+  timelineNowBadge: {
+    backgroundColor: '#111827',
+    borderRadius: 999,
+    paddingHorizontal: wp(2.4),
+    paddingVertical: hp(0.3),
+  },
+
+  timelineNowText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: wp(2.9),
+    letterSpacing: 0.2,
   },
 
   timelineDesc: {
     fontSize: wp(3.4),
-    color: '#666',
+    color: GRAY_700,
     marginTop: 2,
+    lineHeight: wp(4.6),
+  },
+
+  timelineDescUpcoming: {
+    color: GRAY_500,
   },
 
   timelineTime: {
     fontSize: wp(3),
-    color: '#999',
+    color: GRAY_500,
     marginTop: 3,
+  },
+
+  timelineTimeUpcoming: {
+    fontSize: wp(3),
+    color: GRAY_500,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+
+  timelineCurrentHighlight: {
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginLeft: wp(13),
+    marginVertical: hp(0.6),
   },
 
   /* PAYMENT SUMMARY */
@@ -850,22 +1137,33 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: '#fff',
     padding: wp(4),
+    flexDirection: 'row',
+    gap: 10,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     elevation: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
   },
 
   cancelButton: {
+    flex: 1,
     backgroundColor: '#E53935',
     paddingVertical: hp(1.8),
     borderRadius: 12,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+  },
+
+  trackButton: {
+    flex: 1,
+    backgroundColor: '#16a34a',
+    paddingVertical: hp(1.8),
+    borderRadius: 12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
   },
 
   cancelButtonText: {

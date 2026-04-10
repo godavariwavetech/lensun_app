@@ -313,7 +313,9 @@ const CartScreen = ({route}) => {
 
   const buildSubOrderArray = items =>
     items.map(item => {
-      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      const actualPrice = Number(
+        item?.actual_price || item?.mrp || item?.price,
+      );
       const sellingPrice = Number(item?.price);
       const quantity = item?.quantity;
       const savingsPerItem = actualPrice - sellingPrice;
@@ -357,6 +359,11 @@ const CartScreen = ({route}) => {
     );
     console.log(totalGstAmount, 'gggggggggst');
 
+    if (!cartItems.length) {
+      Alert.alert('Cart Empty');
+      return;
+    }
+
     if (cartItems[0]?.prebookingstatus == 1 && !selectedSlot) {
       Alert.alert('Select Slot', 'Please select delivery slot');
       return;
@@ -396,12 +403,16 @@ const CartScreen = ({route}) => {
 
     // Calculate amounts
     const actualTotalAmount = cartItems?.reduce((sum, item) => {
-      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      const actualPrice = Number(
+        item?.actual_price || item?.mrp || item?.price,
+      );
       return sum + actualPrice * item?.quantity;
     }, 0);
 
     const totalSavingAmount = cartItems?.reduce((sum, item) => {
-      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
+      const actualPrice = Number(
+        item?.actual_price || item?.mrp || item?.price,
+      );
       const sellingPrice = Number(item?.price);
       return sum + (actualPrice - sellingPrice) * item?.quantity;
     }, 0);
@@ -416,9 +427,12 @@ const CartScreen = ({route}) => {
       Alert.alert('Phone Required', 'Please enter your phone number');
       return;
     }
-    const totalItems = cartItems?.reduce((sum, item) => sum + item?.quantity, 0);
+    const totalItems = cartItems?.reduce(
+      (sum, item) => sum + item?.quantity,
+      0,
+    );
     const cartTotalAmount = cartItems?.reduce(
-      (sum, item) => sum + item?.totalPrice,
+      (sum, item) => sum + item?.price * item?.quantity,
       0,
     );
 
@@ -432,6 +446,10 @@ const CartScreen = ({route}) => {
       chargesInfo?.data?.[0]?.surcharge_amount || 0,
     );
     const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
+    if (!warehouse?.id) {
+      Alert.alert('Error', 'Warehouse not loaded');
+      return;
+    }
 
     // Build payload according to API spec
     const payload = {
@@ -514,14 +532,20 @@ const CartScreen = ({route}) => {
     }
 
     if (paymentMethod === 'Online Payment' && res.payload?.status == 200) {
+      const orderId = res?.payload?.paymentinfo?.orderId?.id;
+
+      if (!orderId) {
+        Alert.alert('Error', 'Payment initialization failed');
+        return;
+      }
       const options = {
         description: 'LenSun',
         image:
           'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
         currency: 'INR',
         key: 'rzp_live_zpQnUA710PO9qo',
-        amount: 10000,
-        order_id: res?.payload?.paymentinfo?.orderId?.id,
+        amount: Math.round(overallTotalAmount * 100),
+        order_id: orderId,
         name: 'LenSun',
         prefill: {
           email: profileUser?.customer_email || '',
@@ -532,41 +556,29 @@ const CartScreen = ({route}) => {
       };
       console.log(options, '>>>>>>>>>>>>>>>>>>>>>>razorpay');
 
-      RazorpayCheckout.open(options)
-        .then(async data => {
-          const payload = {
-            payment_id: data?.razorpay_payment_id,
-            razorpay_order_id: res?.payload?.paymentinfo?.orderId?.id,
-            id: res?.payload?.id,
-          };
-          const paymentResult = await dispatch(updatePaymentDetails(payload));
-          console.log(paymentResult, '>>>>>>>>>>>>>>>>>>>>>>>>>result');
-          if (updatePaymentDetails.fulfilled.match(paymentResult)) {
-            dispatch(clearCart());
-            navigation.replace('orderPlaced');
-          } else {
-            Alert.alert(
-              'Payment Confirmation Failed',
-              'Your payment was successful but we could not confirm it. Please contact support.',
-            );
-          }
-        })
-        .catch(async error => {
-          // Step 3 (Failure): Hit updatepaymentstatus with failed status
-          // const paymentPayload = {
-          //   booking_id: booking_id,
-          //   payment_id: null, // No payment ID on failure
-          //   payment_status: 1, // 1 for failed
-          // };
-          // await dispatch(updatePaymentStatus(paymentPayload));
-          Alert.alert(
-            'Payment Failed',
-            'Your payment could not be processed. Please try again.',
-          );
-        });
+      try {
+        const data = await RazorpayCheckout.open(options);
+
+        const payload = {
+          payment_id: data?.razorpay_payment_id,
+          razorpay_order_id: orderId,
+          id: res?.payload?.id,
+        };
+
+        const paymentResult = await dispatch(updatePaymentDetails(payload));
+
+        if (updatePaymentDetails.fulfilled.match(paymentResult)) {
+          dispatch(clearCart());
+          navigation.replace('orderPlaced');
+        } else {
+          Alert.alert('Payment Failed', 'Unable to confirm payment');
+        }
+      } catch (error) {
+        console.log('Razorpay Error:', error);
+        Alert.alert('Payment Failed', 'Payment cancelled or failed');
+      }
     }
   };
-
   const handleSaveCart = async () => {
     const token = await fetchFCMToken();
 
@@ -847,7 +859,7 @@ const CartScreen = ({route}) => {
             style={styles.inputField}
             placeholder="Enter your name"
             placeholderTextColor="#999"
-            value={selectedAddress?.customer_name}
+            value={customerName}
             onChangeText={setCustomerName}
           />
         </View>
@@ -858,7 +870,7 @@ const CartScreen = ({route}) => {
             style={styles.inputField}
             placeholder="Enter phone number"
             placeholderTextColor="#999"
-            value={selectedAddress?.customer_mobile_number}
+            value={customerPhone}
             onChangeText={setCustomerPhone}
             keyboardType="phone-pad"
             maxLength={10}
@@ -872,7 +884,7 @@ const CartScreen = ({route}) => {
               : navigation.navigate('CouponScreen', {
                   location_id: warehouse?.location_id,
                   grandTotal,
-                  customerId
+                  customerId,
                 });
           }}>
           <View

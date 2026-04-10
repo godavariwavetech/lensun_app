@@ -310,10 +310,10 @@ const Home = () => {
                           source={{uri: category?.category_image}}
                           resizeMode="contain"
                           style={{
-                            width: SCREEN_WIDTH * 0.055,
-                            height: SCREEN_WIDTH * 0.055,
-                            minWidth: 22,
-                            minHeight: 22,
+                            width: SCREEN_WIDTH * 0.100,
+                            height: SCREEN_WIDTH * 0.100,
+                            minWidth: 26,
+                            minHeight: 26,
                             aspectRatio: 1,
                           }}
                         />

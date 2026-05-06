@@ -158,9 +158,14 @@ const Home = () => {
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
     }
-    dispatch(fetchSpecialTagItems());
     getFCMToken();
   }, [dispatch, customerId]);
+
+  useEffect(() => {
+    if (selectedCategory) {
+      dispatch(fetchSpecialTagItems(selectedCategory));
+    }
+  }, [selectedCategory, dispatch]);
 
   useEffect(() => {
     locationId &&
@@ -174,7 +179,7 @@ const Home = () => {
       setSelectedCategory(categoryId);
       // setcolour(MainCategories[0]?.color_code);
     }
-  }, [MainCategories]);
+  }, [MainCategories, categoryId]);
 
   const onRefresh = async () => {
     try {
@@ -186,7 +191,7 @@ const Home = () => {
       await dispatch(fetchCategories());
       await dispatch(fetchSubCategories(categoryId));
       await dispatch(getBanners());
-      await dispatch(fetchSpecialTagItems());
+      await dispatch(fetchSpecialTagItems(selectedCategory));
 
       if (customerId) {
         await dispatch(getCustomerAddresses(customerId));

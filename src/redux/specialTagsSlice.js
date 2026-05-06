@@ -4,10 +4,12 @@ import api from '../utils/api';
 /* ===================== API CALL ===================== */
 export const fetchSpecialTagItems = createAsyncThunk(
   'specialTags/fetchSpecialTagItems',
-  async (_, { rejectWithValue }) => {
+  async (category_id, { rejectWithValue }) => {
     // console.log("object>>>>>>>>>>>>>>>>>>>>>>>>>")
     try {
-      const response = await api.get('/public_app/specialofferproducts');
+      const response = await api.post('/public_app/appspecialofferproducts', {
+        category_id: category_id || '',
+      });
       // console.log(response,"''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''")
       return response.data.data; // { "Best Sellers": [], "Trending Offers": [] }
     } catch (error) {

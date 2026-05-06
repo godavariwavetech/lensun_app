@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useRef} from 'react';
 import {
   View,
   Text,
@@ -49,6 +49,16 @@ const GRAY = '#f6f6f6';
 const CartScreen = ({route}) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (showOptions) {
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({animated: true});
+      }, 300);
+    }
+  }, [showOptions]);
+
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
   /* ================= charges ================= */
@@ -514,56 +524,48 @@ const CartScreen = ({route}) => {
     }
 
     if (paymentMethod === 'Online Payment' && res.payload?.status == 200) {
-      const options = {
-        description: 'LenSun',
-        image:
-          'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
-        currency: 'INR',
-        key: 'rzp_live_zpQnUA710PO9qo',
-        amount: 10000,
-        order_id: res?.payload?.paymentinfo?.orderId?.id,
-        name: 'LenSun',
-        prefill: {
-          email: profileUser?.customer_email || '',
-          contact: profileUser?.customer_mobile_number || '',
-          name: customerName || '',
-        },
-        theme: {color: '#FFA500'},
-      };
-      console.log(options, '>>>>>>>>>>>>>>>>>>>>>>razorpay');
+        const options = {
+          description: 'LenSun',
+          image: '',
+          currency: 'INR',
+          key: res?.payload?.paymentinfo?.payment_key_id,
+          amount: Math.round(overallTotalAmount * 100),
+          order_id:  res?.payload?.paymentinfo?.orderId?.id,
+          name: 'LenSun',
+          prefill: {
+            email: profileUser?.customer_email || '',
+            contact: profileUser?.customer_mobile_number || '',
+            name: customerName || '',
+          },
+          theme: {color: '#FFA500'},
+        };
+        console.log(options, '>>>>>>>>>>>>>>>>>>>>>>razorpay');
 
-      RazorpayCheckout.open(options)
-        .then(async data => {
-          const payload = {
-            payment_id: data?.razorpay_payment_id,
-            razorpay_order_id: res?.payload?.paymentinfo?.orderId?.id,
-            id: res?.payload?.id,
-          };
-          const paymentResult = await dispatch(updatePaymentDetails(payload));
-          console.log(paymentResult, '>>>>>>>>>>>>>>>>>>>>>>>>>result');
-          if (updatePaymentDetails.fulfilled.match(paymentResult)) {
-            dispatch(clearCart());
-            navigation.replace('orderPlaced');
-          } else {
+        RazorpayCheckout.open(options)
+          .then(async data => {
+            const payload = {
+              payment_id: data?.razorpay_payment_id,
+              razorpay_order_id:  res?.payload?.paymentinfo?.orderId?.id,
+              id: res?.payload?.id,
+            };
+            const paymentResult = await dispatch(updatePaymentDetails(payload));
+            console.log(paymentResult, '>>>>>>>>>>>>>>>>>>>>>>>>>result');
+            if (updatePaymentDetails.fulfilled.match(paymentResult)) {
+              dispatch(clearCart());
+              navigation.replace('orderPlaced');
+            } else {
+              Alert.alert(
+                'Payment Confirmation Failed',
+                'Your payment was successful but we could not confirm it. Please contact support.',
+              );
+            }
+          })
+          .catch(async error => {
             Alert.alert(
-              'Payment Confirmation Failed',
-              'Your payment was successful but we could not confirm it. Please contact support.',
+              'Payment Failed',
+              'Your payment could not be processed. Please try again.',
             );
-          }
-        })
-        .catch(async error => {
-          // Step 3 (Failure): Hit updatepaymentstatus with failed status
-          // const paymentPayload = {
-          //   booking_id: booking_id,
-          //   payment_id: null, // No payment ID on failure
-          //   payment_status: 1, // 1 for failed
-          // };
-          // await dispatch(updatePaymentStatus(paymentPayload));
-          Alert.alert(
-            'Payment Failed',
-            'Your payment could not be processed. Please try again.',
-          );
-        });
+          });
     }
   };
 
@@ -700,9 +702,11 @@ const CartScreen = ({route}) => {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={{paddingBottom: SCREEN_HEIGHT * 0.15}}>
-        {' '}
-        {/* Layout fix: Responsive padding */}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          paddingBottom: showOptions ? SCREEN_HEIGHT * 0.25 : SCREEN_HEIGHT * 0.15,
+        }}>
         {/* CART ITEMS */}
         <FlatList
           data={cartItems}

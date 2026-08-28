@@ -19,6 +19,25 @@ export const getChargesInfo = createAsyncThunk(
   },
 );
 
+/* ================= GET CHARGES DATA ================= */
+
+export const getChargesData = createAsyncThunk(
+  'charges/getChargesData',
+  async (_, {rejectWithValue}) => {
+    try {
+      const response = await api.get('/public_app/getchargesdata');
+      console.log(">>>>>>>>>>>> CHARGES DATA", response.data);
+      return response.data;
+    } catch (error) {
+      console.log(">>>>>>>>>>>> CHARGES DATA ERROR", error);
+
+      return rejectWithValue(
+        error.response?.data || {message: 'Failed to fetch charges data'},
+      );
+    }
+  },
+);
+
 /* ================= SLICE ================= */
 
 const chargesSlice = createSlice({
@@ -26,6 +45,7 @@ const chargesSlice = createSlice({
   initialState: {
     loading: false,
     chargesInfo: null,
+    chargesData: null,
     error: null,
   },
 
@@ -33,6 +53,7 @@ const chargesSlice = createSlice({
     resetChargesState: state => {
       state.loading = false;
       state.chargesInfo = null;
+      state.chargesData = null;
       state.error = null;
     },
   },
@@ -50,6 +71,21 @@ const chargesSlice = createSlice({
       })
 
       .addCase(getChargesInfo.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      .addCase(getChargesData.pending, state => {
+        state.loading = true;
+        state.error = null;
+      })
+
+      .addCase(getChargesData.fulfilled, (state, action) => {
+        state.loading = false;
+        state.chargesData = action.payload;
+      })
+
+      .addCase(getChargesData.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       });

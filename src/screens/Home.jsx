@@ -17,8 +17,8 @@ import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchCategories} from '../redux/categorySlice';
 import {fetchSubCategories} from '../redux/subcategorySlice';
-import {getFCMToken} from '../services/NotificationsService';
-import {customerLogin} from '../redux/reducers/auth';
+import {getFCMToken, fetchFCMToken} from '../services/NotificationsService';
+import {customerLogin, postPlayerId} from '../redux/reducers/auth';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {getBanners} from '../redux/bannerSlice';
 import {getCustomerAddresses} from '../redux/addressSlice';
@@ -78,6 +78,8 @@ const Home = () => {
     selectedAddress: reduxSelectedAddress,
   } = useSelector(state => state.address);
 
+  
+
   const categoryId = useSelector(state => state?.category?.selectedCategory);
   // console.log(
   //   reduxSelectedAddress,
@@ -102,6 +104,7 @@ const Home = () => {
   const {mobile} = useSelector(state => state?.Auth);
   const customer = useSelector(state => state?.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
+  const userType = useSelector(state => state?.Auth?.userRole);
   // console.log(mobile,"+++")
   const SubCategories = useSelector(state => state?.subCategory?.subCategories);
   const bannerss = useSelector(state => state.banner?.banners);
@@ -116,6 +119,7 @@ const Home = () => {
   const cartTotalItems = useSelector(selectCartTotalItems);
   const cartTotalAmount = useSelector(selectCartTotalAmount);
   const locationId = useSelector(state => state?.warehouse?.warehouses);
+  const selectedAddress = useSelector(state => state?.address?.selectedAddress);
   const bannerScrollRef = useRef(null);
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
 
@@ -133,34 +137,54 @@ const Home = () => {
   const locateMe = async () => {
     try {
       const currentLocation = await LocationService.getLocation();
-      // console.log(
-      //   currentLocation,
-      //   '*****************************************123',
-      // );
-      dispatch(
+      console.log(
+        currentLocation,
+        '*****************************************123',
+      );
+      // console.log()
+     const resp = await dispatch(
         fetchWarehouseDetails({
           latitude: currentLocation?.coords?.latitude,
           longitude: currentLocation?.coords?.longitude,
         }),
       );
+      console.log(">>>>>>>>>>>>>RESSSSSSS",resp)
     } catch (error) {
       // console.log('Location Error:', error);
     }
   };
 
-  useEffect(() => {
-    locateMe();
-    dispatch(getBulkOrders(1));
+  const syncPlayerId = async () => {
+    if (!customerId) return;
+    const playerId = await fetchFCMToken();
+    if (!playerId) return;
+    dispatch(
+      postPlayerId({
+        userId: customerId,
+        playerId,
+        userType,
+        // User-picked address wins over the GPS-detected warehouse, matching CartScreen's precedence
+        locationId: selectedAddress?.location_id || locationId?.[0]?.location_id,
+      }),
+    );
+  };
 
-    dispatch(fetchCategories());
-    dispatch(fetchSubCategories(categoryId));
-    dispatch(getBanners());
-    if (customerId) {
-      dispatch(getCustomerAddresses(customerId));
-    }
-    dispatch(fetchSpecialTagItems());
-    getFCMToken();
+  useEffect(() => {
+    // Bulk orders, charges, categories, subcategories, banners, addresses,
+    // special tags and dashboard app data are now fetched earlier, in
+    // HomeScreen (the category picker shown before this screen).
+    // Keep the backend's player id mapping fresh whenever a notification arrives
+    getFCMToken(syncPlayerId);
   }, [dispatch, customerId]);
+
+  useEffect(() => {
+    // Re-sync whenever a real location becomes known (GPS-detected warehouse
+    // or a manually picked address), correcting any null location_id posted
+    // before that (e.g. at app launch).
+    if (selectedAddress?.location_id || locationId?.[0]?.location_id) {
+      syncPlayerId();
+    }
+  }, [customerId, selectedAddress?.location_id, locationId?.[0]?.location_id]);
 
   useEffect(() => {
     locationId &&
@@ -222,6 +246,15 @@ const Home = () => {
 
     return () => clearInterval(interval);
   }, [currentBannerIndex, bannerss, selectedCategory]);
+  console.log(selectedAddress , ">>>>>>>>>>>>>>>>");
+  console.log(
+    {
+      addressLocationId: reduxSelectedAddress?.location_id,
+      warehouseLocationId: locationId?.[0]?.location_id,
+    },
+    '>>>>>>>>>>>>>>>> HOME location_id',
+  );
+
   return (
     <View style={styles.container}>
       <StatusBar backgroundColor={'transparent'} translucent />
@@ -310,10 +343,10 @@ const Home = () => {
                           source={{uri: category?.category_image}}
                           resizeMode="contain"
                           style={{
-                            width: SCREEN_WIDTH * 0.055,
-                            height: SCREEN_WIDTH * 0.055,
-                            minWidth: 22,
-                            minHeight: 22,
+                            width: SCREEN_WIDTH * 0.10,
+                            height: SCREEN_WIDTH * 0.10,
+                            minWidth: 38,
+                            minHeight: 38,
                             aspectRatio: 1,
                           }}
                         />

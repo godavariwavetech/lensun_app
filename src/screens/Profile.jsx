@@ -1,5 +1,5 @@
-import {useNavigation, CommonActions} from '@react-navigation/native';
-import React, {useEffect, useState} from 'react';
+import {useNavigation, CommonActions, useFocusEffect} from '@react-navigation/native';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,11 @@ import {actionLogout} from '../redux/reducers/auth';
 import {getProfile} from '../redux/profileSlice';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import { deleteAccount } from '../redux/deleteAccountSlice';
+import {
+  checkNotificationPermission,
+  requestNotificationPermission,
+  openAppNotificationSettings,
+} from '../services/NotificationsService';
 
 const GREEN = '#138A36';
 
@@ -28,6 +33,7 @@ const Profile = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
   /* ===================== REDUX STATE ===================== */
   const profileUser = useSelector(state => state.profile?.user);
@@ -75,6 +81,49 @@ const Profile = () => {
     console.log(customer,"customer>>>>>>>>>>>>>>>>>")
     dispatch(getProfile({customer_id:customerId}));
   }, [customerId, dispatch]);
+
+  /* ===================== NOTIFICATION PERMISSION ===================== */
+  // Re-check whenever the screen regains focus, e.g. after the user comes
+  // back from the OS notification settings screen.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      checkNotificationPermission().then(({enabled}) => {
+        if (isActive) setNotificationsEnabled(enabled);
+      });
+      return () => {
+        isActive = false;
+      };
+    }, []),
+  );
+
+  const handleNotificationsPress = async () => {
+    if (notificationsEnabled) {
+      Alert.alert(
+        'Notifications',
+        'Notifications are enabled. You can manage them from settings.',
+        [
+          {text: 'Open Settings', onPress: () => openAppNotificationSettings()},
+          {text: 'Cancel', style: 'cancel'},
+        ],
+      );
+      return;
+    }
+
+    const result = await requestNotificationPermission();
+    setNotificationsEnabled(result.enabled);
+
+    if (!result.enabled) {
+      Alert.alert(
+        'Notifications Disabled',
+        'Please enable notifications in settings to get order updates and offers.',
+        [
+          {text: 'Open Settings', onPress: () => openAppNotificationSettings()},
+          {text: 'Cancel', style: 'cancel'},
+        ],
+      );
+    }
+  };
 
   /* ===================== DELETE ACCOUNT ===================== */
   const handleDeleteAccount = () => {
@@ -179,6 +228,11 @@ const Profile = () => {
           {renderItem('location-outline', 'Address', () =>
             navigation.navigate('AddressList'),
           )}
+          {renderItem(
+            'notifications-outline',
+            notificationsEnabled ? 'Notifications: On' : 'Notifications: Off',
+            handleNotificationsPress,
+          )}
         </View>
 
         {/* ===================== HELP & SUPPORT ===================== */}
@@ -188,13 +242,13 @@ const Profile = () => {
             navigation.navigate('support'),
           )}
           {renderItem('information-circle-outline', 'About Us', () =>
-            Linking.openURL('https://lensun.in/about'),
+            Linking.openURL('https://lensun.in/about-us'),
           )}
           {renderItem('document-text-outline', 'Terms & Conditions', () =>
-            Linking.openURL('https://lensun.in/terms'),
+            Linking.openURL('https://lensun.in/terms-of-use'),
           )}
           {renderItem('shield-checkmark-outline', 'Privacy Policy', () =>
-            Linking.openURL('https://lensun.in/privacypolicy'),
+            Linking.openURL('https://lensun.in/privacy-policy'),
           )}
           {renderItem('settings-outline', 'Settings', () =>
             setSettingsVisible(true),

@@ -44,6 +44,7 @@ const warehouseSlice = createSlice({
       })
       .addCase(fetchWarehouseDetails.fulfilled, (state, action) => {
         state.loading = false;
+        console.log(action.payload,">>>>>>>>>>>>>>>>action.payload")
         state.warehouses = action.payload;
 
         

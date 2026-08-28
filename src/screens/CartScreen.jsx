@@ -37,7 +37,8 @@ import {fetchFCMToken} from '../services/NotificationsService';
 import {updatePaymentDetails} from '../redux/updatePaymentSlice';
 import RazorpayCheckout from 'react-native-razorpay';
 import {getProfile} from '../redux/profileSlice';
-import {getChargesInfo} from '../redux/chargesSlice';
+import {getChargesInfo, getChargesData} from '../redux/chargesSlice';
+import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -52,11 +53,24 @@ const CartScreen = ({route}) => {
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
   /* ================= charges ================= */
-  const {chargesInfo, loading} = useSelector(state => state.charges);
+  const {chargesInfo, chargesData, loading} = useSelector(state => state.charges);
   console.log(
     chargesInfo?.data[0]?.min_order_val_handling,
     '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>charges',
   );
+
+  // active_status: 0 = enabled (charge applies), 1 = disabled (FREE) — matches website/backend
+  // chargesData is the full { status, data: [...] } response body, same shape as chargesInfo
+  const chargesToggle = chargesData?.data?.[0] || {};
+  const chargesInfoRow = chargesInfo?.data?.[0] || {};
+  const getChargeValue = key => {
+    const v = chargesToggle?.[key];
+    return v != null ? v : chargesInfoRow?.[key];
+  };
+  const isChargeActive = status => status == null || Number(status) === 0;
+  const deliveryChargeActive = isChargeActive(chargesToggle?.delivery_charges_active_status);
+  const platformFeeActive = isChargeActive(chargesToggle?.platform_fee_active_status);
+  const perKmChargeActive = isChargeActive(chargesToggle?.per_km_charge_active_status);
 
   const getNextSevenDays = () => {
     const today = new Date();
@@ -111,7 +125,16 @@ const CartScreen = ({route}) => {
       : Math.max(0, parseInt(selectedTip) || 0);
 
   /* ================= DELIVERY FEE ================= */
-  const deliveryFee = warehouse?.delivery_charges || 0;
+  const baseDeliveryFee = deliveryChargeActive
+    ? getChargeValue('delivery_charges') != null
+      ? Number(getChargeValue('delivery_charges'))
+      : Number(warehouse?.delivery_charges || 0)
+    : 0;
+  const minKm = Number(getChargeValue('min_km')) || 0;
+  const perKmCharge = perKmChargeActive ? Number(getChargeValue('per_km_charge')) || 0 : 0;
+  const distanceKm = Number(warehouse?.distance_km) || 0;
+  const extraDistanceCharge = distanceKm > minKm ? perKmCharge : 0;
+  const deliveryFee = baseDeliveryFee + extraDistanceCharge;
   const grandTotal =
     Number(totalAmount || 0) +
     Number(deliveryFee || 0) +
@@ -130,15 +153,11 @@ const CartScreen = ({route}) => {
 
   /* ================= EXTRA CHARGES ================= */
 
-  const platformFee =
-    Number(totalAmount || 0) <
-    Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
-      ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
-      : 0;
+  const platformFee = platformFeeActive ? Number(getChargeValue('platform_fee')) || 0 : 0;
 
-  const surchargeAmount = Number(chargesInfo?.data?.[0]?.surcharge_amount || 0);
+  const surchargeAmount = Number(getChargeValue('surcharge_amount')) || 0;
 
-  const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
+  const donationFee = Number(getChargeValue('donation_charges')) || 0;
   /* ================= AUTH ================= */
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -190,6 +209,18 @@ const CartScreen = ({route}) => {
     );
   }, [selectedAddress, customer, mobile]);
 
+  // Re-fetch warehouse details (distance_km, delivery_charges, etc.) for the
+  // selected delivery address's coordinates, not just the initial GPS location —
+  // otherwise delivery charges stay stale when checking out to a different saved address.
+  useEffect(() => {
+    const latitude = selectedAddress?.customer_latitude;
+    const longitude = selectedAddress?.customer_longitude;
+    if (!latitude || !longitude || Number(latitude) === 0 || Number(longitude) === 0) {
+      return;
+    }
+    dispatch(fetchWarehouseDetails({latitude, longitude}));
+  }, [selectedAddress?.customer_latitude, selectedAddress?.customer_longitude, dispatch]);
+
   /* ================= ORDER ================= */
   const {
     success,
@@ -239,6 +270,7 @@ const CartScreen = ({route}) => {
       dispatch(getCustomerAddresses(customerId));
     }
     dispatch(getChargesInfo());
+    dispatch(getChargesData());
   }, [customerId, dispatch]);
 
   /* ================= SYNC SELECTED ADDRESS FROM REDUX ================= */
@@ -294,7 +326,8 @@ const CartScreen = ({route}) => {
     Number(tipAmount || 0) +
     Number(platformFee || 0) +
     Number(surchargeAmount || 0) +
-    Number(donationFee || 0);
+    Number(donationFee || 0) +
+    Number(totalGstAmount || 0);
 
   console.log(
     overallTotalAmount,
@@ -304,9 +337,19 @@ const CartScreen = ({route}) => {
     deliveryFee,
   );
   const overAllAmount =
-    totalAcutalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+    totalAcutalAmount +
+    tipAmount +
+    platformFee +
+    surchargeAmount +
+    deliveryFee +
+    totalGstAmount;
   const YourTotal =
-    totalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+    totalAmount +
+    tipAmount +
+    platformFee +
+    surchargeAmount +
+    deliveryFee +
+    totalGstAmount;
   const OverallSavedAmount = overAllAmount - YourTotal + couponDiscount;
 
   /* ================= BUILD SUB ORDER ARRAY ================= */
@@ -422,16 +465,8 @@ const CartScreen = ({route}) => {
       0,
     );
 
-    const platformFee =
-      Number(totalAmount || 0) <
-      Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
-        ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
-        : 0;
-
-    const surchargeAmount = Number(
-      chargesInfo?.data?.[0]?.surcharge_amount || 0,
-    );
-    const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
+    // platformFee, surchargeAmount, donationFee are computed
+    // once above from chargesData/chargesInfo — reused here for the payload.
 
     // Build payload according to API spec
     const payload = {
@@ -462,6 +497,8 @@ const CartScreen = ({route}) => {
       coupon_category_id: selectCoupon?.coupon_category_id || 0,
 
       delivery_charges: deliveryFee || 0,
+      min_km: minKm || 0,
+      per_km_charge: perKmCharge || 0,
       packing_charges: warehouse?.packing_charges || 10,
       surcharges: surchargeAmount || 0,
       donation_charges: donationFee || 0,
@@ -518,9 +555,9 @@ const CartScreen = ({route}) => {
         description: 'LenSun',
         image:
           'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
-        currency: 'INR',
-        key: 'rzp_live_zpQnUA710PO9qo',
-        amount: 10000,
+        currency: res?.payload?.paymentinfo?.orderId?.currency || 'INR',
+        key: res?.payload?.paymentinfo?.payment_key_id,
+        amount: res?.payload?.paymentinfo?.orderId?.amount,
         order_id: res?.payload?.paymentinfo?.orderId?.id,
         name: 'LenSun',
         prefill: {
@@ -964,10 +1001,29 @@ const CartScreen = ({route}) => {
 
           {/* Items total */}
           <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Items Total</Text>
+
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Text
+                style={{
+                  textDecorationLine: 'line-through',
+                  fontWeight: '700',
+                  color: '#888',
+                  marginRight: 6,
+                }}>
+                ₹{totalAcutalAmount.toFixed(2)}
+              </Text>
+
+              <Text style={styles.billPrice}>₹{totalAmount.toFixed(2)}</Text>
+            </View>
+          </View>
+
+          {/* Overall total */}
+          {/* <View style={styles.billRow}>
             <Text style={styles.billLabel}>Overall total</Text>
 
             <Text style={styles.billPrice1}>₹{overAllAmount}</Text>
-          </View>
+          </View> */}
 
           {/* Coupon */}
           {/* {couponDiscount > 0 && (
@@ -981,7 +1037,32 @@ const CartScreen = ({route}) => {
             </View>
           )} */}
 
-          {/* Delivery */}
+          {/* Delivery Fee */}
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Delivery Fee</Text>
+            <Text style={styles.billPrice}>
+              {baseDeliveryFee > 0 ? `₹${baseDeliveryFee}` : 'FREE'}
+            </Text>
+          </View>
+
+          {extraDistanceCharge > 0 && (
+            <View style={styles.billRow}>
+              <Text style={styles.billLabel}>
+                Extra Distance Charge (beyond {minKm} km)
+              </Text>
+              <Text style={styles.billPrice}>₹{extraDistanceCharge}</Text>
+            </View>
+          )}
+
+          {/* Platform Fee */}
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Platform Fee</Text>
+            <Text style={styles.billPrice}>
+              {platformFee > 0 ? `₹${platformFee}` : 'FREE'}
+            </Text>
+          </View>
+
+          {/* Your Price */}
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Your Price</Text>
             <Text style={styles.billPrice}>{YourTotal}</Text>
@@ -1050,7 +1131,7 @@ const CartScreen = ({route}) => {
             onPress={() => setBillModalVisible(true)}
             style={styles.detailsBtn}>
             <Text style={styles.detailsText}>
-              <Text>Inc.All taxes</Text>
+              <Text>All taxes</Text>
             </Text>
             <Ionicons name="chevron-forward" size={16} color="#16a34a" />
           </TouchableOpacity>
@@ -1109,7 +1190,7 @@ const CartScreen = ({route}) => {
             <View style={styles.modalOverlay}>
               <View style={styles.billModalContainer}>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Bill Details</Text>
+                  <Text style={styles.modalTitle}>Tax Details</Text>
 
                   <TouchableOpacity onPress={() => setBillModalVisible(false)}>
                     <Ionicons name="close" size={24} />
@@ -1117,41 +1198,9 @@ const CartScreen = ({route}) => {
                 </View>
 
                 <View style={styles.billRow}>
-                  <Text>Items Total</Text>
-
-                  <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                    <Text
-                      style={{
-                        textDecorationLine: 'line-through',
-                        fontWeight: '700',
-                        color: '#888',
-                        marginRight: 6,
-                      }}>
-                      ₹{overAllAmount - totalGstAmount}
-                    </Text>
-
-                    <Text style={{fontWeight: '400'}}>
-                      ₹{(TotalActual - totalGstAmount).toFixed(2)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.billRow}>
-                  <Text>Item GST and merchant charges </Text>
+                  <Text>Item GST</Text>
                   <Text>₹{totalGstAmount.toFixed(2)}</Text>
                 </View>
-
-                <View style={styles.billRow}>
-                  <Text>Delivery Fee</Text>
-                  <Text>{deliveryFee > 0 ? `₹${deliveryFee}` : 'FREE'}</Text>
-                </View>
-
-                {platformFee > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Platform Fee</Text>
-                    <Text>₹{platformFee}</Text>
-                  </View>
-                )}
 
                 {surchargeAmount > 0 && (
                   <View style={styles.billRow}>

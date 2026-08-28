@@ -36,6 +36,7 @@ import CustomModal from './src/components/CustomModal';
 import SupportScreen from './src/screens/Support';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MainNavigation from './src/navigation/MainNavigation';
+import { fetchFCMToken } from './src/services/NotificationsService';
 
 
 const Stack = createNativeStackNavigator();
@@ -55,6 +56,7 @@ const checkForUpdate = async () => {
     }
   };
   useEffect(()  => {
+    fetchFCMToken()
   const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         checkForUpdate();

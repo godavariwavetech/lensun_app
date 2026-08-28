@@ -1,8 +1,52 @@
 import notifee, { AndroidImportance, AndroidStyle } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
 import { getApp } from '@react-native-firebase/app';
+import { checkNotifications, requestNotifications, RESULTS } from 'react-native-permissions';
 
 const app = getApp();
+
+// react-native-permissions tracks the OS-level rationale state itself (it knows
+// whether Android is still willing to show the dialog again, or has permanently
+// suppressed it), unlike notifee's getNotificationSettings()/requestPermission()
+// which on Android only ever reports AUTHORIZED/DENIED with no way to tell
+// "can still ask" apart from "permanently blocked".
+const isEnabledStatus = (status) => status === RESULTS.GRANTED || status === RESULTS.LIMITED;
+
+// Whether notifications are currently allowed, without prompting the user.
+export const checkNotificationPermission = async () => {
+  try {
+    const { status } = await checkNotifications();
+    return { enabled: isEnabledStatus(status), status };
+  } catch (error) {
+    console.error('Error checking notification permission:', error);
+    return { enabled: false, status: null };
+  }
+};
+
+// Requests permission. The OS decides whether a prompt actually shows: not yet
+// asked, or asked before but still eligible, shows the dialog; permanently
+// blocked returns `blocked: true` with no UI, so callers can redirect the user
+// to the app's notification settings.
+export const requestNotificationPermission = async () => {
+  try {
+    const { status } = await requestNotifications(['alert', 'sound', 'badge']);
+    console.log('Notification permission status:', status);
+    return { enabled: isEnabledStatus(status), blocked: status === RESULTS.BLOCKED, status };
+  } catch (error) {
+    console.error('Error requesting notification permission:', error);
+    return { enabled: false, blocked: false, status: null };
+  }
+};
+
+// Opens the app's notification settings screen (Android) / app settings (iOS)
+// so the user can enable notifications after blocking them.
+export const openAppNotificationSettings = async () => {
+  try {
+    await notifee.openNotificationSettings();
+  } catch (error) {
+    console.error('Error opening notification settings:', error);
+  }
+};
 
 export const setupNotificationHandlers = (navigation) => {
 
@@ -80,6 +124,7 @@ const handleNotificationNavigation = (data, navigation) => {
 export const fetchFCMToken = async () => {
   try {
     const token = await messaging(app).getToken();
+    console.log(token)
     return token;
   } catch (error) {
     console.error('Error getting FCM token:', error);
@@ -87,7 +132,7 @@ export const fetchFCMToken = async () => {
   }
 };
 
-export const getFCMToken = async () => {
+export const getFCMToken = async (onNotification) => {
 
   const token = await messaging(app).getToken();
   console.log("FCM TOKEN:", token);
@@ -112,6 +157,10 @@ export const getFCMToken = async () => {
         importance: AndroidImportance.HIGH,
       },
     });
+
+    if (typeof onNotification === 'function') {
+      onNotification(remoteMessage);
+    }
 
   });
 

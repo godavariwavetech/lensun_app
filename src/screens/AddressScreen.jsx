@@ -40,7 +40,18 @@ const DEFAULT_REGION = {
 const AddressScreen = () => {
   const navigation = useNavigation();
   const mapRef = useRef(null);
+  const scrollRef = useRef(null);
   const dispatch = useDispatch();
+
+  /* Auto-scroll the focused input above the keyboard instead of
+     leaving it hidden and expecting the user to scroll manually. */
+  const scrollInputIntoView = event => {
+    scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(
+      event.target,
+      40,
+      true,
+    );
+  };
 
   const { loading, address, error } = useSelector(state => state.address);
   const customer = useSelector(state => state.Auth?.customer);
@@ -190,7 +201,7 @@ const AddressScreen = () => {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
@@ -227,7 +238,11 @@ const AddressScreen = () => {
 
             {/* FORM */}
 
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView
+              ref={scrollRef}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text style={styles.infoTitle}>Add Detailed Address</Text>
               <Text style={styles.infoSub}>
                 A detailed address helps our delivery partner reach you easily.
@@ -279,6 +294,7 @@ const AddressScreen = () => {
                   style={styles.input}
                   value={customAddressType}
                   onChangeText={setCustomAddressType}
+                  onFocus={scrollInputIntoView}
                   placeholderTextColor="#999"
                 />
               )}
@@ -288,6 +304,7 @@ const AddressScreen = () => {
                 style={styles.input}
                 value={receiverName}
                 onChangeText={setReceiverName}
+                onFocus={scrollInputIntoView}
                 placeholderTextColor="#999"
               />
 
@@ -298,6 +315,7 @@ const AddressScreen = () => {
                 onChangeText={setMobile}
                 keyboardType="phone-pad"
                 maxLength={10}
+                onFocus={scrollInputIntoView}
                 placeholderTextColor="#999"
               />
 
@@ -306,6 +324,7 @@ const AddressScreen = () => {
                 style={styles.input}
                 value={houseDetails}
                 onChangeText={setHouseDetails}
+                onFocus={scrollInputIntoView}
                 placeholderTextColor="#999"
               />
 
@@ -314,6 +333,7 @@ const AddressScreen = () => {
                 style={[styles.input, styles.fullAddressInput]}
                 value={fullAddress}
                 onChangeText={setFullAddress}
+                onFocus={scrollInputIntoView}
                 multiline
                 textAlignVertical="top"
                 placeholderTextColor="#999"

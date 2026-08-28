@@ -17,6 +17,13 @@ import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {fetchSubCategories} from '../redux/subcategorySlice';
 import {ImageBackground} from 'react-native';
+import {getBulkOrders} from '../redux/bulkOrderSlice';
+import {getChargesData} from '../redux/chargesSlice';
+import {getBanners} from '../redux/bannerSlice';
+import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
+import {fetchWarehouseDetails} from '../redux/warehouseSlice';
+import LocationService from '../utils/LocationService';
+import api from '../utils/api';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
@@ -39,12 +46,42 @@ const HomeScreen = () => {
 
   /* ---------------- EFFECT ---------------- */
 
+  const locateMe = async () => {
+    try {
+      const currentLocation = await LocationService.getLocation();
+      dispatch(
+        fetchWarehouseDetails({
+          latitude: currentLocation?.coords?.latitude,
+          longitude: currentLocation?.coords?.longitude,
+        }),
+      );
+    } catch (error) {
+      // Location fetch is best-effort; Home still works without it
+    }
+  };
+
+  // Fetch everything Home.jsx needs up front, before the user even taps
+  // into a category, so it's ready by the time Home.jsx mounts.
   useEffect(() => {
+    locateMe();
     dispatch(fetchCategories());
+    dispatch(getBulkOrders(1));
+    dispatch(getChargesData());
+    dispatch(getBanners());
+    dispatch(fetchSpecialTagItems());
 
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
     }
+
+    api
+      .get('/dashboard_api/getapplicationdata')
+      .then(response => {
+        console.log(response.data, 'getapplicationdata response==========================================');
+      })
+      .catch(error => {
+        console.log(error, 'getapplicationdata error==========================================');
+      });
   }, [dispatch, customerId]);
   const getBackgroundImage = (id) => {
   switch (id) {
@@ -72,6 +109,7 @@ const HomeScreen = () => {
           activeOpacity={0.9}
           onPress={() => {
             dispatch(UpdatingCategoryId(item?.id));
+            dispatch(fetchSubCategories(item?.id));
             navigation.navigate('BottomTabs');
           }}
           style={styles.card}>

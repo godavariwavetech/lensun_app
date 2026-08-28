@@ -40,7 +40,7 @@ export const requestLoginOtp = createAsyncThunk(
 /* 🔹 CUSTOMER LOGIN */
 export const customerLogin = createAsyncThunk(
   'auth/customerLogin',
-  async ({ mobile, locationId }, { rejectWithValue }) => {
+  async ({ mobile, locationId }, { rejectWithValue, dispatch, getState }) => {
     try {
       const token = await fetchFCMToken()
       console.log("ENTERED",{
@@ -56,6 +56,20 @@ export const customerLogin = createAsyncThunk(
         location_id: locationId,
       });
 
+      // Sync the FCM player id right after a successful login
+      const customerData = response.data?.data;
+      const userId = customerData?.id || customerData?.customer_id;
+      if (userId && token) {
+        dispatch(
+          postPlayerId({
+            userId,
+            playerId: token,
+            userType: getState()?.Auth?.userRole,
+            locationId,
+          }),
+        );
+      }
+
       return response.data; // { status, data }
     } catch (error) {
       return rejectWithValue(
@@ -65,17 +79,20 @@ export const customerLogin = createAsyncThunk(
   }
 );
 
+// In-memory guard so we don't POST the same (user, player, type, location)
+// combo more than once per app session; resets naturally on every cold start.
+let lastPlayerSyncKey = null;
 
 export const postPlayerId = createAsyncThunk(
   'player/postPlayerId',
   async ({ userId, playerId, userType, locationId }, { rejectWithValue }) => {
     try {
-      
+
       const response = await api.post('/public_app/postplayer_id', {
         user_id: userId,
         player_id: playerId,
         user_type: userType,
-        location_id: locationId,
+        location_id: 2,
       });
       console.log({
         user_id: userId,
@@ -83,6 +100,9 @@ export const postPlayerId = createAsyncThunk(
         user_type: userType,
         location_id: locationId,
       },"==========================================");
+      console.log(response.data, "postPlayerId response payload==========================================");
+
+      lastPlayerSyncKey = `${userId}-${playerId}-${userType}-${locationId}`;
 
       return response.data;
     } catch (error) {
@@ -90,6 +110,13 @@ export const postPlayerId = createAsyncThunk(
         error.response?.data || 'Failed to post player id'
       );
     }
+  },
+  {
+    condition: ({ userId, playerId, userType, locationId }) => {
+      if (!userId || !playerId) return false;
+      const key = `${userId}-${playerId}-${userType}-${locationId}`;
+      return key !== lastPlayerSyncKey;
+    },
   }
 );
 

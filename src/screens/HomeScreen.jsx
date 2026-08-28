@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   FlatList,
   Image,
   TouchableOpacity,
@@ -15,12 +14,13 @@ import {fetchCategories, UpdatingCategoryId} from '../redux/categorySlice';
 import {useNavigation} from '@react-navigation/native';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
-import {fetchSubCategories} from '../redux/subcategorySlice';
 import {ImageBackground} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
 
   /* ---------------- REDUX SELECTORS ---------------- */
 
@@ -34,7 +34,6 @@ const HomeScreen = () => {
   const MainCategories = useSelector(
     state => state?.category?.categories || [],
   );
-  console.log(MainCategories, '>>>>>>>>>>>>>>>.');
   const categoriesLoading = useSelector(state => state?.category?.loading);
 
   /* ---------------- EFFECT ---------------- */
@@ -46,20 +45,21 @@ const HomeScreen = () => {
       dispatch(getCustomerAddresses(customerId));
     }
   }, [dispatch, customerId]);
+
   const getBackgroundImage = (id) => {
-  switch (id) {
-    case 1:
-      return require('../assets/grocery.png');
-    case 2:
-      return require('../assets/vegetable.png');
-    case 3:
-      return require('../assets/meat.png');
-    case 4:
-      return require('../assets/seafood.png');
-    default:
-      return require('../assets/grocery.png');
-  }
-};
+    switch (id) {
+      case 1:
+        return require('../assets/grocery.png');
+      case 2:
+        return require('../assets/vegetable.png');
+      case 3:
+        return require('../assets/meat.png');
+      case 4:
+        return require('../assets/seafood.png');
+      default:
+        return require('../assets/grocery.png');
+    }
+  };
 
   /* ---------------- RENDER ITEM ---------------- */
 
@@ -122,10 +122,10 @@ const HomeScreen = () => {
     <ImageBackground
       source={require('../assets/Splash.png')}
       style={styles.container}>
-    <StatusBar backgroundColor={'transparent'} translucent />
+      <StatusBar backgroundColor={'transparent'} translucent />
         
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <View style={{flex: 1}}>
           <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
             <Text style={styles.deliverText}>
@@ -144,7 +144,7 @@ const HomeScreen = () => {
         </View>{' '}
         <Image source={require('../assets/Logo.png')} style={styles.logo} />{' '}
       </View>
-      {/* </ImageBackground>   */}
+
       {/* Search */}
       <TouchableOpacity onPress={() => navigation.navigate('Search')}>
         <View style={styles.searchBox}>
@@ -152,6 +152,7 @@ const HomeScreen = () => {
           <Text style={styles.searchInput}> search for items </Text>
         </View>
       </TouchableOpacity>
+
       {/* Grid */}
       <FlatList
         data={MainCategories}
@@ -175,7 +176,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 25,
   },
   logo: {width: 100, height: 50, resizeMode: 'contain'},
 
@@ -231,7 +231,6 @@ const styles = StyleSheet.create({
     height: 130,
     padding: 14,
     justifyContent: 'flex-start',
-    // backgroundColor:'red',
   },
 
   cardContent: {

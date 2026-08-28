@@ -250,7 +250,9 @@ const ProductDetails = ({route}) => {
                     start: {x: 0, y: 0},
                     end: {x: 1, y: 1},
                   })}
-                  style={{
+                  style={{      borderRadius: 16,}}
+                >
+                    <View   style={{
                     width: 150,
                     borderWidth: 1,
                     borderColor: isSelected ? '#DCEBFF' : '#E0E0E0',
@@ -336,6 +338,7 @@ const ProductDetails = ({route}) => {
                       ₹{pricePerKg}/kg
                     </Text>
                   )}
+                  </View>
                 </CardWrapper>
               </TouchableOpacity>
             );

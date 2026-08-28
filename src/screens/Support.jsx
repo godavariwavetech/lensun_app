@@ -14,9 +14,13 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { getSupport } from '../redux/SupportSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SupportScreen = () => {
   const dispatch = useDispatch();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { supportData, loading } = useSelector(state => state.support);
 
   useEffect(() => {
@@ -51,9 +55,18 @@ const SupportScreen = () => {
   return (
     <LinearGradient
       colors={['#86e0a7', '#30ad5e']}
-      style={styles.container}
+      style={{flex: 1}}
     >
-      <StatusBar barStyle="light-content" />
+      {/* Status bar area — matches gradient top color, no gap */}
+      <View style={[styles.statusBarFill, {height: insets.top}]} />
+
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" />
+
+        {/* BACK BUTTON */}
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-back" size={24} color="#fff" />
+        </TouchableOpacity>
 
       <Text style={styles.heading}>We're Here To Help 💙</Text>
       <Text style={styles.subHeading}>
@@ -157,6 +170,7 @@ const SupportScreen = () => {
         </TouchableOpacity>
 
       </View>
+      </View>
     </LinearGradient>
   );
 };
@@ -164,10 +178,27 @@ const SupportScreen = () => {
 export default SupportScreen;
 
 const styles = StyleSheet.create({
+  /* Fills the status bar area with the gradient's top color to avoid a gap */
+  statusBarFill: {
+    backgroundColor: '#86e0a7',
+  },
+
   container: {
     flex: 1,
     padding: 25,
     justifyContent: 'center',
+  },
+
+  backBtn: {
+    position: 'absolute',
+    top: 10,
+    left: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   heading: {

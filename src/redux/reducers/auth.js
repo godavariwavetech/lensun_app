@@ -102,6 +102,8 @@ export const AuthSlice = createSlice({
     actionLogout: state => {
       state.token = null;
       state.customer = null;
+      state.mobile = null;
+      state.isLoggedIn = false;
     },
     actionLogin: state => {
       state.token = 'sampletoken';

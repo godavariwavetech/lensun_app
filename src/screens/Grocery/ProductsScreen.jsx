@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {fetchProducts} from '../../redux/productSlice';
 import SkeletonLoader from '../../components/SkeletonLoader';
@@ -67,6 +68,7 @@ const renderStars = rating => {
 
 const ProductsScreen = ({route}) => {
   const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const dispatch = useDispatch();
   const navigation = useNavigation();
@@ -371,7 +373,7 @@ const ProductsScreen = ({route}) => {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* HEADER */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, {paddingTop: Math.max(insets.top, 16)}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={24} />
         </TouchableOpacity>
@@ -448,7 +450,7 @@ export default ProductsScreen;
 
 /* ================= STYLES (UNCHANGED) ================= */
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#fff', padding: 5, marginTop: 24},
+  container: {flex: 1, backgroundColor: '#fff', padding: 5},
   headerContainer: {
     flexDirection: 'row',
     alignItems: 'center',

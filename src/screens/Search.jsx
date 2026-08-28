@@ -10,6 +10,8 @@ import {
   Alert,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { searchAllItems } from '../redux/searchSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import FloatingCart from '../components/FloatingCart';
@@ -20,6 +22,8 @@ import { clearCart, decrementQuantity, incrementQuantity } from '../redux/CartSl
 const Search = () => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const {handleAddToCart} = useAddToCart();
 
   const { results, loading } = useSelector(state => state.search);
@@ -184,15 +188,21 @@ const Search = () => {
 
   return (
     <View style={styles.container}>
-      {/* SEARCH BAR */}
-      <View style={styles.searchBox}>
-        <TextInput
-          placeholder="Search food, grocery, items..."
-          placeholderTextColor="#999"
-          value={searchText}
-          onChangeText={setSearchText}
-          style={styles.searchInput}
-        />
+      {/* HEADER */}
+      <View style={[styles.header, {paddingTop: insets.top}]}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Icon name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        <View style={styles.searchBox}>
+          <TextInput
+            placeholder="Search food, grocery, items..."
+            placeholderTextColor="#999"
+            value={searchText}
+            onChangeText={setSearchText}
+            style={styles.searchInput}
+            autoFocus
+          />
+        </View>
       </View>
 
       {/* RESULTS */}
@@ -204,7 +214,7 @@ const Search = () => {
           keyExtractor={(_, index) => index.toString()}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 20 }}
+          contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 14 }}
           ListEmptyComponent={
             <Text style={styles.emptyText}>
               No results found
@@ -223,15 +233,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F6FA',
-    padding: 14,
-    paddingTop:30
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    backgroundColor: '#F5F6FA',
+    gap: 10,
+  },
+
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 2,
   },
 
   searchBox: {
+    flex: 1,
     backgroundColor: '#fff',
     borderRadius: 16,
     paddingHorizontal: 16,
-    marginBottom: 12,
     elevation: 4,
   },
   searchInput: {
@@ -246,6 +273,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
     marginBottom: 14,
+    marginHorizontal: 14,
     elevation: 3,
   },
 

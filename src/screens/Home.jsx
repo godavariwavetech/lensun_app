@@ -15,6 +15,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useNavigation} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {fetchCategories} from '../redux/categorySlice';
 import {fetchSubCategories} from '../redux/subcategorySlice';
 import {getFCMToken} from '../services/NotificationsService';
@@ -71,6 +72,7 @@ const renderStars = rating => {
 };
 
 const Home = () => {
+  const insets = useSafeAreaInsets();
   const {
     addressList,
     loading: addressLoading,
@@ -151,22 +153,24 @@ const Home = () => {
   useEffect(() => {
     locateMe();
     dispatch(getBulkOrders(1));
-
     dispatch(fetchCategories());
     dispatch(fetchSubCategories(categoryId));
     dispatch(getBanners());
+    dispatch(fetchSpecialTagItems());
+  }, []);
+
+  useEffect(() => {
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
     }
-    dispatch(fetchSpecialTagItems());
-    getFCMToken();
-  }, [dispatch, customerId]);
+  }, [customerId]);
 
   useEffect(() => {
-    locationId &&
+    if (locationId && mobile) {
       dispatch(
         customerLogin({mobile: mobile, locationId: locationId[0]?.location_id}),
       );
+    }
   }, [locationId]);
 
   useEffect(() => {
@@ -225,40 +229,25 @@ const Home = () => {
   return (
     <View style={styles.container}>
       <StatusBar backgroundColor={'transparent'} translucent />
-      {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
-      {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#FF5900']} // Android spinner color
-            tintColor="#FF5900" // iOS spinner color
+            colors={['#FF5900']}
+            tintColor="#FF5900"
           />
         }>
-        {/* 🔶 Banner section – skeleton only when categories (banner) loading */}
+        {/* 🔶 Banner – starts at top of screen, slides behind status bar */}
         {categoriesLoading ? (
-          <SkeletonLoader type="homeBanner" />
+          <View style={{marginTop: insets.top + 60}}>
+            <SkeletonLoader type="homeBanner" />
+          </View>
         ) : (
-          <View style={[styles.banner]}>
+          <View style={styles.banner}>
             <View style={styles.bannerContent}>
-              <View style={styles.deliverContainer}>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('AddressList')}>
-                  <Text style={styles.deliverText}>
-                    Deliver to{' '}
-                    <Text numberOfLines={1} style={{fontWeight: '700'}}>
-                      {reduxSelectedAddress?.address_type}
-                    </Text>{' '}
-                    ▼
-                  </Text>
-                  <Text numberOfLines={1} style={styles.address}>
-                    {reduxSelectedAddress?.full_address}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
               <View style={styles.bannerImageContainer}>
                 {bannerss
                   ?.filter(
@@ -285,8 +274,6 @@ const Home = () => {
                           width: '103%',
                           height: 300,
                           borderRadius: 12,
-                          marginTop: -50,
-                          // marginLeft: -2,
                         }}
                       />
                     </TouchableOpacity>
@@ -310,10 +297,10 @@ const Home = () => {
                           source={{uri: category?.category_image}}
                           resizeMode="contain"
                           style={{
-                            width: SCREEN_WIDTH * 0.055,
-                            height: SCREEN_WIDTH * 0.055,
-                            minWidth: 22,
-                            minHeight: 22,
+                            width: SCREEN_WIDTH * 0.1,
+                            height: SCREEN_WIDTH * 0.1,
+                            minWidth: 38,
+                            minHeight: 38,
                             aspectRatio: 1,
                           }}
                         />
@@ -742,9 +729,22 @@ const Home = () => {
           )}
         </View>
       </ScrollView>
-      {/* 🔶 Floating Cart */}
 
-      {/* 🔶 Dynamic Special Tags Sections */}
+      {/* ── HEADER overlaid on top of the banner, floats above scroll ── */}
+      <View style={[styles.header, {paddingTop: insets.top}]} pointerEvents="box-none">
+        <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
+          <Text style={styles.deliverText}>
+            Deliver to{' '}
+            <Text style={{fontWeight: '700'}}>
+              {reduxSelectedAddress?.address_type}
+            </Text>{' '}
+            ▼
+          </Text>
+          <Text numberOfLines={1} style={styles.address}>
+            {reduxSelectedAddress?.full_address}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       <FloatingCart />
     </View>
@@ -755,33 +755,38 @@ export default Home;
 const styles = StyleSheet.create({
   container: {flex: 1},
 
+  /* Absolutely positioned header — floats over the banner.
+     Background is transparent so the banner shows through behind the status bar.
+     Content starts at insets.top. */
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    paddingHorizontal: SCREEN_WIDTH * 0.04,
+    paddingBottom: 10,
+    backgroundColor: 'transparent',
+  },
+
   banner: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: SCREEN_WIDTH, // Full width
-    overflow: 'hidden', // Prevent overflow from negative margins
+    width: SCREEN_WIDTH,
+    overflow: 'hidden',
   },
   bannerContent: {
     width: '100%',
   },
   bannerImageContainer: {
     width: '100%',
-    overflow: 'visible', // Allow image to extend
-  },
-  deliverContainer: {
-    position: 'relative',
-    top: SCREEN_HEIGHT * 0.03, // Responsive top position
-    zIndex: 1,
-    left: SCREEN_WIDTH * 0.03,
-    // padding: SCREEN_WIDTH * 0.05, // Responsive padding
+    overflow: 'visible',
   },
   deliverText: {
     color: '#0b0b0b',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Responsive font size with max cap
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16),
   },
   address: {
     color: '#141212',
-    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
+    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12),
     width: responsiveWidth(40),
   },
 
@@ -942,10 +947,11 @@ const styles = StyleSheet.create({
 
   categoryButton: {
     alignItems: 'center',
-    padding: 10,
-    flex: 1, // Use flex instead of minWidth for responsive sizing
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    flex: 1,
     backgroundColor: '#fff',
-    minWidth: SCREEN_WIDTH * 0.25, // Minimum width for small screens
+    minWidth: SCREEN_WIDTH * 0.25,
   },
 
   categoryButtonActive: {

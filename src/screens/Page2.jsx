@@ -13,6 +13,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
 let timeoutId = null;
@@ -24,6 +25,7 @@ const Page2 = () => {
 
   const screens = useSelector(state => state?.onboarding?.screens || []);
   const onboardingLoading = useSelector(state => state?.onboarding?.loading);
+  const insets = useSafeAreaInsets();
 
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -64,16 +66,10 @@ const Page2 = () => {
         resizeMode="contain"
       >
         {/* HEADER */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) }]}>
           <TouchableOpacity
-            onPress={() => {
-              if (LoginDetails) {
-                navigation.navigate('HomeScreen');
-              } else {
-                navigation.navigate('Login');
-              }
-            }}
-            style={styles.skipBtn}
+            onPress={() => navigation.replace('HomeScreen')}
+            style={[styles.skipBtn, { top: Math.max(insets.top, 20) }]}
           >
             <Text style={styles.skipText}>Skip</Text>
             <View style={styles.skipArrow}>
@@ -112,11 +108,7 @@ const Page2 = () => {
           style={styles.nextBtn}
           onPress={() => {
             clearTimeout(timeoutId);
-            if (LoginDetails) {
-              navigation.navigate('HomeScreen');
-            } else {
-              navigation.navigate('Login');
-            }
+            navigation.replace('HomeScreen');
           }}
         >
           <Text style={styles.nextText}>Next</Text>
@@ -132,7 +124,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    marginTop: -22,
   },
 
   bgImage: {
@@ -147,6 +138,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingHorizontal: 20,
     alignItems: 'flex-end',
+    width: '100%',
   },
 
   skipBtn: {
@@ -158,8 +150,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     elevation: 5,
     position: 'absolute',
-    left: 110,
-    top: 60,
+    right: 20,
   },
 
   skipText: {

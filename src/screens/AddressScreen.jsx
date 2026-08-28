@@ -72,6 +72,8 @@ const AddressScreen = () => {
 
       const data = await response.json();
 
+      console.log(data,">>>>>>>>DATATATAT")
+
       if (data.results && data.results.length > 0) {
         const addressResult = data.results[0];
         setFullAddress(addressResult.formatted_address);
@@ -200,7 +202,7 @@ const AddressScreen = () => {
             <View style={styles.mapWrapper}>
               <MapView
                 ref={mapRef}
-                provider={PROVIDER_GOOGLE}
+                // provider={PROVIDER_GOOGLE}
                 style={styles.map}
                 initialRegion={DEFAULT_REGION}
                 onRegionChangeComplete={onRegionChangeComplete}

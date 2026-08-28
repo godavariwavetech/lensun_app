@@ -14,9 +14,11 @@ import {useDispatch, useSelector} from 'react-redux';
 import {fetchCoupons, applyCoupon} from '../redux/CouponSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import Icon from 'react-native-vector-icons/Ionicons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const CouponScreen = ({route, navigation}) => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const {location_id, grandTotal, customerId} = route.params;
 
   const {coupons, loading} = useSelector(state => state.coupon);
@@ -125,7 +127,7 @@ const CouponScreen = ({route, navigation}) => {
       <StatusBar barStyle="dark-content" backgroundColor="#F6F6F6" />
 
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top || 14}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#000" />
         </TouchableOpacity>
@@ -188,7 +190,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: '#fff',
     elevation: 2,
-    paddingTop: 30,
   },
 
   headerTitle: {

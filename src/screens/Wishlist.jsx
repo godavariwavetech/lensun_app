@@ -16,12 +16,14 @@ import {
 } from '../redux/wishlistSlice';
 import { useNavigation } from '@react-navigation/native';
 import SkeletonLoader from '../components/SkeletonLoader';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const GREEN = '#138A36';
 
 const Wishlist = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId =
@@ -138,7 +140,7 @@ const Wishlist = () => {
       />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top || 14}]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
         >
@@ -226,7 +228,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderColor: '#eee',
-    paddingTop:45
   },
 
   headerTitle: {

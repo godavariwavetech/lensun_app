@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Calendar} from 'react-native-calendars';
 import {
   incrementQuantity,
@@ -49,6 +50,7 @@ const GRAY = '#f6f6f6';
 const CartScreen = ({route}) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
   /* ================= charges ================= */
@@ -87,7 +89,7 @@ const CartScreen = ({route}) => {
   console.log('totalAmount:>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', totalAmount);
   const SavingAmount = cartItems.reduce(
     (total, item) =>
-      parseInt(item.discount_amount) * parseInt(item.quantity) + total,
+      (Number(item.discount_amount) || 0) * (Number(item.quantity) || 0) + total,
     0,
   );
   console.log(SavingAmount, 'ssssssavcsfckjbdsjbvckj>>>>>>>>>>>>>>>');
@@ -99,254 +101,154 @@ const CartScreen = ({route}) => {
     warehouse,
     'wwwwwwwwwwwwwwwwwwwwwweeeeeeeeeeeeeeeee+++++++++++++',
   );
+  const from = route?.params?.from;
+  console.log(from, '<<<<<<<<<<<<<<<<<<<<<<<<<<<from');
 
-  /* ================= CATEGORY ================= */
-  const categoryId = useSelector(state => state?.category?.selectedCategory);
+  const {user: profileUser} = useSelector(state => state.profile);
 
-  const [selectedTip, setSelectedTip] = useState(null);
-  const [customTip, setCustomTip] = useState('');
-  const tipAmount =
-    selectedTip === 'Other'
-      ? Math.max(0, parseInt(customTip) || 0)
-      : Math.max(0, parseInt(selectedTip) || 0);
-
-  /* ================= DELIVERY FEE ================= */
-  const deliveryFee = warehouse?.delivery_charges || 0;
-  const grandTotal =
-    Number(totalAmount || 0) +
-    Number(deliveryFee || 0) +
-    Number(tipAmount || 0);
-  // ================= GST + FINAL TOTAL =================
-  const totalGstAmount = cartItems.reduce(
-    (sum, item) =>
-      sum + Number(item?.gst_amount || 0) * Number(item?.quantity || 0),
-    0,
-  );
-  const totalAcutalAmount = cartItems.reduce(
-    (sum, item) =>
-      sum + Number(item?.actual_price || 0) * Number(item?.quantity || 0),
-    0,
-  );
-
-  /* ================= EXTRA CHARGES ================= */
-
-  const platformFee =
-    Number(totalAmount || 0) <
-    Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
-      ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
-      : 0;
-
-  const surchargeAmount = Number(chargesInfo?.data?.[0]?.surcharge_amount || 0);
-
-  const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
-  /* ================= AUTH ================= */
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
-  const {mobile} = useSelector(state => state.Auth);
-  const {from} = route.params || {};
-
-  /* ================= ADDRESS ================= */
   const {
     addressList,
     loading: addressLoading,
     error: addressError,
-    selectedAddress: reduxSelectedAddress,
+    selectedAddress,
   } = useSelector(state => state.address);
-  const [orderInstructions, setOrderInstructions] = useState('');
-
-  // Use Redux selected address, fallback to first address if available
-  const selectedAddress =
-    reduxSelectedAddress || (addressList?.length > 0 ? addressList[0] : null);
-  console.log(selectedAddress, '>>>>>>>>>123');
-
-  /* ================= CUSTOMER INFO ================= */
-  const [customerName, setCustomerName] = useState(
-    selectedAddress?.customer_name || '',
-  );
-  const [customerPhone, setCustomerPhone] = useState(
-    selectedAddress?.customer_mobile_number || '',
-  );
-  const profileUser = useSelector(state => state.profile?.user);
-  console.log(profileUser, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>user');
-
-  // Update customer info when address or customer changes
-  useEffect(() => {
-    if (selectedAddress?.customer_name && !customerName) {
-      setCustomerName(selectedAddress.customer_name);
-    }
-    if (selectedAddress?.customer_mobile_number && !customerPhone) {
-      setCustomerPhone(selectedAddress.customer_mobile_number);
-    }
-    if (customer?.name && !customerName) {
-      setCustomerName(customer.name);
-    }
-    if (mobile && !customerPhone) {
-      setCustomerPhone(mobile);
-    }
-    dispatch(
-      fetchSlotTimings({
-        location_id: warehouse?.location_id || selectedAddress?.location_id,
-      }),
-    );
-  }, [selectedAddress, customer, mobile]);
-
-  /* ================= ORDER ================= */
-  const {
-    success,
-    orderDetails,
-    loading: orderLoading,
-    error: orderError,
-  } = useSelector(state => state.order);
-
-  // coupons caluculation
-  // coupons calculation
-  const couponPercent = selectCoupon
-    ? (grandTotal * selectCoupon.coupon_percentage) / 100
-    : 0;
-
-  const couponDiscount = selectCoupon
-    ? Math.min(couponPercent, selectCoupon?.coupon_upto_price)
-    : 0;
-
-  console.log(couponPercent, 'couponPercent', couponDiscount);
-
-  /* ================= SLOT TIMINGS ================= */
-
-  const deliverySlots = useSelector(state => state?.slots?.slots);
-  // const {Slots} = useSelector(state => state?.slots?.slots);
-  console.log(deliverySlots, '>>>>>>>>>>>>>>>>>>>>slots');
-
-  const [selectedSlot, setSelectedSlot] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow;
-  });
-
-  const [showOptions, setShowOptions] = useState(false);
+  // selectAddress: reduxSelectedAddress,
+  /* ================= STATE ================= */
   const [paymentMethod, setPaymentMethod] = useState('Payment Method');
+  const [orderInstructions, setOrderInstructions] = useState('');
+  const [selectedTip, setSelectedTip] = useState(null);
+  const [customTip, setCustomTip] = useState('');
+  const [selectedDate, setSelectedDate] = useState(nextSevenDays[0]);
+  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [showSlotModal, setShowSlotModal] = useState(false);
+  const [customerName, setCustomerName] = useState(profileUser?.customer_name);
+  const [customerPhone, setCustomerPhone] = useState(
+    profileUser?.customer_mobile_number,
+  );
 
-  const selectPayment = method => {
-    setPaymentMethod(method);
-    setShowOptions(false);
-  };
+  const slots = useSelector(state => state.slots?.slots);
+  const slotLoading = useSelector(state => state.slots?.loading);
 
-  const [showBillDetails, setShowBillDetails] = useState(false);
-  const [billModalVisible, setBillModalVisible] = useState(false);
-  /* ================= FETCH ADDRESSES ================= */
+  console.log(slots, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>slots');
+  const couponDiscount = selectCoupon?.discount_amount || 0;
+  const deliveryFee = Number(warehouse?.delivery_charges || 40);
+  const platformFee = Number(warehouse?.packing_charges || 10);
+  const totalGstAmount = cartItems?.reduce(
+    (sum, item) => sum + item?.gst_amount * item?.quantity,
+    0,
+  );
+  const overallTotalAmount =
+    Number(totalAmount) -
+    Number(couponDiscount) +
+    Number(deliveryFee) +
+    Number(platformFee) +
+    Number(totalGstAmount || 0) +
+    Number(chargesInfo?.data?.[0]?.surcharge_amount || 0) +
+    Number(chargesInfo?.data?.[0]?.donation_charges || 0);
+
+  const grandTotal = overallTotalAmount;
+
+  /* ================= INITIAL LOAD ================= */
   useEffect(() => {
     if (customerId) {
       dispatch(getCustomerAddresses(customerId));
+      dispatch(getSavedCart(customerId));
+      dispatch(getProfile({customer_id: customerId}));
     }
     dispatch(getChargesInfo());
-  }, [customerId, dispatch]);
+  }, [dispatch, customerId]);
 
-  /* ================= SYNC SELECTED ADDRESS FROM REDUX ================= */
   useEffect(() => {
-    // Address selection is now handled in Redux
-    // This effect ensures we have a selected address when addresses are loaded
-    dispatch(getProfile(customerId));
-  }, [addressList, reduxSelectedAddress]);
-
-  /* ================= ORDER ERROR ================= */
-  useEffect(() => {
-    if (orderError && !orderLoading) {
-      const errorMessage =
-        orderError?.message ||
-        orderError?.error ||
-        'Failed to place order. Please try again.';
-      Alert.alert('Order Failed', errorMessage, [
-        {
-          text: 'OK',
-          onPress: () => dispatch(resetOrderState()),
-        },
-      ]);
+    if (selectedDate) {
+      dispatch(
+        fetchSlotTimings({
+          shopId: warehouse?.id,
+          slotDate: selectedDate.toISOString().split('T')[0],
+        }),
+      );
     }
-  }, [orderError, orderLoading, dispatch]);
+  }, [selectedDate, warehouse?.id]);
 
-  /* ================= HANDLE ADDRESS SELECTION ================= */
-  const handleAddress = () => {
-    navigation.navigate('AddressList', {
-      selectedAddress: selectedAddress,
-    });
-  };
+  /* ================= HELPERS ================= */
   const getAddressIcon = type => {
     switch (type?.toLowerCase()) {
       case 'home':
         return 'home';
       case 'work':
         return 'briefcase';
-      case 'friends & family':
-        return 'people';
-      case 'hotel':
-        return 'bed-outline';
       default:
-        return 'location-outline';
+        return 'location';
     }
   };
 
-  /* ================= FINAL TOTAL ================= */
+  const handleAddress = () => {
+    navigation.navigate('AddressList');
+  };
 
-  const overallTotalAmount =
-    Number(totalAmount || 0) -
-    Number(couponDiscount || 0) +
-    Number(deliveryFee || 0) +
-    Number(tipAmount || 0) +
-    Number(platformFee || 0) +
-    Number(surchargeAmount || 0) +
-    Number(donationFee || 0);
+  const categoryId = useSelector(state => state?.category?.selectedCategory);
 
-  console.log(
-    overallTotalAmount,
-    '//////////////////////////////////////////////////',
-    totalAmount,
-    couponDiscount,
-    deliveryFee,
+  const buildSubOrderArray = cartItems => {
+    return cartItems.map(item => ({
+      item_id: item.id,
+      item_name: item.name,
+      item_image: item.image,
+      category_id: item.category_id,
+      sub_category_id: item.sub_category_id,
+      category_name: item.category_name,
+      sub_category_name: item.sub_category_name,
+      actual_price: item.actual_price,
+      selling_price: item.price,
+      sub_item_count: item.quantity,
+      itemsamount: item.price * item.quantity,
+      filterone: item.filter_one,
+      item_description: item.item_description,
+      savingsamount: item.discount_amount,
+      shop_id: warehouse?.id,
+      filter_one: item.filter_one,
+      item_gst_amount: 0,
+      item_gst: 0,
+      customer_id: customerId,
+      slot_timings: selectedSlot?.slot_timings || '',
+      slot_date: selectedDate.toISOString().split('T')[0],
+      filter_two: item.filter_two,
+      item_size: item.variant,
+    }));
+  };
+
+  const renderItem = ({item}) => (
+    <View style={styles.cartItem}>
+      <Image source={{uri: item.image}} style={styles.itemImage} />
+      <View style={styles.itemInfo}>
+        <Text style={styles.itemName} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <Text style={styles.itemWeight}>{item.weight}</Text>
+        <View style={styles.priceRow}>
+          <Text style={styles.itemPrice}>₹{item.price}</Text>
+          {Number(item.actual_price) > Number(item.price) && (
+            <Text style={styles.itemMrp}>₹{item.actual_price}</Text>
+          )}
+        </View>
+      </View>
+
+      <View style={styles.qtyContainer}>
+        <TouchableOpacity
+          onPress={() => dispatch(decrementQuantity(item))}
+          style={styles.qtyBtn}>
+          <Ionicons name="remove" size={18} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.qtyText}>{item.quantity}</Text>
+        <TouchableOpacity
+          onPress={() => dispatch(incrementQuantity(item))}
+          style={styles.qtyBtn}>
+          <Ionicons name="add" size={18} color="#fff" />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
-  const overAllAmount =
-    totalAcutalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
-  const YourTotal =
-    totalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
-  const OverallSavedAmount = overAllAmount - YourTotal + couponDiscount;
 
-  /* ================= BUILD SUB ORDER ARRAY ================= */
-
-  const buildSubOrderArray = items =>
-    items.map(item => {
-      const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
-      const sellingPrice = Number(item?.price);
-      const quantity = item?.quantity;
-      const savingsPerItem = actualPrice - sellingPrice;
-      // const filter_two=item.filter_two
-      console.log(
-        item,
-        '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>itemmmmmmmmmmmmmmmmmmmmmmmm',
-        item?.filter_two,
-      );
-
-      return {
-        item_id: item?.id,
-        item_name: item?.name,
-        item_image: item?.image || '',
-        category_id: item?.category_id,
-        sub_category_id: item?.sub_category_id || '',
-        category_name: item?.category_name || '',
-        sub_category_name: item?.sub_category_name || '',
-        actual_price: actualPrice,
-        selling_price: sellingPrice,
-        itemscount: quantity,
-        itemsamount: sellingPrice * quantity,
-        filterone: item?.filterone || '',
-        filter_two: item?.filter_two,
-        item_size: item?.variant,
-        item_description: item?.item_description,
-        savingsamount: savingsPerItem * quantity,
-        shop_id: item?.shop_id || '',
-        filter_one: item?.filter_one || '',
-        item_gst_amount: Number(item?.gst_amount * quantity || 0),
-        item_gst: Number(item?.gst || 0),
-      };
-    });
   console.log(buildSubOrderArray, '>>>>>>>>>>>>>>>>>>>>>>>>>>.suborder');
 
   /* ================= PLACE ORDER ================= */
@@ -378,7 +280,14 @@ const CartScreen = ({route}) => {
     }
 
     if (!customerId) {
-      Alert.alert('Authentication Required', 'Please login to place an order');
+      Alert.alert(
+        'Login Required',
+        "You haven't logged in. Please login to place your order.",
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {text: 'Login', onPress: () => navigation.navigate('Login', {redirectTo: 'CartScreen'})},
+        ],
+      );
       return;
     }
 
@@ -568,7 +477,7 @@ const CartScreen = ({route}) => {
   };
 
   const handleSaveCart = async () => {
-    const token = await fetchFCMToken();
+    const token = "Test"
 
     console.log(cartItems, '><<<<<<<<<<<<<<<<<<<<<<<cartItems');
 
@@ -600,98 +509,46 @@ const CartScreen = ({route}) => {
         ...item,
       };
     });
+    console.log(cartPayload, '<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<cartPayload');
 
-    console.log(cartPayload, '>>>>>>>>>>>>>>>>>saveLaterPayload');
-    const response = await dispatch(saveCart(cartPayload));
-    console.log(response, '********************');
-    if (response?.payload?.status == 200) {
-      Alert.alert('Success', 'Successfully added to cart', [{text: 'OK'}]);
+    const savePayload = {
+      customer_id: customerId,
+      user_player_id: token,
+      shop_id: warehouse?.id,
+      item_details: cartPayload,
+    };
+    console.log(savePayload, '<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<savePayload');
 
-      ///clear cart
-      dispatch(clearCart());
-      // navigation
-      // alert
+    const res = await dispatch(saveCart(savePayload));
+    console.log(res,">>>>>>>RESSS")
+    if (saveCart.fulfilled.match(res)) {
+      Alert.alert('Success', 'Cart saved successfully');
+    } else {
+      Alert.alert('Error', 'Failed to save cart');
     }
-    // console.log(response,"----------------------------rrrrrrrrrrr")
   };
 
-  const renderItem = ({item}) => (
-    <View style={styles.card}>
-      <Image
-        source={
-          item.image
-            ? {uri: item.image}
-            : require('../assets/mapplaceholder.png')
-        }
-        style={styles.image}
-        resizeMode="cover" // Layout fix: Ensure proper image scaling
-      />
-
-      <View style={styles.details}>
-        <View style={styles.detailsTop}>
-          <Text style={styles.name} numberOfLines={2}>
-            {item.name}
-          </Text>
-          {item.variant && <Text style={styles.variant}>{item.variant}</Text>}
-        </View>
-
-        <View style={styles.detailsBottom}>
-          <View style={styles.priceRow}>
-            {item.actual_price &&
-              Number(item.actual_price) > Number(item.price) && (
-                <Text style={styles.mrp}>₹{item.actual_price}</Text>
-              )}
-            <Text style={styles.price}>₹{item.price}</Text>
-          </View>
-
-          <View style={styles.qtyBox}>
-            <TouchableOpacity
-              onPress={() => dispatch(decrementQuantity(item))}
-              style={styles.qtyBtnTouchable}>
-              <Text style={styles.qtyBtn}>−</Text>
-            </TouchableOpacity>
-            <Text style={styles.qty}>{item.quantity}</Text>
-            <TouchableOpacity
-              onPress={() => dispatch(incrementQuantity(item))}
-              style={styles.qtyBtnTouchable}>
-              <Text style={styles.qtyBtn}>+</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
-
-  if (
-    customerId &&
-    addressLoading &&
-    (!addressList || addressList.length === 0)
-  ) {
+  if (cartItems?.length === 0) {
     return (
-      <View style={styles.container}>
-        <SkeletonLoader type="cart" count={3} />
-      </View>
-    );
-  }
-
-  if (cartItems.length === 0) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.emptyContainer}>
-          <View style={styles.iconWrapper}>
-            <Ionicons name="cart-outline" size={70} color="#008314" />
-          </View>
-
-          <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
-
-          <Text style={styles.emptySubtitle}>
-            Looks like you haven’t added anything yet.
+      <View style={[styles.emptyContainer, {paddingTop: Math.max(insets.top, 16)}]}>
+        {/* HEADER */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={24} color="#333" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>My Cart</Text>
+        </View>
+        {/* EMPTY CONTENT */}
+        <View style={styles.emptyContent}>
+          <Ionicons name="cart-outline" size={80} color="#ccc" />
+          <Text style={styles.emptyTitle}>Your cart is empty</Text>
+          <Text style={styles.emptySub}>
+            Looks like you haven't added anything to your cart yet.
           </Text>
-
           <TouchableOpacity
-            style={styles.shopButton}
-            onPress={() => navigation.navigate('BottomTabs')}>
-            <Text style={styles.shopButtonText}>Start Shopping</Text>
+            style={styles.browseBtn}
+            onPress={() => navigation.navigate('Home')}>
+            <Text style={styles.browseText}>Browse Products</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -699,7 +556,15 @@ const CartScreen = ({route}) => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, {paddingTop: Math.max(insets.top, 16)}]}>
+      {/* HEADER */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        {/* <Text style={styles.headerTitle}>My Cart</Text> */}
+      </View>
+
       <ScrollView contentContainerStyle={{paddingBottom: SCREEN_HEIGHT * 0.15}}>
         {' '}
         {/* Layout fix: Responsive padding */}
@@ -744,23 +609,20 @@ const CartScreen = ({route}) => {
                     key={index}
                     onPress={() => setSelectedDate(date)}
                     style={[
-                      styles.datePickerButton,
-                      isSelected && styles.activeSlotButton,
+                      styles.dateBtn,
+                      isSelected && styles.dateBtnSelected,
                     ]}>
                     <Text
                       style={[
-                        styles.dateText,
-                        isSelected && styles.activeSlotText,
+                        styles.dateDay,
+                        isSelected && styles.dateTextSelected,
                       ]}>
-                      {date.toLocaleDateString('en-US', {
-                        weekday: 'short',
-                      })}
+                      {date.toLocaleDateString('en-US', {weekday: 'short'})}
                     </Text>
-
                     <Text
                       style={[
-                        styles.dateText,
-                        isSelected && styles.activeSlotText,
+                        styles.dateNum,
+                        isSelected && styles.dateTextSelected,
                       ]}>
                       {date.getDate()}
                     </Text>
@@ -769,34 +631,38 @@ const CartScreen = ({route}) => {
               })}
             </ScrollView>
 
-            {/* COMMON SLOT TIMINGS */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.slotRow}>
-              {deliverySlots?.map(slot => {
-                const isSelected = selectedSlot?.id === slot.id;
+            {/* SLOTS */}
+            {slotLoading ? (
+              <SkeletonLoader type="slots" count={3} />
+            ) : (
+              <View style={styles.slotsGrid}>
+                {slots?.map((slot, index) => {
+                  const isSelected = selectedSlot?.id === slot.id;
+                  const isAvailable = slot.slot_status === 0;
 
-                return (
-                  <TouchableOpacity
-                    key={slot.id}
-                    onPress={() => setSelectedSlot(slot)}
-                    style={[
-                      styles.slotButton,
-                      isSelected && styles.activeSlotButton,
-                      {marginRight: 10}, // gap between slots
-                    ]}>
-                    <Text
+                  return (
+                    <TouchableOpacity
+                      key={index}
+                      disabled={!isAvailable}
+                      onPress={() => setSelectedSlot(slot)}
                       style={[
-                        styles.slotText,
-                        isSelected && styles.activeSlotText,
+                        styles.slotBtn,
+                        isSelected && styles.slotBtnSelected,
+                        !isAvailable && styles.slotDisabled,
                       ]}>
-                      {slot.slot_timings}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                      <Text
+                        style={[
+                          styles.slotTime,
+                          isSelected && styles.slotTextSelected,
+                          !isAvailable && styles.slotTextDisabled,
+                        ]}>
+                        {slot.slot_timings}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
             <Text style={styles.slotNote}>
               Please book bulk orders 1 day in advance
@@ -902,934 +768,487 @@ const CartScreen = ({route}) => {
               )}
             </View>
 
-            <Text
-              style={[
-                styles.applyText2,
-                selectCoupon?.coupon_name && styles.removeText2,
-              ]}>
-              {selectCoupon?.coupon_name ? 'Remove' : 'Apply'}
-            </Text>
-          </View>
-        </TouchableOpacity>
-        {/* TIP */}
-        <View style={styles.tipBox}>
-          <Text style={styles.tipTitle}>Tip Your Delivery Assistant</Text>
-          <Text style={styles.tipSub}>
-            Thank your delivery partner for helping you stay safe indoors.
-          </Text>
-
-          <View style={styles.tipRow}>
-            {['10', '20', '30', 'Other'].map(item => (
-              <TouchableOpacity
-                key={item}
-                style={[
-                  styles.tipChip,
-                  selectedTip === item && styles.tipChipActive,
-                ]}
-                onPress={() => {
-                  if (selectedTip === item) {
-                    setSelectedTip(null);
-                    setCustomTip('');
-                  } else {
-                    setSelectedTip(item);
-                  }
-                }}>
-                <Text
-                  style={[
-                    styles.tipText,
-                    selectedTip === item && styles.tipTextActive,
-                  ]}>
-                  {item === 'Other' ? 'Other' : `₹${item}`}
-                </Text>
-              </TouchableOpacity>
-            ))}
-            {selectedTip === 'Other' && (
-              <TextInput
-                style={styles.tipInput}
-                placeholder="Enter tip amount"
-                placeholderTextColor={'black'}
-                keyboardType="numeric"
-                value={customTip}
-                onChangeText={setCustomTip}
-              />
+            {selectCoupon?.coupon_name ? (
+              <Text style={styles.removeText}>Remove</Text>
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color="#999" />
             )}
           </View>
-        </View>
-        {/* BILL SUMMARY */}
-        <View style={styles.billContainer}>
-          {/* Header */}
-          <View style={styles.billHeader}>
-            <Text style={styles.billTitle}>Bill Details</Text>
-          </View>
-
-          {/* Items total */}
-          <View style={styles.billRow}>
-            <Text style={styles.billLabel}>Overall total</Text>
-
-            <Text style={styles.billPrice1}>₹{overAllAmount}</Text>
-          </View>
-
-          {/* Coupon */}
-          {/* {couponDiscount > 0 && (
-            <View style={styles.billRow}>
-              <Text style={[styles.billLabel, {color: '#16a34a'}]}>
-                Coupon Discount
-              </Text>
-              <Text style={[styles.billPrice, {color: '#16a34a'}]}>
-                -₹{couponDiscount.toFixed(2)}
-              </Text>
-            </View>
-          )} */}
-
-          {/* Delivery */}
-          <View style={styles.billRow}>
-            <Text style={styles.billLabel}>Your Price</Text>
-            <Text style={styles.billPrice}>{YourTotal}</Text>
-          </View>
-
-          {/* Tip */}
-          {/* {tipAmount > 0 && (
-            <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Tip</Text>
-              <Text style={styles.billPrice}>₹{tipAmount}</Text>
-            </View>
-          )} */}
-
-          <View style={styles.saved}>
-            <Text style={styles.savedname}>Total Saved</Text>
-
-            <Text style={styles.savedprice}>
-              ₹{Number(OverallSavedAmount).toFixed(2)}
-            </Text>
-          </View>
-
-          {/* EXTRA DETAILS */}
-          {/* {showBillDetails && (
-            <>
-              {platformFee > 0 && (
-                <View style={styles.billRow}>
-                  <Text style={styles.billLabel}>Platform fee</Text>
-                  <Text style={styles.billPrice}>₹{platformFee}</Text>
-                </View>
-              )}
-
-              {surchargeAmount > 0 && (
-                <View style={styles.billRow}>
-                  <Text style={styles.billLabel}>Surcharge</Text>
-                  <Text style={styles.billPrice}>₹{surchargeAmount}</Text>
-                </View>
-              )}
-
-              {donationFee > 0 && (
-                <View style={styles.billRow}>
-                  <Text style={styles.billLabel}>Donation</Text>
-                  <Text style={styles.billPrice}>₹{donationFee}</Text>
-                </View>
-              )}
-
-              {totalGstAmount > 0 && (
-                <View style={styles.billRow}>
-                  <Text style={styles.billLabel}>GST</Text>
-                  <Text style={styles.billPrice}>₹{totalGstAmount}</Text>
-                </View>
-              )}
-            </>
-          )} */}
-
-          {/* Divider */}
-          <View style={styles.billDivider} />
-
-          {/* Grand total */}
-          <View style={styles.billTotalRow}>
-            <Text style={styles.billTotalLabel}>Grand Total</Text>
-            <Text style={styles.billTotalPrice}>
-              ₹{Number(overallTotalAmount).toFixed(2)}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => setBillModalVisible(true)}
-            style={styles.detailsBtn}>
-            <Text style={styles.detailsText}>
-              <Text>Inc.All taxes</Text>
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color="#16a34a" />
-          </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
         {/* PAYMENT METHOD */}
-        <View style={styles.paymentContainer}>
-          {/* Main Row */}
-          <TouchableOpacity
-            style={styles.rowBox1}
-            activeOpacity={0.8}
-            onPress={() => setShowOptions(!showOptions)}>
-            <View style={styles.leftRow}>
-              {/* <Ionicons name="wallet-outline" size={20} color={GREEN} /> */}
-              <Ionicons
-                name={
-                  paymentMethod === 'Cash on Delivery'
-                    ? 'cash-outline'
-                    : 'card-outline'
-                }
-                size={18}
-                color={GREEN}
-              />
-              <Text style={styles.rowText1}>{paymentMethod}</Text>
+        <TouchableOpacity onPress={() => setShowSlotModal(true)}>
+          <View style={styles.rowBox}>
+            <Ionicons name="card-outline" size={20} color={GREEN} />
+            <Text style={styles.rowText}>{paymentMethod}</Text>
+            <Ionicons name="chevron-forward" size={18} color="#999" />
+          </View>
+        </TouchableOpacity>
+        {/* BILLING DETAILS */}
+        <View style={styles.billCard}>
+          <Text style={styles.billTitle}>Bill Details</Text>
+
+          <View style={styles.billRow}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Ionicons name="receipt-outline" size={16} color="#666" />
+              <Text style={styles.billLabel}>Item Total</Text>
             </View>
+            <Text style={styles.billValue}>₹{totalAmount}</Text>
+          </View>
 
-            <Ionicons
-              name={showOptions ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color="#555"
-            />
-          </TouchableOpacity>
+          {/* SAVINGS */}
 
-          {/* Options */}
-          {showOptions && (
-            <View style={styles.optionBox1}>
-              <TouchableOpacity
-                style={styles.optionRow1}
-                onPress={() => selectPayment('Cash on Delivery')}>
-                <Ionicons name="cash-outline" size={18} color={GREEN} />
-                <Text style={styles.optionText1}>Cash on Delivery</Text>
-              </TouchableOpacity>
+          <View style={styles.billRow}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Ionicons name="gift-outline" size={16} color="#16A34A" />
+              <Text style={[styles.billLabel, {color: '#16A34A'}]}>
+                Total Savings
+              </Text>
+            </View>
+            <Text style={[styles.billValue, {color: '#16A34A'}]}>
+              − ₹{SavingAmount}
+            </Text>
+          </View>
 
-              <TouchableOpacity
-                style={styles.optionRow1}
-                onPress={() => selectPayment('Online Payment')}>
-                <Ionicons name="card-outline" size={18} color={GREEN} />
-                <Text style={styles.optionText1}>Online Payment</Text>
-              </TouchableOpacity>
+          {couponDiscount > 0 && (
+            <View style={styles.billRow}>
+              <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                <Ionicons name="pricetag-outline" size={16} color="#16A34A" />
+                <Text style={[styles.billLabel, {color: '#16A34A'}]}>
+                  Coupon Discount
+                </Text>
+              </View>
+              <Text style={[styles.billValue, {color: '#16A34A'}]}>
+                − ₹{couponDiscount}
+              </Text>
             </View>
           )}
-          <Modal
-            animationType="slide"
-            transparent={true}
-            visible={billModalVisible}
-            onRequestClose={() => setBillModalVisible(false)}>
-            <View style={styles.modalOverlay}>
-              <View style={styles.billModalContainer}>
-                <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Bill Details</Text>
 
-                  <TouchableOpacity onPress={() => setBillModalVisible(false)}>
-                    <Ionicons name="close" size={24} />
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.billRow}>
-                  <Text>Items Total</Text>
-
-                  <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                    <Text
-                      style={{
-                        textDecorationLine: 'line-through',
-                        fontWeight: '700',
-                        color: '#888',
-                        marginRight: 6,
-                      }}>
-                      ₹{overAllAmount - totalGstAmount}
-                    </Text>
-
-                    <Text style={{fontWeight: '400'}}>
-                      ₹{(TotalActual - totalGstAmount).toFixed(2)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.billRow}>
-                  <Text>Item GST and merchant charges </Text>
-                  <Text>₹{totalGstAmount.toFixed(2)}</Text>
-                </View>
-
-                <View style={styles.billRow}>
-                  <Text>Delivery Fee</Text>
-                  <Text>{deliveryFee > 0 ? `₹${deliveryFee}` : 'FREE'}</Text>
-                </View>
-
-                {platformFee > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Platform Fee</Text>
-                    <Text>₹{platformFee}</Text>
-                  </View>
-                )}
-
-                {surchargeAmount > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Surcharge</Text>
-                    <Text>₹{surchargeAmount}</Text>
-                  </View>
-                )}
-
-                {couponDiscount > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Coupon Discount</Text>
-                    <Text>-₹{couponDiscount.toFixed(2)}</Text>
-                  </View>
-                )}
-
-                {tipAmount > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Tip</Text>
-                    <Text>₹{tipAmount}</Text>
-                  </View>
-                )}
-
-                {donationFee > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Donation</Text>
-                    <Text>₹{donationFee}</Text>
-                  </View>
-                )}
-
-                <View style={styles.billDivider} />
-
-                <View style={styles.billRow}>
-                  <Text style={{fontWeight: '700'}}>Grand Total</Text>
-                  <Text style={{fontWeight: '700'}}>
-                    ₹{Number(overallTotalAmount).toFixed(2)}
-                  </Text>
-                </View>
-              </View>
+          <View style={styles.billRow}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Ionicons name="bicycle-outline" size={16} color="#666" />
+              <Text style={styles.billLabel}>Delivery Fee</Text>
             </View>
-          </Modal>
+            <Text style={styles.billValue}>₹{deliveryFee}</Text>
+          </View>
+
+          {/* Packaging & GST */}
+          <View style={styles.billRow}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Ionicons name="cube-outline" size={16} color="#666" />
+              <Text style={styles.billLabel}>Packaging Charges</Text>
+            </View>
+            <Text style={styles.billValue}>₹{platformFee}</Text>
+          </View>
+
+          <View style={styles.billRow}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Ionicons name="receipt-outline" size={16} color="#666" />
+              <Text style={styles.billLabel}>Item Total GST</Text>
+            </View>
+            <Text style={styles.billValue}>₹{totalGstAmount}</Text>
+          </View>
+
+          {chargesInfo?.data?.[0]?.surcharge_amount > 0 && (
+            <View style={styles.billRow}>
+              <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                <Ionicons name="alert-circle-outline" size={16} color="#666" />
+                <Text style={styles.billLabel}>Surcharges</Text>
+              </View>
+              <Text style={styles.billValue}>
+                ₹{chargesInfo?.data?.[0]?.surcharge_amount}
+              </Text>
+            </View>
+          )}
+
+          {chargesInfo?.data?.[0]?.donation_charges > 0 && (
+            <View style={styles.billRow}>
+              <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                <Ionicons name="heart-outline" size={16} color="#666" />
+                <Text style={styles.billLabel}>Donation Charges</Text>
+              </View>
+              <Text style={styles.billValue}>
+                ₹{chargesInfo?.data?.[0]?.donation_charges}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.divider} />
+
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Grand Total</Text>
+            <Text style={styles.totalValue}>₹{overallTotalAmount}</Text>
+          </View>
         </View>
+        {/* SAVED FOR LATER */}
+        <TouchableOpacity style={styles.saveBtn} onPress={handleSaveCart}>
+          <Ionicons name="bookmark-outline" size={20} color={GREEN} />
+          <Text style={styles.saveText}>Save Cart for Later</Text>
+        </TouchableOpacity>
       </ScrollView>
 
-      {/* PLACE ORDER */}
-      <View style={styles.bottomBar}>
-        {/* SAVE FOR LATER */}
-        <TouchableOpacity onPress={handleSaveCart} style={styles.saveLaterBtn}>
-          <Text style={styles.saveLaterText}>Save for later</Text>
-        </TouchableOpacity>
+      {/* FOOTER - PLACE ORDER */}
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        <View>
+          <Text style={styles.footerTotal}>₹{overallTotalAmount}</Text>
+          <TouchableOpacity onPress={() => {}}>
+            <Text style={styles.viewBill}>View Detailed Bill</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* PLACE ORDER */}
-        <TouchableOpacity
-          onPress={handlePlaceOrder}
-          style={styles.placeOrderBtn}
-          disabled={orderLoading || !selectedAddress}>
-          <View style={styles.totalContainer}>
-            <Text style={styles.totalAmount}>
-              ₹{Number(overallTotalAmount || 0).toFixed(2)}
-            </Text>
-            <Text style={styles.totalAmount}>Total</Text>
-          </View>
-
-          <View style={styles.placeRow}>
-            <Text style={styles.placeOrderText}>
-              {orderLoading ? 'Placing...' : 'Place Order'}
-            </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color="#fff"
-              style={{marginLeft: 4}}
-            />
-          </View>
+        <TouchableOpacity style={styles.placeOrderBtn} onPress={handlePlaceOrder}>
+          <Text style={styles.placeOrderText}>Place Order</Text>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
+
+      {/* PAYMENT METHOD MODAL */}
+      <Modal
+        visible={showSlotModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSlotModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Choose Payment Method</Text>
+              <TouchableOpacity onPress={() => setShowSlotModal(false)}>
+                <Ionicons name="close" size={24} color="#000" />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.methodBtn}
+              onPress={() => {
+                setPaymentMethod('Cash on Delivery');
+                setShowSlotModal(false);
+              }}>
+              <Ionicons name="cash-outline" size={24} color={GREEN} />
+              <Text style={styles.methodText}>Cash on Delivery</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.methodBtn}
+              onPress={() => {
+                setPaymentMethod('Online Payment');
+                setShowSlotModal(false);
+              }}>
+              <Ionicons name="globe-outline" size={24} color={GREEN} />
+              <Text style={styles.methodText}>Online Payment</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
 
 export default CartScreen;
+
 const styles = StyleSheet.create({
-  container: {
+  container: {flex: 1, backgroundColor: '#F6F6F6'},
+  cartItem: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    padding: 12,
+    marginHorizontal: 12,
+    marginTop: 12,
+    borderRadius: 16,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  itemImage: {width: 60, height: 60, borderRadius: 10},
+  itemInfo: {flex: 1, marginLeft: 12},
+  itemName: {fontSize: 14, fontWeight: '600', color: '#000'},
+  itemWeight: {fontSize: 12, color: '#666', marginTop: 2},
+  priceRow: {flexDirection: 'row', alignItems: 'center', marginTop: 4},
+  itemPrice: {fontSize: 14, fontWeight: '700', color: '#000'},
+  itemMrp: {
+    fontSize: 12,
+    color: '#999',
+    textDecorationLine: 'line-through',
+    marginLeft: 6,
+  },
+  qtyContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: GREEN,
+    borderRadius: 20,
+    padding: 4,
+  },
+  qtyBtn: {padding: 4},
+  qtyText: {
+    color: '#fff',
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    minWidth: 24,
+    textAlign: 'center',
+  },
+  addMore: {
+    backgroundColor: '#fff',
+    padding: 12,
+    marginHorizontal: 12,
+    marginTop: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderStyle: 'dashed',
+  },
+  addMoreText: {color: GREEN, fontWeight: '600'},
+  rowBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 16,
+    marginHorizontal: 12,
+    marginTop: 12,
+    borderRadius: 16,
+  },
+  rowText: {flex: 1, marginLeft: 12, fontSize: 14, color: '#000'},
+  inputField: {flex: 1, marginLeft: 12, fontSize: 14, color: '#000', padding: 0},
+  addressIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: GREEN,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTitle: {fontSize: 14, fontWeight: '700', color: '#000', marginLeft: 12},
+  rowSub: {fontSize: 12, color: '#666', marginLeft: 12, marginTop: 2},
+  billCard: {
+    backgroundColor: '#fff',
+    padding: 16,
+    marginHorizontal: 12,
+    marginTop: 12,
+    borderRadius: 16,
+  },
+  billTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#000',
+    marginBottom: 16,
+  },
+  billRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  billLabel: {fontSize: 14, color: '#666', marginLeft: 8},
+  billValue: {fontSize: 14, fontWeight: '600', color: '#000'},
+  divider: {height: 1, backgroundColor: '#eee', marginVertical: 12},
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  totalLabel: {fontSize: 16, fontWeight: '800', color: '#000'},
+  totalValue: {fontSize: 18, fontWeight: '900', color: '#000'},
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  saveText: {color: GREEN, fontWeight: '600', marginLeft: 8},
+  footer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#fff',
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+  },
+  footerTotal: {fontSize: 20, fontWeight: '900', color: '#000'},
+  viewBill: {fontSize: 12, color: GREEN, fontWeight: '600', marginTop: 2},
+  placeOrderBtn: {
+    backgroundColor: GREEN,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  placeOrderText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  emptyContainer: {
     flex: 1,
     backgroundColor: '#fff',
   },
-
-  /* EMPTY CART */
-
-  emptyContainer: {
+  emptyContent: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  backBtn: {
+    // position: 'absolute',
+    left: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f5f5f5',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 30,
+    zIndex: 10,
   },
-
-  iconWrapper: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: '#61C570',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 25,
-  },
-
-  emptyTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#1E1E1E',
-    marginBottom: 8,
-  },
-
-  emptySubtitle: {
+  emptyTitle: {fontSize: 20, fontWeight: '700', marginTop: 20, color: '#000'},
+  emptySub: {
     fontSize: 14,
-    color: '#777',
+    color: '#666',
     textAlign: 'center',
-    marginBottom: 30,
+    marginTop: 8,
     lineHeight: 20,
   },
-
-  shopButton: {
-    backgroundColor: '#008314',
+  browseBtn: {
+    backgroundColor: GREEN,
+    paddingHorizontal: 32,
     paddingVertical: 14,
-    paddingHorizontal: 40,
-    borderRadius: 10,
+    borderRadius: 30,
+    marginTop: 24,
   },
-
-  shopButtonText: {
-    color: '#fff',
-    fontSize: 16,
+  browseText: {color: '#fff', fontWeight: '700', fontSize: 16},
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 40,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {fontSize: 18, fontWeight: '700', color: '#000'},
+  methodBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  methodText: {fontSize: 16, fontWeight: '600', color: '#000', marginLeft: 12},
+  appliedBox2: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+    borderWidth: 1,
+  },
+  appliedText2: {
+    fontSize: 11,
+    color: '#16A34A',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  removeText: {
+    fontSize: 12,
+    color: '#DC2626',
     fontWeight: '600',
   },
-
-  /* ADD MORE */
-
-  addMore: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: GREEN,
-    borderRadius: 12,
-    padding: SCREEN_WIDTH * 0.035,
-    margin: SCREEN_WIDTH * 0.04,
-    alignItems: 'center',
-  },
-
-  addMoreText: {
-    color: GREEN,
-    fontWeight: '700',
-    fontSize: 15,
-  },
-
-  /* SLOT */
-
   slotContainer: {
-    backgroundColor: '#F6F6F6',
-    marginHorizontal: SCREEN_WIDTH * 0.04,
+    backgroundColor: '#fff',
+    padding: 16,
+    marginHorizontal: 12,
+    marginTop: 12,
     borderRadius: 16,
-    padding: SCREEN_WIDTH * 0.04,
-    marginBottom: 15,
   },
-
   slotHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 15,
   },
-
   slotTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
+    color: '#000',
     marginLeft: 8,
   },
-
-  slotRow: {
-    flexDirection: 'row',
-  },
-
-  slotButton: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#ddd',
+  dateBtn: {
+    width: 60,
+    height: 70,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: 10,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-
-  activeSlotButton: {
+  dateBtnSelected: {
     backgroundColor: GREEN,
     borderColor: GREEN,
   },
-
-  slotText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
-  },
-
-  activeSlotText: {
-    color: '#fff',
-  },
-
-  slotNote: {
+  dateDay: {
     fontSize: 12,
-    color: '#777',
-    marginTop: 10,
-  },
-
-  datePickerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    marginRight: 8,
-  },
-
-  dateText: {
-    marginLeft: 6,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  /* CART CARD */
-
-  card: {
-    flexDirection: 'row',
-    padding: SCREEN_WIDTH * 0.03,
-    marginHorizontal: SCREEN_WIDTH * 0.04,
-    borderRadius: 16,
-    backgroundColor: '#fff',
-    elevation: 2,
-    marginBottom: 12,
-    marginTop: SCREEN_HEIGHT * 0.03,
-  },
-
-  image: {
-    width: SCREEN_WIDTH * 0.18,
-    height: SCREEN_WIDTH * 0.18,
-    borderRadius: 12,
-  },
-
-  details: {
-    flex: 1,
-    marginLeft: SCREEN_WIDTH * 0.03,
-    justifyContent: 'space-between',
-  },
-
-  name: {
-    fontSize: 15,
-    fontWeight: '700',
+    color: '#666',
     marginBottom: 4,
   },
-
-  variant: {
-    fontSize: 13,
-    color: '#666',
-  },
-
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  mrp: {
-    textDecorationLine: 'line-through',
-    color: '#999',
-    fontSize: 14,
-    marginRight: 6,
-  },
-
-  price: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-
-  /* QUANTITY */
-
-  qtyBox: {
-    backgroundColor: GREEN,
-    borderRadius: 12,
-    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
-    height: 30,
-    minWidth: 90, // Layout fix: Minimum width
-    paddingHorizontal: 4, // Layout fix: Add padding
-    position: 'absolute',
-    top: -25,
-    left: 150,
-  },
-  qtyBtnTouchable: {
-    padding: 4,
-    flex: 1,
-    alignItems: 'center',
-  },
-
-  qtyBtn: {
-    color: '#fff',
+  dateNum: {
     fontSize: 18,
     fontWeight: '700',
-  },
-
-  qty: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 14,
-    marginHorizontal: 8,
-  },
-
-  /* BILL */
-
-  billContainer: {
-    backgroundColor: '#F6F6F6',
-    padding: 16,
-    margin: 16,
-    borderRadius: 16,
-  },
-
-  billHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-
-  billTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#222',
-  },
-
-  detailsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  detailsText: {
-    color: GREEN,
-    fontWeight: '600',
-    marginRight: 4,
-  },
-  saved: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    // backgroundColor:"#e8f8ec",
-    // marginHorizontal:16,
-    marginTop: 10,
-    // paddingVertical:12,
-    // paddingHorizontal:16,
-    // borderRadius:12,
-    // borderWidth:1,
-    // borderColor:"#b7e4c7"
-  },
-
-  savedname: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#130f8f',
-  },
-
-  savedprice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#130f8f',
-  },
-  billRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-
-  billLabel: {
-    fontSize: 14,
-    color: '#444',
-  },
-
-  billPrice1: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111',
-    textDecorationLine: 'line-through',
-  },
-  billPrice: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#111',
-  },
-
-  billDivider: {
-    height: 1,
-    backgroundColor: '#ddd',
-    marginVertical: 12,
-  },
-
-  billTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  billTotalLabel: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-
-  billTotalPrice: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  // coupoon
-  rowBox2: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    marginVertical: 10,
-  },
-
-  appliedBox2: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#16A34A',
-  },
-
-  rowText2: {
-    fontSize: 16,
-    fontWeight: '600',
     color: '#000',
   },
-
-  appliedText2: {
-    fontSize: 12,
-    color: '#16A34A',
-    marginTop: 2,
-  },
-
-  applyText2: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: GREEN,
-  },
-
-  removeText2: {
-    color: '#EF4444',
-  },
-
-  /* INPUT ROW */
-
-  rowBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: GRAY,
-    padding: SCREEN_WIDTH * 0.035,
-    marginHorizontal: SCREEN_WIDTH * 0.04,
-    borderRadius: 12,
-    marginBottom: 10,
-  },
-
-  addressIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: GREEN,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  rowText: {
-    flex: 1,
-    marginLeft: SCREEN_WIDTH * 0.03,
-    fontWeight: '600',
-    fontSize: 15,
-  },
-
-  rowTitle: {
-    fontWeight: '700',
-    marginLeft: SCREEN_WIDTH * 0.03,
-    fontSize: 16,
-  },
-
-  rowSub: {
-    fontSize: 12,
-    color: '#777',
-    marginLeft: SCREEN_WIDTH * 0.03,
-  },
-
-  /* TIP */
-
-  tipBox: {
-    backgroundColor: GRAY,
-    margin: SCREEN_WIDTH * 0.04,
-    padding: SCREEN_WIDTH * 0.035,
-    borderRadius: 12,
-  },
-
-  tipTitle: {
-    fontWeight: '700',
-    marginBottom: 6,
-    fontSize: 16,
-  },
-
-  tipSub: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 10,
-  },
-
-  tipRow: {
-    flexDirection: 'row',
-  },
-
-  tipChip: {
-    backgroundColor: '#fff',
-    padding: 10,
-    borderRadius: 10,
-    marginRight: 8,
-  },
-
-  tipChipActive: {
-    backgroundColor: '#27ae60',
-  },
-
-  tipText: {
-    fontSize: 14,
-  },
-
-  tipTextActive: {
+  dateTextSelected: {
     color: '#fff',
-    fontWeight: '600',
   },
-
-  tipInput: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    padding: 10,
-  },
-
-  /* PAYMENT */
-
-  paymentContainer: {
-    marginTop: 15,
-  },
-
-  rowBox1: {
+  slotsGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
-    paddingVertical: 14,
-    paddingHorizontal: 15,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e5e5e5',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  leftRow: {flex: 1, flexDirection: 'row', alignItems: 'center'},
-
-  rowText1: {
-    fontSize: 15,
-    marginLeft: 10,
+  slotBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minWidth: '30%',
+    alignItems: 'center',
+  },
+  slotBtnSelected: {
+    backgroundColor: GREEN,
+    borderColor: GREEN,
+  },
+  slotDisabled: {
+    opacity: 0.5,
+    backgroundColor: '#eee',
+  },
+  slotTime: {
+    fontSize: 12,
+    color: '#000',
     fontWeight: '500',
   },
-
-  optionBox1: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#e5e5e5',
-  },
-
-  optionRow1: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-    borderBottomWidth: 0.5,
-    borderColor: '#eee',
-  },
-
-  optionText1: {
-    fontSize: 15,
-    marginLeft: 10,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-
-  billModalContainer: {
-    backgroundColor: '#fff',
-    padding: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-
-  /* BOTTOM BAR */
-
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    padding: 16,
-    backgroundColor: '#fff',
-  },
-
-  saveLaterBtn: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: GREEN,
-    backgroundColor: LIGHT_GREEN,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 5,
-    paddingVertical: 10,
-  },
-
-  saveLaterText: {
-    color: GREEN,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-
-  placeOrderBtn: {
-    flex: 1.4,
-    backgroundColor: '#0f8f1f',
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-
-  totalContainer: {
-    justifyContent: 'center',
-  },
-
-  totalAmount: {
+  slotTextSelected: {
     color: '#fff',
-    fontSize: 15,
-    fontWeight: '800',
   },
-
-  placeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  slotTextDisabled: {
+    color: '#999',
   },
-
-  placeOrderText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
+  slotNote: {
+    fontSize: 11,
+    color: '#666',
+    marginTop: 15,
+    fontStyle: 'italic',
   },
 });

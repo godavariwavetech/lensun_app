@@ -19,10 +19,12 @@ import {
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { clearCart } from '../redux/CartSlice';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const { handleAddToCart } = useAddToCart();
+  const insets = useSafeAreaInsets();
 
   const { savedCartData, fetchLoading } = useSelector(state => state.cartSave);
 
@@ -185,7 +187,7 @@ const SavedListScreen = ({ navigation }) => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top || 16}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={22} />
         </TouchableOpacity>
@@ -236,7 +238,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#fff',
-    paddingTop: 30,
   },
 
   headerTitle: {

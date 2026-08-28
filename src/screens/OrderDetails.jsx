@@ -17,6 +17,7 @@ import {
 
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {fetchOrderDetails} from '../redux/orderDetailsSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -44,6 +45,7 @@ const BG_SOFT = '#F6F7FB';
 const OrderDetails = ({route}) => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
 
   const UniqueId = route?.params?.Uniqueid;
   const orderId = route?.params?.orderId;
@@ -157,7 +159,7 @@ const OrderDetails = ({route}) => {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
 
-        <View style={styles.header}>
+        <View style={[styles.header, {paddingTop: insets.top || hp(6)}]}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
@@ -617,7 +619,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: wp(5),
-    paddingTop: hp(6),
     paddingBottom: hp(2),
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,

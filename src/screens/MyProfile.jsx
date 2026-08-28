@@ -14,13 +14,19 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {
   updateProfile,
   clearProfileStatus,
   getProfile,
 } from '../redux/profileSlice';
-import {updateCustomer, customerLogin} from '../redux/reducers/auth';
+import {updateCustomer, customerLogin, actionLogout} from '../redux/reducers/auth';
+import {clearCart} from '../redux/CartSlice';
+import {resetSavedCart} from '../redux/cartSaveSlice';
+import {clearProfile} from '../redux/profileSlice';
+import {clearAddressState} from '../redux/addressSlice';
+import {CommonActions} from '@react-navigation/native';
 import {Calendar} from 'react-native-calendars';
 import Modal from 'react-native-modal';
 import ImagePreviewModal from '../components/ImagePreviewModal';
@@ -61,6 +67,7 @@ const InputField = ({
 const ProfileScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
 
   const {user, loading, success, error} = useSelector(state => state.profile);
   const customer = useSelector(state => state.Auth?.customer);
@@ -184,6 +191,28 @@ const ProfileScreen = () => {
     return true;
   };
 
+  /* ================= LOGOUT ================= */
+
+  const handleLogout = () => {
+    Alert.alert('Logout', 'Are you sure you want to logout?', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Logout',
+        style: 'destructive',
+        onPress: () => {
+          dispatch(clearCart());
+          dispatch(resetSavedCart());
+          dispatch(clearProfile());
+          dispatch(clearAddressState());
+          dispatch(actionLogout());
+          navigation.dispatch(
+            CommonActions.reset({index: 0, routes: [{name: 'Login'}]}),
+          );
+        },
+      },
+    ]);
+  };
+
   /* ================= UPDATE ================= */
 
   const handleUpdate = async () => {
@@ -218,7 +247,7 @@ const ProfileScreen = () => {
             contentContainerStyle={{paddingBottom: 120}}>
             {/* HEADER */}
 
-            <View style={styles.header}>
+            <View style={[styles.header, {paddingTop: Math.max(insets.top, 16)}]}>
               <TouchableOpacity onPress={() => navigation.goBack()}>
                 <Ionicons name="arrow-back" size={24} />
               </TouchableOpacity>
@@ -365,6 +394,13 @@ const ProfileScreen = () => {
             )}
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={20} color="#E53935" />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+
           <ImagePreviewModal
             visible={imageModalVisible}
             imageUri={imageUri}
@@ -384,7 +420,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    paddingTop: 25,
   },
   headerTitle: {
     fontSize: 18,
@@ -455,6 +490,24 @@ const styles = StyleSheet.create({
   },
   updateText: {
     color: '#fff',
+    fontWeight: '600',
+    marginLeft: 8,
+    fontSize: 16,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFEBEE',
+    marginHorizontal: 20,
+    marginBottom: 20,
+    paddingVertical: 16,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: '#E53935',
+  },
+  logoutText: {
+    color: '#E53935',
     fontWeight: '600',
     marginLeft: 8,
     fontSize: 16,

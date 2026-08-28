@@ -20,9 +20,10 @@ import {useDispatch, useSelector} from 'react-redux';
 import {requestLoginOtp} from '../redux/reducers/auth';
 import ScreenLoader from '../components/ScreenLoader';
 
-const LoginScreen = () => {
+const LoginScreen = ({route}) => {
   const [mobileNumber, setMobileNumber] = useState('');
   const [error, setError] = useState('');
+  const redirectTo = route?.params?.redirectTo || 'HomeScreen';
 
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -55,6 +56,7 @@ const LoginScreen = () => {
       navigation.navigate('Otp', {
         mobile: mobileNumber,
         otpValue: response.payload.loginotp,
+        redirectTo,
       });
     }
   };
@@ -148,6 +150,12 @@ const LoginScreen = () => {
                   <Text style={styles.link}>Terms of Services</Text> &{' '}
                   <Text style={styles.link}>Privacy Policy</Text>
                 </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.guestBtn}
+                onPress={() => navigation.navigate('HomeScreen')}>
+                <Text style={styles.guestText}>Continue as Guest</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -275,6 +283,14 @@ const styles = StyleSheet.create({
   link: {
     textDecorationLine: 'underline',
     color: '#000',
+  },
+  guestBtn: {
+    marginTop: 16,
+  },
+  guestText: {
+    fontSize: 15,
+    color: '#555',
+    textDecorationLine: 'underline',
   },
   errorText: {
   color: 'red',

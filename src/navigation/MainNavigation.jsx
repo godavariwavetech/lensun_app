@@ -1,4 +1,4 @@
-import {View} from 'react-native';
+import {View, Platform} from 'react-native';
 import React from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
@@ -36,7 +36,10 @@ const MainNavigation = () => {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={{flex: 1, paddingBottom: insets.bottom}}>
+    <View style={{
+      flex: 1, 
+      backgroundColor: '#FFFFFF'
+    }}>
       <NavigationContainer>
         <Stack.Navigator
           initialRouteName="Splash"

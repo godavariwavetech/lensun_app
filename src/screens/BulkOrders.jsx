@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {
@@ -37,15 +38,12 @@ const LIGHT_GRAY = '#F3F4F6';
 
 const BulkOrders = () => {
   const [selectedCategory, setSelectedCategory] = useState(0);
+  const insets = useSafeAreaInsets();
 
   const BulkProducts = useSelector(state => state?.bulk);
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
-  console.log(
-    wishlistItems,
-    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>favourites',
-  );
   const navigation = useNavigation();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,15 +104,10 @@ const BulkOrders = () => {
   ========================== */
 
   const renderItem = ({item}) => {
-    console.log(
-      item,
-      '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Bulkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
-    );
-
     const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
     const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
-    console.log(isWishlisted, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist');
+    
     return (
       <View style={styles.card}>
         <TouchableOpacity>
@@ -149,23 +142,6 @@ const BulkOrders = () => {
                 color="#fa0c0c"
               />
             </TouchableOpacity>
-
-            {/* <TouchableOpacity
-              onPress={e => {
-                e.stopPropagation();
-                handleAddToCart({
-                  ...item,
-                  id: item.id,
-                  name: item.item_name,
-                  image: item.item_image,
-                  price: item.selling_price,
-                  selling_price: item.selling_price,
-                  actual_price: item.actual_price,
-                });
-              }}
-              style={styles.addButton}>
-              <Text style={styles.addText}>ADD</Text>
-            </TouchableOpacity> */}
 
             {isInCart?.length === 0 ? (
               <TouchableOpacity
@@ -206,21 +182,6 @@ const BulkOrders = () => {
                     );
                   }
                 }}
-
-                //                   onPress={e => {
-                //                         if (
-                //   cartItems.length === 0 ||
-                //   cartItems[0].prebookingstatus === item?.prebookingstatus
-                // ){}
-                //                     e.stopPropagation();
-                //                     handleAddToCart({
-                //                       ...item,
-                //                       id: item.id,
-                //                       name: item.item_name,
-                //                       image: item.item_image,
-                //                       price: item.selling_price,
-                //                     });
-                //                   }}
               >
                 <Text style={styles.plusText}>ADD</Text>
               </TouchableOpacity>
@@ -245,8 +206,6 @@ const BulkOrders = () => {
         </TouchableOpacity>
 
         <View style={styles.weightRow}>
-          {/* <View style={styles.vegIndicator} /> */}
-
           <View style={styles.weightRow}>
             <Image
               source={
@@ -257,8 +216,6 @@ const BulkOrders = () => {
               style={styles.weightDot}
             />
             <Text style={styles.weight}>{item?.quantity}</Text>
-
-            {/* <Text style={styles.weightText}>{item.quantity}</Text> */}
           </View>
         </View>
 
@@ -287,7 +244,7 @@ const BulkOrders = () => {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* Header */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, {paddingTop: insets.top || 10}]}>
         <View style={styles.headerTop}>
           <Text style={styles.title}>Bulk Orders</Text>
 
@@ -366,7 +323,6 @@ const styles = StyleSheet.create({
   headerContainer: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    paddingTop: 40,
   },
 
   headerTop: {
@@ -497,7 +453,7 @@ const styles = StyleSheet.create({
 
   addText: {color: '#000', fontWeight: '600'},
 
-  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8, gap: 10},
+  weightRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10},
 
   weightDot: {
     width: 18,
@@ -550,45 +506,35 @@ const styles = StyleSheet.create({
   qtyBox: {
     backgroundColor: GREEN,
     borderRadius: 12,
-    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
+    width: SCREEN_WIDTH * 0.23,
     height: 30,
-    minWidth: 90, // Layout fix: Minimum width
-    paddingHorizontal: 4, // Layout fix: Add padding
+    minWidth: 90,
+    paddingHorizontal: 4,
     position: 'absolute',
     bottom: 0,
     right: 0,
-    // top: -25,
-    // left: 150,
   },
 
   qtyBtnTouchable: {
     padding: 4,
-    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    minWidth: SCREEN_WIDTH * 0.08,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1, // Layout fix: Equal distribution
+    flex: 1,
   },
   qtyBtn: {
     color: '#fff',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
     fontWeight: '700',
     lineHeight: 18,
   },
   qty: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
-    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
+    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14),
+    minWidth: SCREEN_WIDTH * 0.06,
     textAlign: 'center',
-  },
-  paginationContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
   },
 });

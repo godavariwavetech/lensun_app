@@ -13,6 +13,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
 
@@ -20,6 +21,7 @@ const Page = () => {
   const screens = useSelector(state => state?.onboarding?.screens || []);
   const LoginDetails = useSelector(state => state?.Auth.customer);
   const onboardingLoading = useSelector(state => state?.onboarding?.loading);
+  const insets = useSafeAreaInsets();
 
   const navigation = useNavigation();
   const dispatch = useDispatch();
@@ -49,14 +51,10 @@ const Page = () => {
         resizeMode="contain"
       >
         {/* HEADER */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) }]}>
           <TouchableOpacity
-            onPress={() =>
-              LoginDetails
-                ? navigation.replace('HomeScreen')
-                : navigation.navigate('Login')
-            }
-            style={styles.skipBtn}
+            onPress={() => navigation.replace('HomeScreen')}
+            style={[styles.skipBtn, { top: Math.max(insets.top, 20) }]}
           >
             <Text style={styles.skipText}>Skip</Text>
             <View style={styles.skipArrow}>
@@ -108,7 +106,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    marginTop: -22,
   },
 
   bgImage: {

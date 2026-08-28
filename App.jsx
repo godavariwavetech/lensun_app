@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import Toast from 'react-native-toast-message';
 import { View, Text, AppState } from 'react-native';
+import { requestNotificationPermission } from './src/services/NotificationsService';
 
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -42,6 +43,18 @@ const Stack = createNativeStackNavigator();
 
 const App = () => {
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+
+  // Request notification permission as early as possible so the
+  // system prompt appears and FCM token fetching can succeed.
+  // Deferred slightly to avoid racing with store rehydration.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      requestNotificationPermission().catch(err =>
+        console.warn('Notification permission request failed:', err),
+      );
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
 const checkForUpdate = async () => {
     try {
       const res = await VersionCheck.needUpdate();

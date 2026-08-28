@@ -1,30 +1,48 @@
 import notifee, { AndroidImportance, AndroidStyle } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
-import { getApp } from '@react-native-firebase/app';
+import { Platform } from 'react-native';
 
-const app = getApp();
+/**
+ * Request notification permission (required on iOS, harmless on Android).
+ * Returns true if permission is granted.
+ */
+export const requestNotificationPermission = async () => {
+  try {
+    if (Platform.OS === 'ios') {
+      const authStatus = await messaging().requestPermission();
+      const enabled =
+        authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+        authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+      return enabled;
+    }
+    return true;
+  } catch (error) {
+    console.warn('requestNotificationPermission error:', error?.message);
+    return false;
+  }
+};
 
 export const setupNotificationHandlers = (navigation) => {
 
   // Foreground notifications
-  messaging(app).onMessage(async remoteMessage => {
+  messaging().onMessage(async remoteMessage => {
     console.log("Foreground Message:", remoteMessage);
     displayNotification(remoteMessage.notification);
   });
 
   // Background / quit notifications
-  messaging(app).setBackgroundMessageHandler(async remoteMessage => {
+  messaging().setBackgroundMessageHandler(async remoteMessage => {
     console.log("Background Message:", remoteMessage);
     displayNotification(remoteMessage.notification);
   });
 
   // Notification clicked when app is in background
-  messaging(app).onNotificationOpenedApp(remoteMessage => {
+  messaging().onNotificationOpenedApp(remoteMessage => {
     handleNotificationNavigation(remoteMessage.data, navigation);
   });
 
   // Notification clicked when app is killed
-  messaging(app).getInitialNotification().then(remoteMessage => {
+  messaging().getInitialNotification().then(remoteMessage => {
     if (remoteMessage) {
       handleNotificationNavigation(remoteMessage.data, navigation);
     }
@@ -77,22 +95,40 @@ const handleNotificationNavigation = (data, navigation) => {
   }
 };
 
-export const fetchFCMToken = async () => {
-  try {
-    const token = await messaging(app).getToken();
-    return token;
-  } catch (error) {
-    console.error('Error getting FCM token:', error);
-    return null;
+const DUMMY_FCM_TOKEN = 'dummy-fcm-token-placeholder';
+
+export const fetchFCMToken = async (retries = 3, delayMs = 1000) => {
+
+  return "Testtoken"
+  // Ensure notification permission is granted (required on iOS)
+  await requestNotificationPermission();
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const token = await messaging().getToken();
+      return token;
+    } catch (error) {
+      console.warn(`FCM token attempt ${attempt}/${retries} failed:`, error?.message);
+      if (attempt < retries) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
   }
+  console.warn('Firebase unavailable — using dummy FCM token');
+  return DUMMY_FCM_TOKEN;
 };
 
 export const getFCMToken = async () => {
+  let token;
+  try {
+    token = await messaging().getToken();
+    console.log("FCM TOKEN:", token);
+  } catch (error) {
+    console.warn('getFCMToken failed — using dummy token:', error?.message);
+    token = DUMMY_FCM_TOKEN;
+  }
 
-  const token = await messaging(app).getToken();
-  console.log("FCM TOKEN:", token);
-
-  messaging(app).onMessage(async (remoteMessage) => {
+  messaging().onMessage(async (remoteMessage) => {
 
     await notifee.createChannel({
       id: 'default1',

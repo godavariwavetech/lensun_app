@@ -13,9 +13,11 @@ import {requestLoginOtp, customerLogin} from '../redux/reducers/auth';
 import {CommonActions} from '@react-navigation/native';
 import ScreenLoader from '../components/ScreenLoader';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Otp = ({navigation, route}) => {
   const mobile = route?.params?.mobile;
+  const redirectTo = route?.params?.redirectTo || 'HomeScreen';
   const [otpValue, setOtpValue] = useState(String(route?.params?.otpValue));
   console.log(otpValue,">>>>>>>>>>value")
 
@@ -23,6 +25,7 @@ const Otp = ({navigation, route}) => {
   console.log(otp,'???????????????????????')
 
   const [timer, setTimer] = useState(30);
+  const insets = useSafeAreaInsets();
 
   const inputs = useRef([]);
 
@@ -53,7 +56,7 @@ const Otp = ({navigation, route}) => {
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{name: 'HomeScreen'}],
+            routes: [{name: redirectTo}],
           }),
         );
       } else {
@@ -107,7 +110,7 @@ const Otp = ({navigation, route}) => {
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, { marginTop: Math.max(insets.top, 20) }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={24} />
         </TouchableOpacity>

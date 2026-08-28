@@ -16,17 +16,21 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useSelector, useDispatch} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {actionLogout} from '../redux/reducers/auth';
-import {getProfile} from '../redux/profileSlice';
+import {getProfile, clearProfile} from '../redux/profileSlice';
+import {clearCart} from '../redux/CartSlice';
+import {resetSavedCart} from '../redux/cartSaveSlice';
+import {clearAddressState} from '../redux/addressSlice';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import { deleteAccount } from '../redux/deleteAccountSlice';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const GREEN = '#138A36';
 
 const Profile = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const [settingsVisible, setSettingsVisible] = useState(false);
 
   /* ===================== REDUX STATE ===================== */
@@ -58,11 +62,13 @@ const Profile = () => {
   //   console.log(getProfile,">>>>>>>>>>>>>>>>>>>>>>>>>>pppppppprrrrrrrrr")
 
   /* ===================== LOGOUT ===================== */
-  const handleLogout = async () => {
+  const handleLogout = () => {
     setSettingsVisible(false);
-    await AsyncStorage.clear();
+    dispatch(clearCart());
+    dispatch(resetSavedCart());
+    dispatch(clearProfile());
+    dispatch(clearAddressState());
     dispatch(actionLogout());
-
     navigation.dispatch(
       CommonActions.reset({
         index: 0,
@@ -72,8 +78,9 @@ const Profile = () => {
   };
 
   useEffect(() => {
-    console.log(customer,"customer>>>>>>>>>>>>>>>>>")
-    dispatch(getProfile({customer_id:customerId}));
+    if (customerId) {
+      dispatch(getProfile({customer_id: customerId}));
+    }
   }, [customerId, dispatch]);
 
   /* ===================== DELETE ACCOUNT ===================== */
@@ -102,7 +109,7 @@ const Profile = () => {
            const res= await dispatch(deleteAccount({customer_id:customerId}))
            console.log(res,">>>>>>>>>>>>>.res")
            if (res){
-            navigation.navigate('Login')
+            navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'HomeScreen'}]}));
            }
           }
         },
@@ -121,45 +128,77 @@ const Profile = () => {
     </TouchableOpacity>
   );
 
+  if (!authCustomer) {
+    return (
+      <View style={[styles.container, {alignItems: 'center', justifyContent: 'center'}]}>
+        <Icon name="person-circle-outline" size={80} color={GREEN} />
+        <Text style={{fontSize: 20, fontWeight: '700', color: '#000', marginTop: 16}}>
+          You're not logged in
+        </Text>
+        <Text style={{fontSize: 14, color: '#666', marginTop: 8, textAlign: 'center', paddingHorizontal: 32}}>
+          Login to access your orders, addresses, and more.
+        </Text>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Login')}
+          style={{
+            backgroundColor: GREEN,
+            paddingHorizontal: 40,
+            paddingVertical: 14,
+            borderRadius: 14,
+            marginTop: 24,
+          }}>
+          <Text style={{color: '#fff', fontSize: 16, fontWeight: '700'}}>Login / Sign Up</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <>
       <ScrollView style={styles.container} showsVerticalScrobbuillIndicator={false}>
         {/* <StatusBar barStyle="light-content" backgroundColor="#0E8F2D" /> */}
 
         {/* ===================== HEADER ===================== */}
-        <LinearGradient
-          colors={['#A7DFB0', '#61C570', '#00A218']}
-          start={{x: 0, y: 0}}
-          end={{x: 0, y: 1}}
-          style={styles.header}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}>
-            <Icon name="arrow-back" size={22} color="#fff" />
-          </TouchableOpacity>
+        {/* Outer view fills behind the status bar with the gradient's top color */}
+        <View style={[styles.headerWrapper, {paddingTop: insets.top}]}>
+          <LinearGradient
+            colors={['#A7DFB0', '#61C570', '#00A218']}
+            start={{x: 0, y: 0}}
+            end={{x: 0, y: 1}}
+            style={{    borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,}}
+            >
+              <View style={styles.header}>
 
-          <View style={styles.headerContent}>
-            <View style={{flex: 1}}>
-              <Text style={styles.name}>{customerName}</Text>
-              <Text style={styles.subText}>{displayText}</Text>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}>
+              <Icon name="arrow-back" size={22} color="#fff" />
+            </TouchableOpacity>
+
+            <View style={styles.headerContent}>
+              <View style={{flex: 1}}>
+                <Text style={styles.name}>{customerName}</Text>
+                <Text style={styles.subText}>{displayText}</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.avatarWrapper}
+                activeOpacity={0.8}
+                onPress={() => setImageModalVisible(true)}>
+                <Image
+                  source={
+                    profileImage
+                    ? {uri: profileImage}
+                    : require('../assets/avatar.png')
+                  }
+                  style={styles.avatar}
+                  />
+              </TouchableOpacity>
             </View>
-
-           <TouchableOpacity
-  style={styles.avatarWrapper}
-  activeOpacity={0.8}
-  onPress={() => setImageModalVisible(true)}
->
-  <Image
-    source={
-      profileImage
-        ? { uri: profileImage }
-        : require('../assets/avatar.png')
-    }
-    style={styles.avatar}
-  />
-</TouchableOpacity>
-          </View>
-        </LinearGradient>
+                  </View>
+          </LinearGradient>
+        </View>
 
         {/* ===================== GENERAL ===================== */}
         <Text style={styles.sectionTitle}>General</Text>
@@ -254,9 +293,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F4F4',
   },
 
+  /* The wrapper fills behind the status bar with the gradient's top color,
+     so there's no gap at the edges. paddingTop is applied here, not on the
+     gradient, so the rounded corners aren't affected. */
+  headerWrapper: {
+    backgroundColor: '#A7DFB0',
+        borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,
+  },
+
   header: {
     paddingHorizontal: 16,
-    paddingTop: 45,
     paddingBottom: 30,
     borderBottomLeftRadius: 25,
     borderBottomRightRadius: 25,

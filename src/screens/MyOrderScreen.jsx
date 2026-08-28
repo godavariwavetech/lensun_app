@@ -8,18 +8,20 @@ import {
   TouchableOpacity,
   Image,
   StatusBar,
-  SafeAreaView,
+  Alert,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchOrderList} from '../redux/orderListSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const GREEN = '#008314';
 
 const MyOrderScreen = () => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
 
   const customerId = useSelector(state => state?.Auth?.customer?.customer_id);
 
@@ -27,9 +29,18 @@ const MyOrderScreen = () => {
   const ordersLoading = useSelector(state => state?.orderList?.loading);
 
   useEffect(() => {
-    if (customerId) {
-      dispatch(fetchOrderList({customer_id: customerId}));
+    if (!customerId) {
+      Alert.alert(
+        'Login Required',
+        "You haven't logged in. Please login to view your order history.",
+        [
+          {text: 'Cancel', style: 'cancel', onPress: () => navigation.goBack()},
+          {text: 'Login', onPress: () => navigation.replace('Login', {redirectTo: 'Myorders'})},
+        ],
+      );
+      return;
     }
+    dispatch(fetchOrderList({customer_id: customerId}));
   }, [customerId]);
 
   const renderItem = ({item}) => (
@@ -100,11 +111,11 @@ const MyOrderScreen = () => {
   );
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: GREEN}}>
+    <View style={{flex: 1, backgroundColor: GREEN}}>
       <StatusBar barStyle="light-content" backgroundColor={GREEN} />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top || 25}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
@@ -128,7 +139,7 @@ const MyOrderScreen = () => {
           />
         )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -138,7 +149,6 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: GREEN,
     paddingHorizontal: 16,
-    paddingTop: 25,
     paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',

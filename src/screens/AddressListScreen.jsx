@@ -31,6 +31,8 @@ const AddressListScreen = () => {
     state => state.address,
   );
 
+  console.log(">>>>>>>>>>.addressList",addressList)
+
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
@@ -53,9 +55,18 @@ const AddressListScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (customerId) {
-        dispatch(getCustomerAddresses(customerId));
+      if (!customerId) {
+        Alert.alert(
+          'Login Required',
+          "You haven't logged in. Please login to manage your addresses.",
+          [
+            {text: 'Cancel', style: 'cancel', onPress: () => navigation.goBack()},
+            {text: 'Login', onPress: () => navigation.navigate('Login', {redirectTo: 'AddressList'})},
+          ],
+        );
+        return;
       }
+      dispatch(getCustomerAddresses(customerId));
     }, [customerId]),
   );
 

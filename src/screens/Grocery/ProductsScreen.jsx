@@ -158,7 +158,7 @@ const ProductsScreen = ({route}) => {
             <ImageBackground
               source={{uri: item.item_image}}
               style={styles.productImage}>
-              {item.prebookingstatus === 1 && (
+              {item.prebookingstatus === 0 && (
                 <Text
                   style={[
                     {
@@ -219,10 +219,11 @@ const ProductsScreen = ({route}) => {
 
                     if (
                       cartItems.length == 0 ||
-                      cartItems[0].prebookingstatus == item.prebookingstatus
+                      cartItems[0].prebookingstatus ==
+                        (item.prebookingstatus == 0 ? 1 : 0)
                     ) {
                       handleAddToCart({
-                        
+
                         id: item?.id,
                         name: item?.item_name,
                         image: item?.item_image,
@@ -235,6 +236,9 @@ const ProductsScreen = ({route}) => {
                         quantity: item?.quantity,
                         variants: item?.variants,
                         ...item,
+                        // Grocery items use prebookingstatus 1 = pre-booking, opposite of
+                        // the Bulk/cart convention (0 = pre-booking) — normalize here.
+                        prebookingstatus: item?.prebookingstatus == 0 ? 1 : 0,
                       });
                     } else {
                       Alert.alert(
@@ -263,6 +267,8 @@ const ProductsScreen = ({route}) => {
                                   quantity: item.quantity,
                                   variants: item.variants,
                                   ...item,
+                                  prebookingstatus:
+                                    item?.prebookingstatus == 0 ? 1 : 0,
                                 },
                                 true,
                               ); // Pass true to indicate cart should be cleared

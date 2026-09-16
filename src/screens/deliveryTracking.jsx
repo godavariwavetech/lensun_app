@@ -18,6 +18,9 @@ const DeliveryTracking = ({route}) => {
 
   const {trackingData, loading} = useSelector(state => state.orderTracking);
 
+
+  console.log(trackingData,">>>>>>>>>>>>>>>>>>trackingData")
+
   /* ================= FETCH TRACKING ================= */
 
   useEffect(() => {
@@ -35,14 +38,20 @@ const DeliveryTracking = ({route}) => {
   /* ================= SAFE LOCATIONS ================= */
 
   const riderLocation = {
-    latitude: Number(trackingData?.delivery_boy_latitude ?? 16.9558),
-    longitude: Number(trackingData?.delivery_boy_longitude ?? 81.7927),
+    latitude: Number(trackingData?.data[0]?.delivery_boy_latitude ?? 16.9558),
+    longitude: Number(trackingData?.data[0]?.delivery_boy_longitude ?? 81.7927),
   };
 
   const customerLocation = {
-    latitude: Number(trackingData?.order_latitude||0 ),
-    longitude: Number(trackingData?.order_longitude||0 ),
+    latitude: Number(trackingData?.data[0]?.order_latitude||0 ),
+    longitude: Number(trackingData?.data[0]?.order_longitude||0 ),
   };
+
+  const hasValidRoute =
+    riderLocation.latitude &&
+    riderLocation.longitude &&
+    customerLocation.latitude &&
+    customerLocation.longitude;
 
   /* ================= AUTO FOLLOW RIDER ================= */
 
@@ -95,15 +104,18 @@ const DeliveryTracking = ({route}) => {
         </Marker>
 
         {/* Google Directions Route */}
-        <MapViewDirections
-          key={`${riderLocation.latitude}-${riderLocation.longitude}`}
-          origin={riderLocation}
-          destination={customerLocation}
-          apikey={GOOGLE_MAPS_APIKEY}
-          strokeWidth={4}
-          strokeColor="#000"
-          optimizeWaypoints
-        />
+        {hasValidRoute && (
+          <MapViewDirections
+            key={`${riderLocation.latitude}-${riderLocation.longitude}`}
+            origin={riderLocation}
+            destination={customerLocation}
+            apikey={GOOGLE_MAPS_APIKEY}
+            strokeWidth={4}
+            strokeColor="red"
+            optimizeWaypoints
+            onError={() => {}}
+          />
+        )}
 
       </MapView>
     </View>

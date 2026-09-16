@@ -603,7 +603,7 @@ const Home = () => {
                                   source={{uri: item.item_image}}
                                   style={styles.trendingImage}
                                 />
-                                {item?.prebookingstatus == 1 && (
+                                {item?.prebookingstatus == 0 && (
                                   <View style={styles.preBooking}>
                                     <Text style={styles.preBookingText}>
                                       Pre Booking

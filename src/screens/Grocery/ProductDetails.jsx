@@ -484,7 +484,7 @@ const ProductDetails = ({route}) => {
                             source={{uri: i.item_image}}
                             style={styles.trendingImage}
                           />
-                          {i?.prebookingstatus == 1 && (
+                          {i?.prebookingstatus == 0 && (
                             <View style={styles.preBooking}>
                               <Text style={styles.preBookingText}>
                                 Pre Booking
@@ -508,7 +508,7 @@ const ProductDetails = ({route}) => {
                                 if (
                                   cartItems.length === 0 ||
                                   cartItems[0].prebookingstatus ===
-                                    i?.prebookingstatus
+                                    (i?.prebookingstatus == 0 ? 1 : 0)
                                 ) {
                                   handleAddToCart({
                                     ...i,
@@ -516,6 +516,9 @@ const ProductDetails = ({route}) => {
                                     name: i.item_name,
                                     image: i.item_image,
                                     price: i.selling_price,
+                                    // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                                    // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                                    prebookingstatus: i?.prebookingstatus == 0 ? 1 : 0,
                                   });
                                 } else {
                                   Alert.alert(
@@ -534,6 +537,8 @@ const ProductDetails = ({route}) => {
                                             name: i.item_name,
                                             image: i.item_image,
                                             price: i.selling_price,
+                                            prebookingstatus:
+                                              i?.prebookingstatus == 0 ? 1 : 0,
                                           });
                                         },
                                       },
@@ -663,7 +668,8 @@ const ProductDetails = ({route}) => {
             onPress={() => {
               if (
                 cartItems.length === 0 ||
-                cartItems[0].prebookingstatus === Details?.prebookingstatus
+                cartItems[0].prebookingstatus ===
+                  (Details?.prebookingstatus == 0 ? 1 : 0)
               ) {
                 handleAddToCart({
                   ...selectedVariant,
@@ -672,7 +678,9 @@ const ProductDetails = ({route}) => {
                   variant_id: selectedVariant.id,
                   item_name: Details.item_name,
                   image: Details.images?.[0],
-                  prebookingstatus: Details.prebookingstatus,
+                  // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                  // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                  prebookingstatus: Details?.prebookingstatus == 0 ? 1 : 0,
                 });
               } else {
                 Alert.alert(
@@ -691,7 +699,8 @@ const ProductDetails = ({route}) => {
                           variant_id: selectedVariant.id,
                           item_name: Details.item_name,
                           image: Details.images?.[0],
-                          prebookingstatus: Details.prebookingstatus,
+                          prebookingstatus:
+                            Details?.prebookingstatus == 0 ? 1 : 0,
                         });
                       },
                     },

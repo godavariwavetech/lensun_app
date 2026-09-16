@@ -582,7 +582,8 @@ const OrderDetails = ({route}) => {
         )}
 
         {/* View Order Button */}
-        {orderData?.order_status === 8 && (
+        {(orderData?.order_status === 8 ||
+          orderData?.order_status_name === 'Ongoing') && (
           <TouchableOpacity
             style={styles.trackButton}
             onPress={() =>

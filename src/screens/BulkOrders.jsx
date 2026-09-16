@@ -121,7 +121,7 @@ const BulkOrders = () => {
           <View style={styles.imageWrapper}>
             <Image source={{uri: item?.item_image}} style={styles.image} />
 
-            {item?.prebookingstatus == 1 && (
+            {item?.prebookingstatus == 0 && (
               <View style={styles.preBooking}>
                 <Text style={styles.preBookingText}>Pre Booking</Text>
               </View>

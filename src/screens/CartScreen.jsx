@@ -283,10 +283,11 @@ const CartScreen = ({route}) => {
   /* ================= ORDER ERROR ================= */
   useEffect(() => {
     if (orderError && !orderLoading) {
+      const rawMessage = orderError?.message || orderError?.error;
       const errorMessage =
-        orderError?.message ||
-        orderError?.error ||
-        'Failed to place order. Please try again.';
+        typeof rawMessage === 'string' && rawMessage.trim() !== ''
+          ? rawMessage
+          : 'Failed to place order. Please try again.';
       Alert.alert('Order Failed', errorMessage, [
         {
           text: 'OK',
@@ -400,7 +401,7 @@ const CartScreen = ({route}) => {
     );
     console.log(totalGstAmount, 'gggggggggst');
 
-    if (cartItems[0]?.prebookingstatus == 1 && !selectedSlot) {
+    if (cartItems[0]?.prebookingstatus == 0 && !selectedSlot) {
       Alert.alert('Select Slot', 'Please select delivery slot');
       return;
     }
@@ -760,7 +761,7 @@ const CartScreen = ({route}) => {
           <Text style={styles.addMoreText}>+ Add more items</Text>
         </TouchableOpacity>
         {/* DELIVERY SLOT TIMINGS */}
-        {cartItems[0]?.prebookingstatus == 1 && (
+        {cartItems[0]?.prebookingstatus == 0 && (
           <View style={styles.slotContainer}>
             <View style={styles.slotHeader}>
               <Ionicons name="time-outline" size={20} color={GREEN} />

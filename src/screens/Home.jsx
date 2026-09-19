@@ -42,10 +42,7 @@ import LocationService from '../utils/LocationService';
 import {getBulkOrders} from '../redux/bulkOrderSlice';
 import {fetchPrebookingItems} from '../redux/prebookingSlice';
 import PrebookingSection from '../components/PrebookingSection';
-import {
-  responsiveHeight,
-  responsiveWidth,
-} from 'react-native-responsive-dimensions';
+import {responsiveHeight} from 'react-native-responsive-dimensions';
 import {AppAlert} from '../components/AppAlert';
 import {isSoldOutProduct} from '../utils/utils';
 import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
@@ -55,6 +52,9 @@ const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 // trendingCard width (130) + marginLeft (5) + marginRight (10)
 const SPECIAL_CARD_WIDTH = 145;
+
+// Height of the top banner artwork, measured from below the status bar.
+const BANNER_MEDIA_HEIGHT = Math.round(SCREEN_HEIGHT * 0.28);
 
 const EMPTY_SECTIONS = [];
 const tagSectionKey = ([sectionTitle]) => sectionTitle;
@@ -104,7 +104,14 @@ const SpecialTagsCard = React.memo(
         activeOpacity={0.9}
         onPress={() => onOpen(item)}
         style={styles.trendingCard}>
-        <View>
+        {/* Everything overlaid on the image is clipped to this wrapper, so a
+            badge or the Add button can no longer spill onto the next card. */}
+        <View style={styles.trendingImageWrap}>
+          <FastImage
+            source={{uri: item.item_image}}
+            style={styles.trendingImage}
+            resizeMode={FastImage.resizeMode.cover}
+          />
           {Number(item.discount_percentage) > 0 && (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>
@@ -113,11 +120,6 @@ const SpecialTagsCard = React.memo(
             </View>
           )}
 
-          <FastImage
-            source={{uri: item.item_image}}
-            style={styles.trendingImage}
-            resizeMode={FastImage.resizeMode.cover}
-          />
           {item?.prebookingstatus == 0 && (
             <View style={styles.preBooking}>
               <Text style={styles.preBookingText}>Pre Booking</Text>
@@ -351,8 +353,6 @@ const Home = () => {
     selectedAddress: reduxSelectedAddress,
   } = useSelector(state => state.address);
 
-  
-
   const categoryId = useSelector(state => state?.category?.selectedCategory);
   // console.log(
   //   reduxSelectedAddress,
@@ -512,7 +512,7 @@ const Home = () => {
     try {
       const currentLocation = await LocationService.getLocation();
       // console.log()
-     const resp = await dispatch(
+      const resp = await dispatch(
         fetchWarehouseDetails({
           latitude: currentLocation?.coords?.latitude,
           longitude: currentLocation?.coords?.longitude,
@@ -533,7 +533,8 @@ const Home = () => {
         playerId,
         userType,
         // User-picked address wins over the GPS-detected warehouse, matching CartScreen's precedence
-        locationId: selectedAddress?.location_id || locationId?.[0]?.location_id,
+        locationId:
+          selectedAddress?.location_id || locationId?.[0]?.location_id,
       }),
     );
   };
@@ -685,6 +686,14 @@ const Home = () => {
   // the whole subtree on EVERY Home render, including every add-to-cart, even
   // though none of it reads cart state. Memoised against only what it actually
   // uses, so cart updates now re-render just the product rows.
+  const topBanner = useMemo(
+    () =>
+      bannerss?.find(
+        item => item?.banner_type == 1 && item?.category_id == selectedCategory,
+      ),
+    [bannerss, selectedCategory],
+  );
+
   const listHeader = useMemo(
     () => (
       <>
@@ -692,16 +701,46 @@ const Home = () => {
         {categoriesLoading ? (
           <SkeletonLoader type="homeBanner" />
         ) : (
-          <View style={[styles.banner, {paddingTop: insets.top}]}>
-            <View style={styles.bannerContent}>
-              <View style={styles.deliverContainer}>
+          <View style={styles.banner}>
+            {/* The artwork runs edge to edge, behind the translucent status
+                bar; only the header row is inset, so the delivery address and
+                the bell sit just below the status bar instead of under it. */}
+            <View
+              style={[
+                styles.bannerMedia,
+                {height: insets.top + BANNER_MEDIA_HEIGHT},
+              ]}>
+              {topBanner ? (
                 <TouchableOpacity
+                  activeOpacity={0.9}
+                  style={StyleSheet.absoluteFill}
+                  onPress={() => {
+                    if (topBanner?.product_assign == 1) {
+                      navigation.navigate('products', {
+                        item_id: topBanner?.item_id,
+                        category_id: topBanner?.category_id,
+                        ...topBanner,
+                      });
+                    }
+                  }}>
+                  <FastImage
+                    source={{uri: topBanner?.banner_image}}
+                    resizeMode="cover"
+                    style={StyleSheet.absoluteFill}
+                  />
+                </TouchableOpacity>
+              ) : null}
+
+              <View style={[styles.headerRow, {paddingTop: insets.top + 12}]}>
+                <TouchableOpacity
+                  style={styles.deliverContainer}
+                  activeOpacity={0.8}
                   onPress={() => navigation.navigate('AddressList')}>
-                  <Text style={styles.deliverText}>
+                  <Text numberOfLines={1} style={styles.deliverText}>
                     {deliveryLabel.isCurrentLocation
                       ? 'Deliver near'
                       : 'Deliver to'}{' '}
-                    <Text numberOfLines={1} style={styles.deliverName}>
+                    <Text style={styles.deliverName}>
                       {deliveryLabel.title}
                     </Text>{' '}
                     ▼
@@ -710,89 +749,55 @@ const Home = () => {
                     {deliveryLabel.subtitle}
                   </Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.notificationBtn}
+                  activeOpacity={0.8}
+                  hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+                  onPress={() => navigation.navigate('Notifications')}>
+                  <Icon name="notifications-outline" size={22} color="#000" />
+                </TouchableOpacity>
               </View>
+            </View>
 
-              <TouchableOpacity
-                style={styles.notificationBtn}
-                activeOpacity={0.8}
-                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
-                onPress={() => navigation.navigate('Notifications')}>
-                <Icon name="notifications-outline" size={22} color="#000" />
-              </TouchableOpacity>
-
-              <View style={styles.bannerImageContainer}>
-                {bannerss
-                  ?.filter(
-                    item =>
-                      item?.banner_type == 1 &&
-                      item?.category_id == selectedCategory,
-                  )
-                  ?.map((item, index) => (
-                    <TouchableOpacity
-                      key={item?.id || index}
-                      onPress={() => {
-                        if (item?.product_assign == 1) {
-                          navigation.navigate('products', {
-                            item_id: item?.item_id,
-                            category_id: item?.category_id,
-                            ...item,
-                          });
-                        }
-                      }}>
-                      <FastImage
-                        source={{uri: item?.banner_image}}
-                        resizeMode="cover"
-                        style={{
-                          width: '103%',
-                          height: 300,
-                          borderRadius: 12,
-                          marginTop: -50,
-                          // marginLeft: -2,
-                        }}
-                      />
-                    </TouchableOpacity>
-                  ))}
-              </View>
-
-              {/* Floating category switcher, overlapping the banner's bottom edge */}
-              <View style={styles.categoryBar}>
-                {MainCategories?.map(category => {
-                  const isSelected = selectedCategory === category?.id;
-                  const count = MainCategories.length;
-                  // exact share of the card's inner width (margins 12*2, padding 6*2, gaps 6)
-                  const buttonWidth = Math.floor(
-                    (SCREEN_WIDTH - 24 - 12 - 6 * (count - 1)) / count,
-                  );
-                  return (
-                    <TouchableOpacity
-                      key={category.id}
-                      onPress={() => {
-                        setSelectedCategory(category?.id);
-                        dispatch(fetchSubCategories(category?.id));
-                      }}
-                      activeOpacity={0.8}
+            {/* Floating category switcher, overlapping the banner's bottom edge */}
+            <View style={styles.categoryBar}>
+              {MainCategories?.map(category => {
+                const isSelected = selectedCategory === category?.id;
+                const count = MainCategories.length;
+                // exact share of the card's inner width (margins 12*2, padding 6*2, gaps 6)
+                const buttonWidth = Math.floor(
+                  (SCREEN_WIDTH - 24 - 12 - 6 * (count - 1)) / count,
+                );
+                return (
+                  <TouchableOpacity
+                    key={category.id}
+                    onPress={() => {
+                      setSelectedCategory(category?.id);
+                      dispatch(fetchSubCategories(category?.id));
+                    }}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.categoryButton,
+                      {width: buttonWidth},
+                      isSelected && styles.categoryButtonActive,
+                    ]}>
+                    <OptimizedImage
+                      uri={category?.category_image}
+                      resizeMode="contain"
+                      style={styles.categoryIcon}
+                    />
+                    <Text
+                      numberOfLines={2}
                       style={[
-                        styles.categoryButton,
-                        {width: buttonWidth},
-                        isSelected && styles.categoryButtonActive,
+                        styles.categoryLabel,
+                        isSelected && styles.categoryLabelSelected,
                       ]}>
-                      <OptimizedImage
-                        uri={category?.category_image}
-                        resizeMode="contain"
-                        style={styles.categoryIcon}
-                      />
-                      <Text
-                        numberOfLines={2}
-                        style={[
-                          styles.categoryLabel,
-                          isSelected && styles.categoryLabelSelected,
-                        ]}>
-                        {category?.category_name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                      {category?.category_name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         )}
@@ -909,7 +914,7 @@ const Home = () => {
       subCategoriesLoading,
       selectedCategory,
       horizontalBanners,
-      bannerss,
+      topBanner,
       tagsReady,
       openBanner,
       insets.top,
@@ -920,7 +925,11 @@ const Home = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar backgroundColor={'transparent'} translucent />
+      <StatusBar
+        backgroundColor={'transparent'}
+        translucent
+        barStyle="dark-content"
+      />
       {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
       {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
       {/* A vertical FlatList instead of a ScrollView: the 30+ special-tag rows
@@ -971,30 +980,27 @@ const styles = StyleSheet.create({
   container: {flex: 1},
 
   banner: {
+    width: SCREEN_WIDTH,
+  },
+  // Holds the artwork; sized to cover the status bar as well, so the banner
+  // reaches the top of the screen with no white strip above it.
+  bannerMedia: {
+    width: SCREEN_WIDTH,
+    backgroundColor: LIGHT_GREEN,
+    overflow: 'hidden',
+  },
+  headerRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    width: SCREEN_WIDTH, // Full width
-    overflow: 'hidden', // Prevent overflow from negative margins
-  },
-  bannerContent: {
-    width: '100%',
-  },
-  bannerImageContainer: {
-    width: '100%',
-    overflow: 'visible', // Allow image to extend
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
   deliverContainer: {
-    position: 'relative',
-    top: SCREEN_HEIGHT * 0.03, // Responsive top position
-    zIndex: 1,
-    left: SCREEN_WIDTH * 0.03,
-    // padding: SCREEN_WIDTH * 0.05, // Responsive padding
+    flex: 1,
+    paddingRight: 12,
   },
   notificationBtn: {
-    position: 'absolute',
-    top: SCREEN_HEIGHT * 0.03, // lines up with the "Deliver to" block
-    right: 14,
-    zIndex: 2,
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -1017,7 +1023,7 @@ const styles = StyleSheet.create({
   address: {
     color: '#141212',
     fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
-    width: responsiveWidth(40),
+    marginTop: 2,
   },
 
   tabs: {
@@ -1215,22 +1221,29 @@ const styles = StyleSheet.create({
     color: '#FF5900',
     fontWeight: '700',
   },
+  // 130 + marginLeft 5 + marginRight 10 = SPECIAL_CARD_WIDTH, which
+  // getItemLayout relies on.
   trendingCard: {
-    width: 130, // fixed: must match SPECIAL_CARD_WIDTH used by getItemLayout
-    padding: 12,
+    width: 130,
     marginRight: 10,
     marginLeft: 5,
   },
 
+  // Square image area that clips its overlays (discount, pre-booking, Add).
+  trendingImageWrap: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 16,
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
+
   discountBadge: {
     position: 'absolute',
-    top: -12,
-    left: -10,
+    top: 0,
+    left: 0,
     backgroundColor: '#16A34A',
-    // paddingHorizontal: 10,
-    // paddingVertical: 4,
-    // borderRadius: 10,
-    borderTopLeftRadius: 8,
+    borderTopLeftRadius: 16,
     borderBottomRightRadius: 8,
     zIndex: 2,
   },
@@ -1243,15 +1256,8 @@ const styles = StyleSheet.create({
   },
 
   trendingImage: {
-    width: SCREEN_WIDTH * 0.25, // Responsive width
-    height: SCREEN_WIDTH * 0.35, // Responsive height based on card width
-    borderRadius: 24,
-    marginTop: -13,
-    marginLeft: -9,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    resizeMode: 'cover', // Ensure proper image scaling
-    aspectRatio: 0.98, // Maintain aspect ratio
+    width: '100%',
+    height: '100%',
   },
 
   ratingBadge: {
@@ -1317,15 +1323,14 @@ const styles = StyleSheet.create({
 
   plusBtn: {
     position: 'absolute',
-    // top: 92,
-    bottom: 0,
-    right: -20,
+    bottom: 6,
+    right: 6,
+    zIndex: 2,
     borderWidth: 1.5,
     borderColor: '#22C55E',
     borderRadius: 10,
-    // paddingHorizontal: 16,
-    // paddingVertical: 6,
-    padding: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     backgroundColor: '#fff',
   },
   plusText: {color: '#000', fontWeight: '700'},
@@ -1355,16 +1360,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#B91C1C',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderTopRightRadius: 8,
+    borderTopRightRadius: 16,
     borderBottomLeftRadius: 8,
-    right: -20,
-    top: -12,
+    right: 0,
+    top: 0,
+    zIndex: 2,
   },
 
   preBookingText: {color: '#fff', fontSize: 12},
 
   trendingName: {
     fontSize: 13,
+    paddingRight: 4,
     fontWeight: '600',
     marginVertical: 6,
   },
@@ -1383,20 +1390,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
     alignItems: 'center',
     justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.13, // Layout fix: Responsive width
-    height: 25,
-    minWidth: 80, // Layout fix: Minimum width
-    paddingHorizontal: 4, // Layout fix: Add padding
+    height: 26,
+    minWidth: 76,
+    paddingHorizontal: 4,
     position: 'absolute',
-    bottom: 0,
-    right: -20,
-    // top: -25,
-    // left: 150,
+    bottom: 6,
+    right: 6,
+    zIndex: 2,
   },
 
   qtyBtnTouchable: {
-    padding: 4,
-    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    paddingVertical: 4,
+    minWidth: 22,
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1, // Layout fix: Equal distribution
@@ -1411,8 +1416,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    // marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
-    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
+    minWidth: 20,
     textAlign: 'center',
   },
   paginationContainer: {

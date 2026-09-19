@@ -679,7 +679,7 @@ const CartScreen = ({route}) => {
       const options = {
         description: 'LenSun',
         image:
-          'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
+          '',
         currency: res?.payload?.paymentinfo?.orderId?.currency || 'INR',
         key: res?.payload?.paymentinfo?.payment_key_id,
         amount: res?.payload?.paymentinfo?.orderId?.amount,

@@ -12,9 +12,11 @@ export const fetchCoupons = createAsyncThunk(
         '/public_app/getcouponlist',
         { location_id,customer_id }
       );
-      console.log(response,location_id,"&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",customer_id)
+
+      console.log('Coupons API Response:', response?.data,location_id,customer_id);
 
       if (response.data?.status === 200) {
+        console.log('Coupons API Response:', response?.data);
         return response.data.data;
       } else {
         return rejectWithValue('Failed to fetch coupons');

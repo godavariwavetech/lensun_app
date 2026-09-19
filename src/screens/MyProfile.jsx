@@ -8,12 +8,12 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
   RefreshControl,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {
   updateProfile,
@@ -30,6 +30,7 @@ import {
   TouchableWithoutFeedback,
   Platform,
 } from 'react-native';
+import {AppAlert} from '../components/AppAlert';
 
 const GREEN = '#58A773';
 
@@ -60,6 +61,7 @@ const InputField = ({
 
 const ProfileScreen = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const {user, loading, success, error} = useSelector(state => state.profile);
@@ -126,7 +128,12 @@ const ProfileScreen = () => {
         }),
       );
 
-      Alert.alert('Success', 'Profile updated successfully');
+      AppAlert.alert(
+        'Profile Updated',
+        'Your profile details have been saved.',
+        undefined,
+        {type: 'success'},
+      );
       dispatch(clearProfileStatus());
 
       if (authMobile && locationId) {
@@ -139,7 +146,14 @@ const ProfileScreen = () => {
 
   useEffect(() => {
     if (error) {
-      Alert.alert('Error', error);
+      AppAlert.alert(
+        "Couldn't Update Profile",
+        typeof error === 'string' && error
+          ? error
+          : 'Something went wrong while saving your profile. Please try again.',
+        undefined,
+        {type: 'error'},
+      );
       dispatch(clearProfileStatus());
     }
   }, [error]);
@@ -172,12 +186,22 @@ const ProfileScreen = () => {
 
   const validateForm = () => {
     if (!name.trim()) {
-      Alert.alert('Please enter your name');
+      AppAlert.alert(
+        'Name Required',
+        'Please enter your name.',
+        undefined,
+        {type: 'warning'},
+      );
       return false;
     }
 
     if (!mobileNumber.trim()) {
-      Alert.alert('Please enter mobile number');
+      AppAlert.alert(
+        'Mobile Number Required',
+        'Please enter your mobile number.',
+        undefined,
+        {type: 'warning'},
+      );
       return false;
     }
 
@@ -218,7 +242,7 @@ const ProfileScreen = () => {
             contentContainerStyle={{paddingBottom: 120}}>
             {/* HEADER */}
 
-            <View style={styles.header}>
+            <View style={[styles.header, {paddingTop: insets.top}]}>
               <TouchableOpacity onPress={() => navigation.goBack()}>
                 <Ionicons name="arrow-back" size={24} />
               </TouchableOpacity>
@@ -384,7 +408,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    paddingTop: 25,
+    paddingTop: 14,
   },
   headerTitle: {
     fontSize: 18,

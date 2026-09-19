@@ -15,12 +15,15 @@ import {
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import { useNavigation } from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 
 const GREEN = '#138A36';
 
 const Wishlist = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const customer = useSelector(state => state.Auth?.customer);
@@ -52,8 +55,8 @@ const Wishlist = () => {
       style={styles.card}
     >
       <View style={styles.imageWrapper}>
-        <Image
-          source={{ uri: item.item_image }}
+        <OptimizedImage
+          uri={item.item_image}
           style={styles.image}
         />
 
@@ -138,7 +141,7 @@ const Wishlist = () => {
       />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
         >
@@ -201,6 +204,10 @@ const Wishlist = () => {
             paddingBottom: 20,
           }}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
         />
       )}
     </View>
@@ -226,7 +233,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderColor: '#eee',
-    paddingTop:45
   },
 
   headerTitle: {

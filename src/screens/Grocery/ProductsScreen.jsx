@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,17 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
-  Alert,
   RefreshControl,
-  ImageBackground,
   Dimensions,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDispatch, useSelector} from 'react-redux';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {fetchProducts} from '../../redux/productSlice';
+import {fetchSubCategories} from '../../redux/subcategorySlice';
 import SkeletonLoader from '../../components/SkeletonLoader';
-import FastImage from 'react-native-fast-image';
+import OptimizedImage from '../../components/OptimizedImage';
 import FloatingCart from '../../components/FloatingCart';
 import useAddToCart from '../../hooks/useAddToCart';
 import {
@@ -36,6 +36,9 @@ import {
   decrementQuantity,
   incrementQuantity,
 } from '../../redux/CartSlice';
+import {AppAlert} from '../../components/AppAlert';
+import {isSoldOutProduct} from '../../utils/utils';
+import {SoldOutBadge, SoldOutAddButton} from '../../components/SoldOutBadge';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -69,32 +72,41 @@ const ProductsScreen = ({route}) => {
   const [refreshing, setRefreshing] = useState(false);
 
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
-  console.log(customer, '||||||||||||||||||||||');
 
   const PRODUCTS = useSelector(state => state.products.products);
-  console.log(PRODUCTS, '>>>>>>>>>>>>>>>>>>>>>.pppppppp');
   const productsLoading = useSelector(state => state.products.loading);
   const subCategoriesLoading = useSelector(state => state.subCategory.loading);
   const SubCategories = useSelector(state => state.subCategory.subCategories);
   const banners = useSelector(state => state.banner.banners);
   const {items: cartItems} = useSelector(state => state.cart);
 
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
+
   const categoryId = route?.params?.category_id;
   const subCategoryId = route?.params?.subCategory;
 
   const [activeCategory, setActiveCategory] = useState(categoryId);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  console.log(route.params, '<<<<<<<<<<<<<<<<<ROUTE PAEAMS');
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return PRODUCTS;
+    return PRODUCTS.filter(item =>
+      (item?.item_name || '').toLowerCase().includes(query),
+    );
+  }, [PRODUCTS, searchQuery]);
+
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
-  console.log(
-    wishlistItems,
-    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlists',
-  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -110,13 +122,16 @@ const ProductsScreen = ({route}) => {
 
       await dispatch(fetchWishlist({customer_id: customerId}));
     } catch (error) {
-      console.log('Refresh error:', error);
     }
 
     setRefreshing(false);
   };
 
   useEffect(() => {
+    if (categoryId) {
+      dispatch(fetchSubCategories(categoryId));
+    }
+
     dispatch(
       fetchProducts({
         categoryId,
@@ -125,18 +140,17 @@ const ProductsScreen = ({route}) => {
       }),
     );
     if (subCategoryId) setActiveCategory(subCategoryId);
-    dispatch(fetchWishlist({customer_id: customerId}));
-  }, [dispatch]);
+    if (customerId) {
+      dispatch(fetchWishlist({customer_id: customerId}));
+    }
+  }, [categoryId, customerId, dispatch, subCategoryId]);
 
   /* PRODUCT CARD */
   const renderProduct = ({item}) => {
     const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
-    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
-    console.log(
-      wishlistItems,
-      '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>filterItem',
-    );
+    const cartItemForId = cartItemMap.get(item.id);
+    const soldOut = isSoldOutProduct(item);
     return (
       <View style={styles.productCard}>
         <TouchableOpacity
@@ -155,10 +169,11 @@ const ProductsScreen = ({route}) => {
               width: responsiveWidth(32),
               height: responsiveWidth(33),
             }}>
-            <ImageBackground
-              source={{uri: item.item_image}}
-              style={styles.productImage}>
-              {item.prebookingstatus === 1 && (
+            <OptimizedImage
+              uri={item.item_image}
+              style={styles.productImage}
+            />
+              {item.prebookingstatus === 0 && (
                 <Text
                   style={[
                     {
@@ -184,16 +199,13 @@ const ProductsScreen = ({route}) => {
                   {'Pre booking'}
                 </Text>
               )}
+              {soldOut && <SoldOutBadge />}
               <TouchableOpacity
                 onPress={async () => {
                   const WishPayload = {
                     item_id: item?.id,
                     customer_id: customerId,
                   };
-                  console.log(
-                    WishPayload,
-                    '>>>>>>>>>>PPPPPPPPPPaaaaaaaaaaaaYYYYYYYYYYLLLLLLLLLLLLoooooooooaaaaaaaaaaddddddddd',
-                  );
                   await dispatch(
                     isWishlisted
                       ? deleteWishlistItem(WishPayload)
@@ -210,19 +222,20 @@ const ProductsScreen = ({route}) => {
               </TouchableOpacity>
 
               {/* ADD BUTTON */}
-              {isInCart?.length == 0 ? (
+              {soldOut ? (
+                <SoldOutAddButton label="ADD" style={styles.addBtn} />
+              ) : !cartItemForId ? (
                 <TouchableOpacity
                   style={styles.addBtn}
                   onPress={e => {
-                    console.log(item, '>>>>>>>>>>>>>>>>ITEMM');
                     e.stopPropagation();
-
                     if (
                       cartItems.length == 0 ||
-                      cartItems[0].prebookingstatus == item.prebookingstatus
+                      cartItems[0].prebookingstatus ==
+                        (item.prebookingstatus == 0 ? 1 : 0)
                     ) {
                       handleAddToCart({
-                        
+
                         id: item?.id,
                         name: item?.item_name,
                         image: item?.item_image,
@@ -235,18 +248,21 @@ const ProductsScreen = ({route}) => {
                         quantity: item?.quantity,
                         variants: item?.variants,
                         ...item,
+                        // Grocery items use prebookingstatus 1 = pre-booking, opposite of
+                        // the Bulk/cart convention (0 = pre-booking) — normalize here.
+                        prebookingstatus: item?.prebookingstatus == 0 ? 1 : 0,
                       });
                     } else {
-                      Alert.alert(
-                        'Replace Cart Items',
-                        'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                      AppAlert.alert(
+                        'Replace Cart Items?',
+                        'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                         [
                           {
                             text: 'Keep Cart',
                             style: 'cancel',
                           },
                           {
-                            text: 'clear Cart',
+                            text: 'Clear & Add',
                             onPress: () => {
                               dispatch(clearCart());
                               handleAddToCart(
@@ -263,6 +279,8 @@ const ProductsScreen = ({route}) => {
                                   quantity: item.quantity,
                                   variants: item.variants,
                                   ...item,
+                                  prebookingstatus:
+                                    item?.prebookingstatus == 0 ? 1 : 0,
                                 },
                                 true,
                               ); // Pass true to indicate cart should be cleared
@@ -281,7 +299,7 @@ const ProductsScreen = ({route}) => {
                     style={styles.qtyBtnTouchable}>
                     <Text style={styles.qtyBtn}>−</Text>
                   </TouchableOpacity>
-                  <Text style={styles.qty}>{isInCart[0]?.quantity}</Text>
+                  <Text style={styles.qty}>{cartItemForId?.quantity}</Text>
                   <TouchableOpacity
                     onPress={() => dispatch(incrementQuantity(item))}
                     style={styles.qtyBtnTouchable}>
@@ -289,7 +307,6 @@ const ProductsScreen = ({route}) => {
                   </TouchableOpacity>
                 </View>
               )}
-            </ImageBackground>
           </View>
 
           {/* WEIGHT */}
@@ -354,9 +371,10 @@ const ProductsScreen = ({route}) => {
           setActiveCategory(item.id);
         }}
         style={[styles.categoryItem, isActive && styles.activeCategory]}>
-        <Image
-          source={{uri: item.sub_category_image}}
+        <OptimizedImage
+          uri={item.sub_category_image}
           style={styles.categoryIcon}
+          resizeMode="contain"
         />
         <Text
           style={[styles.categoryText, isActive && styles.activeCategoryText]}>
@@ -371,7 +389,7 @@ const ProductsScreen = ({route}) => {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* HEADER */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={24} />
         </TouchableOpacity>
@@ -384,6 +402,8 @@ const ProductsScreen = ({route}) => {
         <TextInput
           placeholder="Search groceries..."
           placeholderTextColor="#999"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
           style={styles.searchInput}
         />
       </View>
@@ -409,23 +429,33 @@ const ProductsScreen = ({route}) => {
         <View style={styles.products}>
           {productsLoading ? (
             <SkeletonLoader type="productList" count={6} />
-          ) : PRODUCTS?.length === 0 ? (
+          ) : filteredProducts?.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Icon name="cube-outline" size={60} color="#ccc" />
-              <Text style={styles.emptyText}>No products found</Text>
+              <Text style={styles.emptyText}>
+                {searchQuery.trim()
+                  ? 'No results found'
+                  : 'No products found'}
+              </Text>
               <Text style={styles.emptySubText}>
-                Try selecting a different category
+                {searchQuery.trim()
+                  ? 'Try a different search term'
+                  : 'Try selecting a different category'}
               </Text>
             </View>
           ) : (
             <FlatList
-              data={PRODUCTS}
+              data={filteredProducts}
               renderItem={renderProduct}
               keyExtractor={item => item.id.toString()}
               numColumns={2}
               showsVerticalScrollIndicator={false}
               columnWrapperStyle={styles.row}
               contentContainerStyle={styles.productsList}
+              initialNumToRender={6}
+              maxToRenderPerBatch={8}
+              updateCellsBatchingPeriod={40}
+              windowSize={7}
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -448,7 +478,7 @@ export default ProductsScreen;
 
 /* ================= STYLES (UNCHANGED) ================= */
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#fff', padding: 5, marginTop: 24},
+  container: {flex: 1, backgroundColor: '#fff', padding: 5},
   headerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -464,18 +494,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
-  searchInput: {fontSize: 16},
+  searchInput: {fontSize: 16, color: '#222', paddingVertical: 0},
   content: {flex: 1, flexDirection: 'row'},
-  sidebar: {width: responsiveWidth(22), marginRight: 10},
+  sidebar: {width: responsiveWidth(20), marginRight: 6},
   categoryItem: {
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 6,
     borderRadius: 14,
-    marginBottom: 10,
+    marginBottom: 6,
     backgroundColor: '#F5F5F5',
   },
   activeCategory: {backgroundColor: '#E8F7EC'},
-  categoryIcon: {width: 46, height: 46, marginBottom: 6},
+  categoryIcon: {width: 58, height: 58, marginBottom: 4},
   categoryText: {
     fontSize: 9,
     color: '#555',

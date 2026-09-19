@@ -7,10 +7,10 @@ import {
   Image,
   TouchableOpacity,
   StatusBar,
-  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useDispatch, useSelector } from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   getSavedCart,
   removeCartItem,
@@ -18,10 +18,13 @@ import {
 } from '../redux/cartSaveSlice';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import { clearCart } from '../redux/CartSlice';
+import {AppAlert} from '../components/AppAlert';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const { handleAddToCart } = useAddToCart();
 
   const { savedCartData, fetchLoading } = useSelector(state => state.cartSave);
@@ -106,7 +109,10 @@ const SavedListScreen = ({ navigation }) => {
       </View>
 
       <View style={styles.imageWrapper}>
-        <Image source={{ uri: item.item_image }} style={styles.productImage} />
+        <OptimizedImage
+          uri={item.item_image}
+          style={styles.productImage}
+        />
 
         <TouchableOpacity
           onPress={async () => {
@@ -157,13 +163,13 @@ const SavedListScreen = ({ navigation }) => {
           ) {
             HandleCart(item.items, item.order_id);
           } else {
-            Alert.alert(
-              'Replace Cart Items',
-              'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart?',
+            AppAlert.alert(
+              'Replace Cart Items?',
+              'Pre-booking items and regular items have to be ordered separately. Adding this saved list will remove the items currently in your cart.',
               [
                 { text: 'Keep Cart', style: 'cancel' },
                 {
-                  text: 'Clear Cart',
+                  text: 'Clear & Add',
                   onPress: () => {
                     dispatch(clearCart());
                     HandleCart(item.items, item.order_id);
@@ -185,7 +191,7 @@ const SavedListScreen = ({ navigation }) => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={22} />
         </TouchableOpacity>
@@ -218,6 +224,10 @@ const SavedListScreen = ({ navigation }) => {
           renderItem={renderList}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 20 }}
+          initialNumToRender={5}
+          maxToRenderPerBatch={5}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
         />
       )}
     </View>
@@ -236,7 +246,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     backgroundColor: '#fff',
-    paddingTop: 30,
   },
 
   headerTitle: {

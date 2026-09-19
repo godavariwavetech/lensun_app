@@ -16,6 +16,11 @@ const BottomTabs = () => {
       screenOptions={({route}) => ({
         headerShown: false,
 
+        // Don't build Bulk Orders / Profile / Sub-categories until the user
+        // actually opens them, and stop re-rendering a tab while it's hidden.
+        lazy: true,
+        freezeOnBlur: true,
+
         tabBarActiveTintColor: '#2ECC71',
         tabBarInactiveTintColor: '#9E9E9E',
 

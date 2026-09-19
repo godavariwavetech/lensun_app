@@ -9,19 +9,20 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
-  Alert,
   Dimensions,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import {
   addToWishlist,
   deleteWishlistItem,
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   clearCart,
   decrementQuantity,
@@ -29,6 +30,9 @@ import {
   selectCartItems,
 } from '../redux/CartSlice';
 import FloatingCart from '../components/FloatingCart';
+import {AppAlert} from '../components/AppAlert';
+import {isSoldOutProduct} from '../utils/utils';
+import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -39,13 +43,10 @@ const BulkOrders = () => {
   const [selectedCategory, setSelectedCategory] = useState(0);
 
   const BulkProducts = useSelector(state => state?.bulk);
+  const insets = useSafeAreaInsets();
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
-  console.log(
-    wishlistItems,
-    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>favourites',
-  );
   const navigation = useNavigation();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,6 +55,12 @@ const BulkOrders = () => {
   const {handleAddToCart} = useAddToCart();
 
   const cartItems = useSelector(selectCartItems);
+
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
   /* =========================
      UNIQUE CATEGORIES
   ========================== */
@@ -106,26 +113,23 @@ const BulkOrders = () => {
   ========================== */
 
   const renderItem = ({item}) => {
-    console.log(
-      item,
-      '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>Bulkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
-    );
-
     const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
-    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
-    console.log(isWishlisted, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>wishlist');
+    const cartItemForId = cartItemMap.get(item.id);
+    const soldOut = isSoldOutProduct(item);
     return (
       <View style={styles.card}>
         <TouchableOpacity>
           <View style={styles.imageWrapper}>
-            <Image source={{uri: item?.item_image}} style={styles.image} />
+            <OptimizedImage uri={item?.item_image} style={styles.image} />
 
-            {item?.prebookingstatus == 1 && (
+            {item?.prebookingstatus == 0 && (
               <View style={styles.preBooking}>
                 <Text style={styles.preBookingText}>Pre Booking</Text>
               </View>
             )}
+
+            {soldOut && <SoldOutBadge />}
 
             <TouchableOpacity
               onPress={async () => {
@@ -167,7 +171,9 @@ const BulkOrders = () => {
               <Text style={styles.addText}>ADD</Text>
             </TouchableOpacity> */}
 
-            {isInCart?.length === 0 ? (
+            {soldOut ? (
+              <SoldOutAddButton label="ADD" style={styles.addButton} />
+            ) : !cartItemForId ? (
               <TouchableOpacity
                 style={styles.addButton}
                 onPress={e => {
@@ -184,13 +190,13 @@ const BulkOrders = () => {
                       price: item.selling_price,
                     });
                   } else {
-                    Alert.alert(
-                      'Failed',
-                      'Do you want to clear the cart and add this item?',
+                    AppAlert.alert(
+                      'Replace Cart Items?',
+                      'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                       [
-                        {text: 'Cancel', style: 'cancel'},
+                        {text: 'Keep Cart', style: 'cancel'},
                         {
-                          text: 'Clear Cart',
+                          text: 'Clear & Add',
                           onPress: () => {
                             dispatch(clearCart());
                             handleAddToCart({
@@ -232,7 +238,7 @@ const BulkOrders = () => {
                   <Text style={styles.qtyBtn}>−</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.qty}>{isInCart[0]?.quantity}</Text>
+                <Text style={styles.qty}>{cartItemForId?.quantity}</Text>
 
                 <TouchableOpacity
                   onPress={() => dispatch(incrementQuantity(item))}
@@ -287,7 +293,7 @@ const BulkOrders = () => {
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* Header */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
         <View style={styles.headerTop}>
           <Text style={styles.title}>Bulk Orders</Text>
 
@@ -342,6 +348,10 @@ const BulkOrders = () => {
           numColumns={2}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Icon name="basket-outline" size={60} color="#D1D5DB" />
@@ -366,7 +376,6 @@ const styles = StyleSheet.create({
   headerContainer: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    paddingTop: 40,
   },
 
   headerTop: {

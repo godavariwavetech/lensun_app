@@ -14,7 +14,8 @@
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
-      android:supportsRtl="true">
+      android:supportsRtl="true"
+      android:enableOnBackInvokedCallback="false">
       <meta-data
     android:name="com.google.android.geo.API_KEY"
     android:value="AIzaSyByo-9q_FBV47m-yTQilQ4eQaP-lumarXk"/>

@@ -7,8 +7,6 @@ export const fetchOrderTracking = createAsyncThunk(
   'orderTracking/fetchOrderTracking',
   async (orderId, {rejectWithValue}) => {
     try {
-      console.log("Tracking Order ID:", orderId);
-
       const response = await api.post('/public_app/order_tracking', {
         id: orderId,
       });
@@ -16,8 +14,6 @@ export const fetchOrderTracking = createAsyncThunk(
       return response.data;
 
     } catch (error) {
-      console.log("Order Tracking Error:", error);
-
       return rejectWithValue(
         error.response?.data || {message: 'Order tracking failed'}
       );

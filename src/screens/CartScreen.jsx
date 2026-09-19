@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,13 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  Alert,
   Dimensions,
   Platform,
   Modal,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import OptimizedImage from '../components/OptimizedImage';
 import {Calendar} from 'react-native-calendars';
 import {
   incrementQuantity,
@@ -24,8 +24,10 @@ import {
   selectCartTotalItems,
   selectCartTotalAmount,
   clearCart,
+  isPrebookableCartItem,
 } from '../redux/CartSlice';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import {placeOrder, resetOrderState} from '../redux/orderSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -37,7 +39,10 @@ import {fetchFCMToken} from '../services/NotificationsService';
 import {updatePaymentDetails} from '../redux/updatePaymentSlice';
 import RazorpayCheckout from 'react-native-razorpay';
 import {getProfile} from '../redux/profileSlice';
-import {getChargesInfo} from '../redux/chargesSlice';
+import {getChargesInfo, getChargesData} from '../redux/chargesSlice';
+import {fetchWarehouseDetails} from '../redux/warehouseSlice';
+import {fetchPrebookingItems} from '../redux/prebookingSlice';
+import {AppAlert} from '../components/AppAlert';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -46,59 +51,69 @@ const GREEN = '#16a34a';
 const LIGHT_GREEN = '#e7f6ee';
 const GRAY = '#f6f6f6';
 
+// Values are sent to the API as payment_type, so keep them unchanged
+const PAYMENT_OPTIONS = [
+  {
+    value: 'Cash on Delivery',
+    icon: 'cash-outline',
+    subtitle: 'Pay when your order is delivered',
+  },
+  {
+    value: 'Online Payment',
+    icon: 'card-outline',
+    subtitle: 'Pay securely now with UPI, card or net banking',
+  },
+];
+
 const CartScreen = ({route}) => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
-  console.log(selectCoupon, '*************************ccccccccccccccccccccccc');
   /* ================= charges ================= */
-  const {chargesInfo, loading} = useSelector(state => state.charges);
-  console.log(
-    chargesInfo?.data[0]?.min_order_val_handling,
-    '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>charges',
-  );
+  const {chargesInfo, chargesData, loading} = useSelector(state => state.charges);
 
-  const getNextSevenDays = () => {
-    const today = new Date();
-    let days = [];
-
-    for (let i = 1; i <= 7; i++) {
-      const nextDate = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate() + i,
-      );
-      days.push(nextDate);
-    }
-
-    return days;
+  // active_status: 0 = enabled (charge applies), 1 = disabled (FREE) — matches website/backend
+  // chargesData is the full { status, data: [...] } response body, same shape as chargesInfo
+  const chargesToggle = chargesData?.data?.[0] || {};
+  const chargesInfoRow = chargesInfo?.data?.[0] || {};
+  const getChargeValue = key => {
+    const v = chargesToggle?.[key];
+    return v != null ? v : chargesInfoRow?.[key];
   };
-  const nextSevenDays = getNextSevenDays();
+  const isChargeActive = status => status == null || Number(status) === 0;
+  const deliveryChargeActive = isChargeActive(chargesToggle?.delivery_charges_active_status);
+  const platformFeeActive = isChargeActive(chargesToggle?.platform_fee_active_status);
+  const perKmChargeActive = isChargeActive(chargesToggle?.per_km_charge_active_status);
+
+  const nextSevenDays = useMemo(() => {
+    const today = new Date();
+    const days = [];
+    for (let i = 1; i <= 7; i++) {
+      days.push(
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() + i),
+      );
+    }
+    return days;
+  }, []);
 
   /* ================= CART ================= */
   const cartItems = useSelector(selectCartItems);
   const totalItems = useSelector(selectCartTotalItems);
-  const TotalActual = useSelector(selectCartTotalAmount);
-
-  console.log(totalItems, '-------------------------------');
   const totalAmount = useSelector(selectCartTotalAmount);
 
-  console.log('CartItems:>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', cartItems);
-  console.log('totalAmount:>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', totalAmount);
-  const SavingAmount = cartItems.reduce(
-    (total, item) =>
-      parseInt(item.discount_amount) * parseInt(item.quantity) + total,
-    0,
+  const SavingAmount = useMemo(
+    () =>
+      cartItems.reduce(
+        (total, item) =>
+          parseInt(item.discount_amount) * parseInt(item.quantity) + total,
+        0,
+      ),
+    [cartItems],
   );
-  console.log(SavingAmount, 'ssssssavcsfckjbdsjbvckj>>>>>>>>>>>>>>>');
   /* ================= WAREHOUSE ================= */
   const warehouses = useSelector(state => state?.warehouse?.warehouses || []);
   const warehouse = warehouses[0] || {};
-  console.log(warehouses, 'wwwwwwwwwwwwwwwwwwwwwweeeeeeeeeeeeeeeee');
-  console.log(
-    warehouse,
-    'wwwwwwwwwwwwwwwwwwwwwweeeeeeeeeeeeeeeee+++++++++++++',
-  );
 
   /* ================= CATEGORY ================= */
   const categoryId = useSelector(state => state?.category?.selectedCategory);
@@ -111,34 +126,39 @@ const CartScreen = ({route}) => {
       : Math.max(0, parseInt(selectedTip) || 0);
 
   /* ================= DELIVERY FEE ================= */
-  const deliveryFee = warehouse?.delivery_charges || 0;
-  const grandTotal =
-    Number(totalAmount || 0) +
-    Number(deliveryFee || 0) +
-    Number(tipAmount || 0);
-  // ================= GST + FINAL TOTAL =================
-  const totalGstAmount = cartItems.reduce(
-    (sum, item) =>
-      sum + Number(item?.gst_amount || 0) * Number(item?.quantity || 0),
-    0,
+  const baseDeliveryFee = deliveryChargeActive
+    ? getChargeValue('delivery_charges') != null
+      ? Number(getChargeValue('delivery_charges'))
+      : Number(warehouse?.delivery_charges || 0)
+    : 0;
+  const minKm = Number(getChargeValue('min_km')) || 0;
+  const perKmCharge = perKmChargeActive ? Number(getChargeValue('per_km_charge')) || 0 : 0;
+  const distanceKm = Number(warehouse?.distance_km) || 0;
+  const extraDistanceCharge = distanceKm > minKm ? perKmCharge : 0;
+  const deliveryFee = baseDeliveryFee + extraDistanceCharge;
+
+  const platformFee = platformFeeActive ? Number(getChargeValue('platform_fee')) || 0 : 0;
+  const surchargeAmount = Number(getChargeValue('surcharge_amount')) || 0;
+  const donationFee = Number(getChargeValue('donation_charges')) || 0;
+
+  // ================= GST + totals (memoized) =================
+  const {totalGstAmount, totalAcutalAmount} = useMemo(() => {
+    let gst = 0;
+    let actual = 0;
+    cartItems.forEach(item => {
+      gst += Number(item?.gst_amount || 0) * Number(item?.quantity || 0);
+      actual += Number(item?.actual_price || 0) * Number(item?.quantity || 0);
+    });
+    return {totalGstAmount: gst, totalAcutalAmount: actual};
+  }, [cartItems]);
+
+  const grandTotal = useMemo(
+    () =>
+      Number(totalAmount || 0) +
+      Number(deliveryFee || 0) +
+      Number(tipAmount || 0),
+    [totalAmount, deliveryFee, tipAmount],
   );
-  const totalAcutalAmount = cartItems.reduce(
-    (sum, item) =>
-      sum + Number(item?.actual_price || 0) * Number(item?.quantity || 0),
-    0,
-  );
-
-  /* ================= EXTRA CHARGES ================= */
-
-  const platformFee =
-    Number(totalAmount || 0) <
-    Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
-      ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
-      : 0;
-
-  const surchargeAmount = Number(chargesInfo?.data?.[0]?.surcharge_amount || 0);
-
-  const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
   /* ================= AUTH ================= */
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
@@ -157,7 +177,6 @@ const CartScreen = ({route}) => {
   // Use Redux selected address, fallback to first address if available
   const selectedAddress =
     reduxSelectedAddress || (addressList?.length > 0 ? addressList[0] : null);
-  console.log(selectedAddress, '>>>>>>>>>123');
 
   /* ================= CUSTOMER INFO ================= */
   const [customerName, setCustomerName] = useState(
@@ -167,7 +186,6 @@ const CartScreen = ({route}) => {
     selectedAddress?.customer_mobile_number || '',
   );
   const profileUser = useSelector(state => state.profile?.user);
-  console.log(profileUser, '>>>>>>>>>>>>>>>>>>>>>>>>>>>>user');
 
   // Update customer info when address or customer changes
   useEffect(() => {
@@ -190,6 +208,18 @@ const CartScreen = ({route}) => {
     );
   }, [selectedAddress, customer, mobile]);
 
+  // Re-fetch warehouse details (distance_km, delivery_charges, etc.) for the
+  // selected delivery address's coordinates, not just the initial GPS location —
+  // otherwise delivery charges stay stale when checking out to a different saved address.
+  useEffect(() => {
+    const latitude = selectedAddress?.customer_latitude;
+    const longitude = selectedAddress?.customer_longitude;
+    if (!latitude || !longitude || Number(latitude) === 0 || Number(longitude) === 0) {
+      return;
+    }
+    dispatch(fetchWarehouseDetails({latitude, longitude}));
+  }, [selectedAddress?.customer_latitude, selectedAddress?.customer_longitude, dispatch]);
+
   /* ================= ORDER ================= */
   const {
     success,
@@ -198,23 +228,24 @@ const CartScreen = ({route}) => {
     error: orderError,
   } = useSelector(state => state.order);
 
-  // coupons caluculation
   // coupons calculation
-  const couponPercent = selectCoupon
-    ? (grandTotal * selectCoupon.coupon_percentage) / 100
-    : 0;
+  const couponPercent = useMemo(
+    () =>
+      selectCoupon ? (grandTotal * selectCoupon.coupon_percentage) / 100 : 0,
+    [selectCoupon, grandTotal],
+  );
 
-  const couponDiscount = selectCoupon
-    ? Math.min(couponPercent, selectCoupon?.coupon_upto_price)
-    : 0;
-
-  console.log(couponPercent, 'couponPercent', couponDiscount);
+  const couponDiscount = useMemo(
+    () =>
+      selectCoupon
+        ? Math.min(couponPercent, selectCoupon?.coupon_upto_price)
+        : 0,
+    [selectCoupon, couponPercent],
+  );
 
   /* ================= SLOT TIMINGS ================= */
 
   const deliverySlots = useSelector(state => state?.slots?.slots);
-  // const {Slots} = useSelector(state => state?.slots?.slots);
-  console.log(deliverySlots, '>>>>>>>>>>>>>>>>>>>>slots');
 
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -223,13 +254,62 @@ const CartScreen = ({route}) => {
     return tomorrow;
   });
 
-  const [showOptions, setShowOptions] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('Payment Method');
+
+  /* ================= PRE-BOOKING / INSTANT ================= */
+  // Carts with pre-booking items can be delivered on a chosen date (pre-book)
+  // or like a normal order (instant).
+  // Covers both kinds of pre-bookable product: the getprebookingitems
+  // catalogue, and products tagged prebookingstatus = 1. Only the first was
+  // detected before, so tagged items never showed the Delivery Type choice.
+  const hasPrebookingItems = cartItems.some(isPrebookableCartItem);
+  const [bookingMode, setBookingMode] = useState('prebook'); // 'prebook' | 'instant'
+  const isPrebookOrder = hasPrebookingItems && bookingMode === 'prebook';
+  // Existing slot flow for bulk carts (prebookingstatus == 0) is unchanged;
+  // for pre-booking carts slots only show in Pre-Book mode, never for Instant.
+  const showDeliverySlots = hasPrebookingItems
+    ? isPrebookOrder
+    : cartItems[0]?.prebookingstatus == 0;
+
+  // Refresh pre-booking stock when the cart opens: sold-out items are removed
+  useEffect(() => {
+    if (hasPrebookingItems) {
+      dispatch(fetchPrebookingItems());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const isPaymentSelected = PAYMENT_OPTIONS.some(o => o.value === paymentMethod);
+
+  // The inline payment section sits below the bill, so users kept missing it.
+  // Tapping Place Order without a method now opens the options as a bottom
+  // sheet right where the user is looking, instead of an alert telling them to
+  // go find something off-screen.
+  const [paymentSheetVisible, setPaymentSheetVisible] = useState(false);
+  // Set when a method is picked inside the sheet, so the order continues on
+  // the next render - once the new method is actually committed to state.
+  const [continueAfterPayment, setContinueAfterPayment] = useState(false);
 
   const selectPayment = method => {
     setPaymentMethod(method);
-    setShowOptions(false);
   };
+
+
+  // Continue the order once the method picked in the sheet has landed in
+  // state. Doing it here (instead of from the sheet's onPress) means we always
+  // run the current handler, never a closure captured before the update.
+  useEffect(() => {
+    if (!continueAfterPayment) {
+      return;
+    }
+    if (!isPaymentSelected) {
+      return;
+    }
+    setContinueAfterPayment(false);
+    // Let the sheet finish closing before any further modal/alert appears.
+    const timer = setTimeout(() => handlePlaceOrder(paymentMethod), 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [continueAfterPayment, isPaymentSelected, paymentMethod]);
 
   const [showBillDetails, setShowBillDetails] = useState(false);
   const [billModalVisible, setBillModalVisible] = useState(false);
@@ -239,6 +319,7 @@ const CartScreen = ({route}) => {
       dispatch(getCustomerAddresses(customerId));
     }
     dispatch(getChargesInfo());
+    dispatch(getChargesData());
   }, [customerId, dispatch]);
 
   /* ================= SYNC SELECTED ADDRESS FROM REDUX ================= */
@@ -251,18 +332,28 @@ const CartScreen = ({route}) => {
   /* ================= ORDER ERROR ================= */
   useEffect(() => {
     if (orderError && !orderLoading) {
+      const rawMessage = orderError?.message || orderError?.error;
       const errorMessage =
-        orderError?.message ||
-        orderError?.error ||
-        'Failed to place order. Please try again.';
-      Alert.alert('Order Failed', errorMessage, [
-        {
-          text: 'OK',
-          onPress: () => dispatch(resetOrderState()),
-        },
-      ]);
+        typeof rawMessage === 'string' && rawMessage.trim() !== ''
+          ? rawMessage
+          : 'Failed to place order. Please try again.';
+      AppAlert.alert(
+        "Couldn't Place Order",
+        errorMessage,
+        [
+          {
+            text: 'OK',
+            onPress: () => dispatch(resetOrderState()),
+          },
+        ],
+        {type: 'error'},
+      );
     }
   }, [orderError, orderLoading, dispatch]);
+
+  /* ================= SERVICEABILITY ================= */
+  const [notServiceableVisible, setNotServiceableVisible] = useState(false);
+  const [checkingServiceability, setCheckingServiceability] = useState(false);
 
   /* ================= HANDLE ADDRESS SELECTION ================= */
   const handleAddress = () => {
@@ -287,26 +378,32 @@ const CartScreen = ({route}) => {
 
   /* ================= FINAL TOTAL ================= */
 
-  const overallTotalAmount =
-    Number(totalAmount || 0) -
-    Number(couponDiscount || 0) +
-    Number(deliveryFee || 0) +
-    Number(tipAmount || 0) +
-    Number(platformFee || 0) +
-    Number(surchargeAmount || 0) +
-    Number(donationFee || 0);
-
-  console.log(
-    overallTotalAmount,
-    '//////////////////////////////////////////////////',
-    totalAmount,
-    couponDiscount,
-    deliveryFee,
+  const overallTotalAmount = useMemo(
+    () =>
+      Number(totalAmount || 0) -
+      Number(couponDiscount || 0) +
+      Number(deliveryFee || 0) +
+      Number(tipAmount || 0) +
+      Number(platformFee || 0) +
+      Number(surchargeAmount || 0) +
+      Number(donationFee || 0) +
+      Number(totalGstAmount || 0),
+    [totalAmount, couponDiscount, deliveryFee, tipAmount, platformFee, surchargeAmount, donationFee, totalGstAmount],
   );
   const overAllAmount =
-    totalAcutalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+    totalAcutalAmount +
+    tipAmount +
+    platformFee +
+    surchargeAmount +
+    deliveryFee +
+    totalGstAmount;
   const YourTotal =
-    totalAmount + tipAmount + platformFee + surchargeAmount + deliveryFee;
+    totalAmount +
+    tipAmount +
+    platformFee +
+    surchargeAmount +
+    deliveryFee +
+    totalGstAmount;
   const OverallSavedAmount = overAllAmount - YourTotal + couponDiscount;
 
   /* ================= BUILD SUB ORDER ARRAY ================= */
@@ -317,12 +414,6 @@ const CartScreen = ({route}) => {
       const sellingPrice = Number(item?.price);
       const quantity = item?.quantity;
       const savingsPerItem = actualPrice - sellingPrice;
-      // const filter_two=item.filter_two
-      console.log(
-        item,
-        '>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>itemmmmmmmmmmmmmmmmmmmmmmmm',
-        item?.filter_two,
-      );
 
       return {
         item_id: item?.id,
@@ -347,18 +438,47 @@ const CartScreen = ({route}) => {
         item_gst: Number(item?.gst || 0),
       };
     });
-  console.log(buildSubOrderArray, '>>>>>>>>>>>>>>>>>>>>>>>>>>.suborder');
 
   /* ================= PLACE ORDER ================= */
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async methodOverride => {
+    // The sheet passes the method it just picked, because the state update
+    // hasn't landed yet when we continue placing the order.
+    const method =
+      typeof methodOverride === 'string' ? methodOverride : paymentMethod;
+
+    // Both checks run before any network work: the FCM token and warehouse
+    // lookups below are async and can reject, which would leave the tap doing
+    // nothing at all. Address first - it's the more fundamental of the two.
+    if (!selectedAddress) {
+      AppAlert.alert(
+        'Delivery Address Needed',
+        'Please choose where you want your order delivered.',
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {text: 'Choose Address', onPress: handleAddress},
+        ],
+        {type: 'warning'},
+      );
+      return;
+    }
+
+    if (method === 'Payment Method') {
+      setPaymentSheetVisible(true);
+      return;
+    }
+
     const totalGstAmount = cartItems?.reduce(
       (sum, item) => sum + item?.gst_amount * item?.quantity,
       0,
     );
-    console.log(totalGstAmount, 'gggggggggst');
 
-    if (cartItems[0]?.prebookingstatus == 1 && !selectedSlot) {
-      Alert.alert('Select Slot', 'Please select delivery slot');
+    if (showDeliverySlots && !selectedSlot) {
+      AppAlert.alert(
+        'Choose a Delivery Slot',
+        'Please pick a delivery date and time slot for your pre-booking order.',
+        undefined,
+        {type: 'warning'},
+      );
       return;
     }
     const tipAmount =
@@ -367,33 +487,68 @@ const CartScreen = ({route}) => {
         : Number(selectedTip || 0);
     const token = await fetchFCMToken();
     // Validation
-    if (!selectedAddress) {
-      Alert.alert('Address Required', 'Please select a delivery address');
-      return;
-    }
-
     if (cartItems?.length === 0) {
-      Alert.alert('Cart Empty', 'Please add items to your cart');
-      return;
-    }
-
-    if (!customerId) {
-      Alert.alert('Authentication Required', 'Please login to place an order');
-      return;
-    }
-
-    if (!selectedAddress?.full_address) {
-      Alert.alert('Invalid Address', 'Please select a valid delivery address');
-      return;
-    }
-    if (paymentMethod === 'Payment Method') {
-      Alert.alert(
-        'Select Payment Method',
-        'Please select Cash on Delivery or Online Payment',
+      AppAlert.alert(
+        'Your Cart Is Empty',
+        'Add some items to your cart before placing an order.',
+        undefined,
+        {type: 'info'},
       );
       return;
     }
 
+    if (!customerId) {
+      AppAlert.alert(
+        'Login Required',
+        'Please log in to place your order.',
+        undefined,
+        {type: 'warning'},
+      );
+      return;
+    }
+
+    if (!selectedAddress?.full_address) {
+      AppAlert.alert(
+        'Incomplete Address',
+        'The selected address is missing some details. Please choose another address or add a new one.',
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {text: 'Choose Address', onPress: handleAddress},
+        ],
+        {type: 'warning'},
+      );
+      return;
+    }
+
+    // Serviceability: re-check the warehouse for the selected address right
+    // now (not the possibly stale store value). The API returns an empty list
+    // when no warehouse serves that location.
+    let orderWarehouse = warehouse;
+    const addressLat = Number(selectedAddress?.customer_latitude);
+    const addressLng = Number(selectedAddress?.customer_longitude);
+    if (addressLat && addressLng) {
+      setCheckingServiceability(true);
+      const warehouseResult = await dispatch(
+        fetchWarehouseDetails({latitude: addressLat, longitude: addressLng}),
+      );
+      setCheckingServiceability(false);
+
+      if (fetchWarehouseDetails.rejected.match(warehouseResult)) {
+        AppAlert.alert(
+          "Couldn't Check Delivery Area",
+          "We couldn't confirm delivery to this address right now. Please check your internet connection and try again.",
+          undefined,
+          {type: 'error'},
+        );
+        return;
+      }
+      orderWarehouse = warehouseResult.payload?.[0];
+    }
+
+    if (!orderWarehouse?.id) {
+      setNotServiceableVisible(true);
+      return;
+    }
     // Calculate amounts
     const actualTotalAmount = cartItems?.reduce((sum, item) => {
       const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
@@ -408,12 +563,22 @@ const CartScreen = ({route}) => {
 
     // Validation for customer info
     if (!customerName.trim()) {
-      Alert.alert('Name Required', 'Please enter your name');
+      AppAlert.alert(
+        'Name Required',
+        'Please enter the name for this order.',
+        undefined,
+        {type: 'warning'},
+      );
       return;
     }
 
     if (!customerPhone.trim()) {
-      Alert.alert('Phone Required', 'Please enter your phone number');
+      AppAlert.alert(
+        'Phone Number Required',
+        'Please enter a phone number so our delivery partner can reach you.',
+        undefined,
+        {type: 'warning'},
+      );
       return;
     }
     const totalItems = cartItems?.reduce((sum, item) => sum + item?.quantity, 0);
@@ -422,24 +587,16 @@ const CartScreen = ({route}) => {
       0,
     );
 
-    const platformFee =
-      Number(totalAmount || 0) <
-      Number(chargesInfo?.data?.[0]?.min_order_val_handling || 0)
-        ? Number(chargesInfo?.data?.[0]?.handling_charges || 0)
-        : 0;
-
-    const surchargeAmount = Number(
-      chargesInfo?.data?.[0]?.surcharge_amount || 0,
-    );
-    const donationFee = Number(chargesInfo?.data?.[0]?.donation_charges || 0);
+    // platformFee, surchargeAmount, donationFee are computed
+    // once above from chargesData/chargesInfo — reused here for the payload.
 
     // Build payload according to API spec
     const payload = {
       user_player_id: token,
 
-      shop_id: warehouse?.id,
+      shop_id: orderWarehouse?.id,
 
-      location_id: selectedAddress?.location_id || warehouse?.location_id,
+      location_id: selectedAddress?.location_id || orderWarehouse?.location_id,
 
       customer_id: customerId,
       customer_name: customerName?.trim(),
@@ -448,7 +605,7 @@ const CartScreen = ({route}) => {
       category_id: categoryId,
 
       deliveryType: selectedAddress?.address_type,
-      payment_type: paymentMethod,
+      payment_type: method,
 
       grand_total: overallTotalAmount,
 
@@ -462,7 +619,9 @@ const CartScreen = ({route}) => {
       coupon_category_id: selectCoupon?.coupon_category_id || 0,
 
       delivery_charges: deliveryFee || 0,
-      packing_charges: warehouse?.packing_charges || 10,
+      min_km: minKm || 0,
+      per_km_charge: perKmCharge || 0,
+      packing_charges: orderWarehouse?.packing_charges || 10,
       surcharges: surchargeAmount || 0,
       donation_charges: donationFee || 0,
       tip_amount: tipAmount,
@@ -475,52 +634,55 @@ const CartScreen = ({route}) => {
       delivery_address: selectedAddress?.full_address || '',
 
       order_latitude: String(
-        selectedAddress?.customer_latitude || warehouse?.latitude || '0',
+        selectedAddress?.customer_latitude || orderWarehouse?.latitude || '0',
       ),
 
       order_longitude: String(
-        selectedAddress?.customer_longitude || warehouse?.longitude || '0',
+        selectedAddress?.customer_longitude || orderWarehouse?.longitude || '0',
       ),
 
-      order_distance: warehouse?.distance_km || 5.5,
+      order_distance: orderWarehouse?.distance_km || 5.5,
 
-      order_image: warehouse?.image || '',
+      order_image: orderWarehouse?.image || '',
 
       item_total_gst_fee: totalGstAmount || 0,
-      packing_gst_fee: warehouse?.packing_gst_fee || 0,
+      packing_gst_fee: orderWarehouse?.packing_gst_fee || 0,
 
       slot_timings: selectedSlot?.slot_timings || '',
       slot_date: selectedDate?.toISOString().split('T')[0],
 
-      order_type: cartItems[0]?.prebookingstatus == 0 ? 0 : 1,
+      // order_type: 1 = instant order, 0 = pre-booking or bulk order
+      order_type: hasPrebookingItems
+        ? isPrebookOrder
+          ? 0
+          : 1
+        : cartItems[0]?.prebookingstatus == 0
+        ? 0
+        : 1,
+      // prebookingstatus: 1 = pre-booking order, 0 = otherwise
+      ...(hasPrebookingItems && {prebookingstatus: isPrebookOrder ? 1 : 0}),
       order_ind: Platform.OS == 'android' ? 0 : 1,
 
       sub_order_array: buildSubOrderArray(cartItems),
     };
-    console.log('pppppppppppppppppppppppppppppppppp', payload);
 
     const res = await dispatch(placeOrder(payload));
-    console.log(
-      res,
-      '>>>>>>>>>>>>>>>.reOrder',
-      paymentMethod === 'Online Payment' && res.payload?.status == 200,
-    );
 
-    if (paymentMethod === 'Cash on Delivery' && res.payload?.status == 200) {
+    if (method === 'Cash on Delivery' && res.payload?.status == 200) {
       dispatch(clearCart());
       navigation.replace('orderPlaced', {res});
       dispatch(removeCoupon());
       return;
     }
 
-    if (paymentMethod === 'Online Payment' && res.payload?.status == 200) {
+    if (method === 'Online Payment' && res.payload?.status == 200) {
       const options = {
         description: 'LenSun',
         image:
           'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
-        currency: 'INR',
-        key: 'rzp_live_zpQnUA710PO9qo',
-        amount: 10000,
+        currency: res?.payload?.paymentinfo?.orderId?.currency || 'INR',
+        key: res?.payload?.paymentinfo?.payment_key_id,
+        amount: res?.payload?.paymentinfo?.orderId?.amount,
         order_id: res?.payload?.paymentinfo?.orderId?.id,
         name: 'LenSun',
         prefill: {
@@ -530,7 +692,6 @@ const CartScreen = ({route}) => {
         },
         theme: {color: '#FFA500'},
       };
-      console.log(options, '>>>>>>>>>>>>>>>>>>>>>>razorpay');
 
       RazorpayCheckout.open(options)
         .then(async data => {
@@ -540,14 +701,15 @@ const CartScreen = ({route}) => {
             id: res?.payload?.id,
           };
           const paymentResult = await dispatch(updatePaymentDetails(payload));
-          console.log(paymentResult, '>>>>>>>>>>>>>>>>>>>>>>>>>result');
           if (updatePaymentDetails.fulfilled.match(paymentResult)) {
             dispatch(clearCart());
             navigation.replace('orderPlaced');
           } else {
-            Alert.alert(
-              'Payment Confirmation Failed',
-              'Your payment was successful but we could not confirm it. Please contact support.',
+            AppAlert.alert(
+              'Payment Received, Order Not Confirmed',
+              "Your payment went through, but we couldn't confirm your order. Please contact support before paying again.",
+              undefined,
+              {type: 'warning'},
             );
           }
         })
@@ -559,9 +721,11 @@ const CartScreen = ({route}) => {
           //   payment_status: 1, // 1 for failed
           // };
           // await dispatch(updatePaymentStatus(paymentPayload));
-          Alert.alert(
-            'Payment Failed',
-            'Your payment could not be processed. Please try again.',
+          AppAlert.alert(
+            'Payment Not Completed',
+            'Your payment was not completed. Please try again or choose Cash on Delivery.',
+            undefined,
+            {type: 'error'},
           );
         });
     }
@@ -569,8 +733,6 @@ const CartScreen = ({route}) => {
 
   const handleSaveCart = async () => {
     const token = await fetchFCMToken();
-
-    console.log(cartItems, '><<<<<<<<<<<<<<<<<<<<<<<cartItems');
 
     const cartPayload = cartItems?.map(item => {
       return {
@@ -601,11 +763,14 @@ const CartScreen = ({route}) => {
       };
     });
 
-    console.log(cartPayload, '>>>>>>>>>>>>>>>>>saveLaterPayload');
     const response = await dispatch(saveCart(cartPayload));
-    console.log(response, '********************');
     if (response?.payload?.status == 200) {
-      Alert.alert('Success', 'Successfully added to cart', [{text: 'OK'}]);
+      AppAlert.alert(
+        'Saved for Later',
+        'Your cart items have been saved. You can find them anytime in Saved Lists.',
+        [{text: 'OK'}],
+        {type: 'success'},
+      );
 
       ///clear cart
       dispatch(clearCart());
@@ -615,50 +780,72 @@ const CartScreen = ({route}) => {
     // console.log(response,"----------------------------rrrrrrrrrrr")
   };
 
-  const renderItem = ({item}) => (
-    <View style={styles.card}>
-      <Image
-        source={
-          item.image
-            ? {uri: item.image}
-            : require('../assets/mapplaceholder.png')
-        }
-        style={styles.image}
-        resizeMode="cover" // Layout fix: Ensure proper image scaling
-      />
+  const renderItem = useCallback(
+    ({item}) => (
+      <View style={styles.card}>
+<OptimizedImage
+          uri={item.image}
+          fallback={require('../assets/mapplaceholder.png')}
+          style={styles.image}
+        />
 
-      <View style={styles.details}>
-        <View style={styles.detailsTop}>
-          <Text style={styles.name} numberOfLines={2}>
-            {item.name}
-          </Text>
-          {item.variant && <Text style={styles.variant}>{item.variant}</Text>}
-        </View>
-
-        <View style={styles.detailsBottom}>
-          <View style={styles.priceRow}>
-            {item.actual_price &&
-              Number(item.actual_price) > Number(item.price) && (
-                <Text style={styles.mrp}>₹{item.actual_price}</Text>
-              )}
-            <Text style={styles.price}>₹{item.price}</Text>
+        <View style={styles.details}>
+          <View style={styles.detailsTop}>
+            <Text style={styles.name} numberOfLines={2}>
+              {item.name}
+            </Text>
+            {item.variant && <Text style={styles.variant}>{item.variant}</Text>}
           </View>
 
-          <View style={styles.qtyBox}>
-            <TouchableOpacity
-              onPress={() => dispatch(decrementQuantity(item))}
-              style={styles.qtyBtnTouchable}>
-              <Text style={styles.qtyBtn}>−</Text>
-            </TouchableOpacity>
-            <Text style={styles.qty}>{item.quantity}</Text>
-            <TouchableOpacity
-              onPress={() => dispatch(incrementQuantity(item))}
-              style={styles.qtyBtnTouchable}>
-              <Text style={styles.qtyBtn}>+</Text>
-            </TouchableOpacity>
+          <View style={styles.detailsBottom}>
+            <View style={styles.priceRow}>
+              {item.actual_price &&
+                Number(item.actual_price) > Number(item.price) && (
+                  <Text style={styles.mrp}>₹{item.actual_price}</Text>
+                )}
+              <Text style={styles.price}>₹{item.price}</Text>
+            </View>
+
+            <View style={styles.qtyBox}>
+              <TouchableOpacity
+                onPress={() => dispatch(decrementQuantity(item))}
+                style={styles.qtyBtnTouchable}>
+                <Text style={styles.qtyBtn}>−</Text>
+              </TouchableOpacity>
+              <Text style={styles.qty}>{item.quantity}</Text>
+              <TouchableOpacity
+                onPress={() => dispatch(incrementQuantity(item))}
+                style={styles.qtyBtnTouchable}>
+                <Text style={styles.qtyBtn}>+</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cartItems],
+  );
+
+  // Screen header. The navigator applies the status-bar inset to every screen,
+  // so this only needs its own spacing.
+  const header = (
+    <View style={[styles.screenHeader, {paddingTop: insets.top}]}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={styles.screenHeaderBack}
+        hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+        <Ionicons name="arrow-back" size={22} color="#111" />
+      </TouchableOpacity>
+      <View style={styles.screenHeaderTitleBox}>
+        <Text style={styles.screenHeaderTitle}>My Cart</Text>
+        {totalItems > 0 && (
+          <Text style={styles.screenHeaderSubtitle}>
+            {totalItems} {totalItems === 1 ? 'item' : 'items'}
+          </Text>
+        )}
+      </View>
+      <View style={styles.screenHeaderSpacer} />
     </View>
   );
 
@@ -669,6 +856,7 @@ const CartScreen = ({route}) => {
   ) {
     return (
       <View style={styles.container}>
+        {header}
         <SkeletonLoader type="cart" count={3} />
       </View>
     );
@@ -677,6 +865,7 @@ const CartScreen = ({route}) => {
   if (cartItems.length === 0) {
     return (
       <View style={styles.container}>
+        {header}
         <View style={styles.emptyContainer}>
           <View style={styles.iconWrapper}>
             <Ionicons name="cart-outline" size={70} color="#008314" />
@@ -700,9 +889,8 @@ const CartScreen = ({route}) => {
 
   return (
     <View style={styles.container}>
+      {header}
       <ScrollView contentContainerStyle={{paddingBottom: SCREEN_HEIGHT * 0.15}}>
-        {' '}
-        {/* Layout fix: Responsive padding */}
         {/* CART ITEMS */}
         <FlatList
           data={cartItems}
@@ -722,8 +910,69 @@ const CartScreen = ({route}) => {
           style={styles.addMore}>
           <Text style={styles.addMoreText}>+ Add more items</Text>
         </TouchableOpacity>
+        {/* DELIVERY TYPE: only for carts with pre-booking items */}
+        {hasPrebookingItems && (
+          <View style={styles.bookingModeContainer}>
+            <Text style={styles.bookingModeHeading}>Delivery Type</Text>
+            <View style={styles.bookingModeRow}>
+              {[
+                {
+                  mode: 'instant',
+                  icon: 'flash-outline',
+                  title: 'Instant',
+                  subtitle: 'Deliver as soon as possible',
+                },
+                {
+                  mode: 'prebook',
+                  icon: 'calendar-outline',
+                  title: 'Pre-Book',
+                  subtitle: 'Pick a delivery date & slot',
+                },
+              ].map(option => {
+                const selected = bookingMode === option.mode;
+                return (
+                  <TouchableOpacity
+                    key={option.mode}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      setBookingMode(option.mode);
+                      if (option.mode === 'instant') setSelectedSlot(null);
+                    }}
+                    style={[
+                      styles.bookingModeOption,
+                      selected && styles.bookingModeOptionSelected,
+                    ]}>
+                    <View style={styles.bookingModeTop}>
+                      <Ionicons
+                        name={option.icon}
+                        size={18}
+                        color={selected ? GREEN : '#666'}
+                      />
+                      <Text
+                        style={[
+                          styles.bookingModeTitle,
+                          selected && styles.bookingModeTitleSelected,
+                        ]}>
+                        {option.title}
+                      </Text>
+                      <Ionicons
+                        name={selected ? 'radio-button-on' : 'radio-button-off'}
+                        size={18}
+                        color={selected ? GREEN : '#B5B5B5'}
+                        style={styles.bookingModeRadio}
+                      />
+                    </View>
+                    <Text style={styles.bookingModeSubtitle}>
+                      {option.subtitle}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
         {/* DELIVERY SLOT TIMINGS */}
-        {cartItems[0]?.prebookingstatus == 1 && (
+        {showDeliverySlots && (
           <View style={styles.slotContainer}>
             <View style={styles.slotHeader}>
               <Ionicons name="time-outline" size={20} color={GREEN} />
@@ -799,7 +1048,9 @@ const CartScreen = ({route}) => {
             </ScrollView>
 
             <Text style={styles.slotNote}>
-              Please book bulk orders 1 day in advance
+              {isPrebookOrder
+                ? 'Your pre-booking will be delivered on the date and slot you choose'
+                : 'Please book bulk orders 1 day in advance'}
             </Text>
           </View>
         )}
@@ -870,7 +1121,8 @@ const CartScreen = ({route}) => {
             selectCoupon?.coupon_name
               ? dispatch(removeCoupon())
               : navigation.navigate('CouponScreen', {
-                  location_id: warehouse?.location_id,
+                  location_id:
+                    warehouse?.location_id || selectedAddress?.location_id,
                   grandTotal,
                   customerId
                 });
@@ -964,10 +1216,29 @@ const CartScreen = ({route}) => {
 
           {/* Items total */}
           <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Items Total</Text>
+
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Text
+                style={{
+                  textDecorationLine: 'line-through',
+                  fontWeight: '700',
+                  color: '#888',
+                  marginRight: 6,
+                }}>
+                ₹{totalAcutalAmount.toFixed(2)}
+              </Text>
+
+              <Text style={styles.billPrice}>₹{totalAmount.toFixed(2)}</Text>
+            </View>
+          </View>
+
+          {/* Overall total */}
+          {/* <View style={styles.billRow}>
             <Text style={styles.billLabel}>Overall total</Text>
 
             <Text style={styles.billPrice1}>₹{overAllAmount}</Text>
-          </View>
+          </View> */}
 
           {/* Coupon */}
           {/* {couponDiscount > 0 && (
@@ -981,7 +1252,32 @@ const CartScreen = ({route}) => {
             </View>
           )} */}
 
-          {/* Delivery */}
+          {/* Delivery Fee */}
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Delivery Fee</Text>
+            <Text style={styles.billPrice}>
+              {baseDeliveryFee > 0 ? `₹${baseDeliveryFee}` : 'FREE'}
+            </Text>
+          </View>
+
+          {extraDistanceCharge > 0 && (
+            <View style={styles.billRow}>
+              <Text style={styles.billLabel}>
+                Extra Distance Charge (beyond {minKm} km)
+              </Text>
+              <Text style={styles.billPrice}>₹{extraDistanceCharge}</Text>
+            </View>
+          )}
+
+          {/* Platform Fee */}
+          <View style={styles.billRow}>
+            <Text style={styles.billLabel}>Platform Fee</Text>
+            <Text style={styles.billPrice}>
+              {platformFee > 0 ? `₹${platformFee}` : 'FREE'}
+            </Text>
+          </View>
+
+          {/* Your Price */}
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Your Price</Text>
             <Text style={styles.billPrice}>{YourTotal}</Text>
@@ -1050,57 +1346,51 @@ const CartScreen = ({route}) => {
             onPress={() => setBillModalVisible(true)}
             style={styles.detailsBtn}>
             <Text style={styles.detailsText}>
-              <Text>Inc.All taxes</Text>
+              <Text>All taxes</Text>
             </Text>
             <Ionicons name="chevron-forward" size={16} color="#16a34a" />
           </TouchableOpacity>
         </View>
-        {/* PAYMENT METHOD */}
+        {/* PAYMENT METHOD (always visible, so Cash on Delivery is easy to find) */}
         <View style={styles.paymentContainer}>
-          {/* Main Row */}
-          <TouchableOpacity
-            style={styles.rowBox1}
-            activeOpacity={0.8}
-            onPress={() => setShowOptions(!showOptions)}>
-            <View style={styles.leftRow}>
-              {/* <Ionicons name="wallet-outline" size={20} color={GREEN} /> */}
-              <Ionicons
-                name={
-                  paymentMethod === 'Cash on Delivery'
-                    ? 'cash-outline'
-                    : 'card-outline'
-                }
-                size={18}
-                color={GREEN}
-              />
-              <Text style={styles.rowText1}>{paymentMethod}</Text>
-            </View>
-
-            <Ionicons
-              name={showOptions ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color="#555"
-            />
-          </TouchableOpacity>
-
-          {/* Options */}
-          {showOptions && (
-            <View style={styles.optionBox1}>
-              <TouchableOpacity
-                style={styles.optionRow1}
-                onPress={() => selectPayment('Cash on Delivery')}>
-                <Ionicons name="cash-outline" size={18} color={GREEN} />
-                <Text style={styles.optionText1}>Cash on Delivery</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.optionRow1}
-                onPress={() => selectPayment('Online Payment')}>
-                <Ionicons name="card-outline" size={18} color={GREEN} />
-                <Text style={styles.optionText1}>Online Payment</Text>
-              </TouchableOpacity>
-            </View>
+          <Text style={styles.paymentHeading}>Payment Method</Text>
+          {!isPaymentSelected && (
+            <Text style={styles.paymentHint}>
+              Choose how you'd like to pay for this order
+            </Text>
           )}
+
+          {PAYMENT_OPTIONS.map(option => {
+            const selected = paymentMethod === option.value;
+            return (
+              <TouchableOpacity
+                key={option.value}
+                style={[styles.paymentOption, selected && styles.paymentOptionSelected]}
+                activeOpacity={0.8}
+                onPress={() => selectPayment(option.value)}>
+                <View
+                  style={[
+                    styles.paymentIconCircle,
+                    selected && styles.paymentIconCircleSelected,
+                  ]}>
+                  <Ionicons
+                    name={option.icon}
+                    size={20}
+                    color={selected ? '#fff' : GREEN}
+                  />
+                </View>
+                <View style={styles.paymentTextBox}>
+                  <Text style={styles.paymentTitle}>{option.value}</Text>
+                  <Text style={styles.paymentSubtitle}>{option.subtitle}</Text>
+                </View>
+                <Ionicons
+                  name={selected ? 'radio-button-on' : 'radio-button-off'}
+                  size={22}
+                  color={selected ? GREEN : '#B5B5B5'}
+                />
+              </TouchableOpacity>
+            );
+          })}
           <Modal
             animationType="slide"
             transparent={true}
@@ -1109,7 +1399,7 @@ const CartScreen = ({route}) => {
             <View style={styles.modalOverlay}>
               <View style={styles.billModalContainer}>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Bill Details</Text>
+                  <Text style={styles.modalTitle}>Tax Details</Text>
 
                   <TouchableOpacity onPress={() => setBillModalVisible(false)}>
                     <Ionicons name="close" size={24} />
@@ -1117,41 +1407,9 @@ const CartScreen = ({route}) => {
                 </View>
 
                 <View style={styles.billRow}>
-                  <Text>Items Total</Text>
-
-                  <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                    <Text
-                      style={{
-                        textDecorationLine: 'line-through',
-                        fontWeight: '700',
-                        color: '#888',
-                        marginRight: 6,
-                      }}>
-                      ₹{overAllAmount - totalGstAmount}
-                    </Text>
-
-                    <Text style={{fontWeight: '400'}}>
-                      ₹{(TotalActual - totalGstAmount).toFixed(2)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.billRow}>
-                  <Text>Item GST and merchant charges </Text>
+                  <Text>Item GST</Text>
                   <Text>₹{totalGstAmount.toFixed(2)}</Text>
                 </View>
-
-                <View style={styles.billRow}>
-                  <Text>Delivery Fee</Text>
-                  <Text>{deliveryFee > 0 ? `₹${deliveryFee}` : 'FREE'}</Text>
-                </View>
-
-                {platformFee > 0 && (
-                  <View style={styles.billRow}>
-                    <Text>Platform Fee</Text>
-                    <Text>₹{platformFee}</Text>
-                  </View>
-                )}
 
                 {surchargeAmount > 0 && (
                   <View style={styles.billRow}>
@@ -1195,6 +1453,124 @@ const CartScreen = ({route}) => {
         </View>
       </ScrollView>
 
+      {/* COMING SOON (address outside delivery area) MODAL */}
+      <Modal
+        animationType="fade"
+        transparent
+        statusBarTranslucent
+        visible={notServiceableVisible}
+        onRequestClose={() => setNotServiceableVisible(false)}>
+        <View style={styles.nsOverlay}>
+          <View style={styles.nsCard}>
+            <View style={styles.nsIconCircle}>
+              <Ionicons name="rocket-outline" size={34} color={GREEN} />
+            </View>
+
+            <View style={styles.nsPill}>
+              <Text style={styles.nsPillText}>COMING SOON</Text>
+            </View>
+
+            <Text style={styles.nsTitle}>We're Coming to Your Area Soon!</Text>
+            <Text style={styles.nsMessage}>
+              LenSun doesn't deliver to this address yet. We're expanding to new
+              areas and hope to bring fresh groceries to your doorstep very
+              soon.
+            </Text>
+
+            {!!selectedAddress?.full_address && (
+              <View style={styles.nsAddressBox}>
+                <Ionicons name="location-outline" size={18} color={GREEN} />
+                <View style={styles.nsAddressContent}>
+                  <Text style={styles.nsAddressLabel}>Selected address</Text>
+                  <Text style={styles.nsAddressText} numberOfLines={2}>
+                    {selectedAddress.full_address}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.nsTipRow}>
+              <Ionicons name="bulb-outline" size={16} color="#B7791F" />
+              <Text style={styles.nsTipText}>
+                Ordering for someone else? Choose an address in our delivery
+                area to place your order now.
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.nsPrimaryBtn}
+              activeOpacity={0.85}
+              onPress={() => {
+                setNotServiceableVisible(false);
+                handleAddress();
+              }}>
+              <Text style={styles.nsPrimaryText}>Choose Another Address</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.nsSecondaryBtn}
+              onPress={() => setNotServiceableVisible(false)}>
+              <Text style={styles.nsSecondaryText}>Okay, Got It</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* PAYMENT METHOD SHEET - shown when Place Order is tapped without one */}
+      <Modal
+        animationType="slide"
+        transparent
+        statusBarTranslucent
+        visible={paymentSheetVisible}
+        onRequestClose={() => setPaymentSheetVisible(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setPaymentSheetVisible(false)}>
+          <TouchableOpacity activeOpacity={1} style={styles.paymentSheet}>
+            <View style={styles.paymentSheetHandle} />
+
+            <View style={styles.paymentSheetHeader}>
+              <Text style={styles.paymentSheetTitle}>
+                How would you like to pay?
+              </Text>
+              <TouchableOpacity
+                onPress={() => setPaymentSheetVisible(false)}
+                hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+                <Ionicons name="close" size={22} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.paymentSheetSubtitle}>
+              Pick a payment method to place your order
+            </Text>
+
+            {PAYMENT_OPTIONS.map(option => (
+              <TouchableOpacity
+                key={option.value}
+                style={styles.paymentOption}
+                activeOpacity={0.8}
+                onPress={() => {
+                  selectPayment(option.value);
+                  setPaymentSheetVisible(false);
+                  setContinueAfterPayment(true);
+                }}>
+                <View style={styles.paymentIconCircle}>
+                  <Ionicons name={option.icon} size={20} color={GREEN} />
+                </View>
+                <View style={styles.paymentTextBox}>
+                  <Text style={styles.paymentTitle}>{option.value}</Text>
+                  <Text style={styles.paymentSubtitle}>
+                    {option.subtitle}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#B5B5B5" />
+              </TouchableOpacity>
+            ))}
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
       {/* PLACE ORDER */}
       <View style={styles.bottomBar}>
         {/* SAVE FOR LATER */}
@@ -1204,9 +1580,9 @@ const CartScreen = ({route}) => {
 
         {/* PLACE ORDER */}
         <TouchableOpacity
-          onPress={handlePlaceOrder}
+          onPress={() => handlePlaceOrder()}
           style={styles.placeOrderBtn}
-          disabled={orderLoading || !selectedAddress}>
+          disabled={orderLoading || checkingServiceability}>
           <View style={styles.totalContainer}>
             <Text style={styles.totalAmount}>
               ₹{Number(overallTotalAmount || 0).toFixed(2)}
@@ -1216,7 +1592,11 @@ const CartScreen = ({route}) => {
 
           <View style={styles.placeRow}>
             <Text style={styles.placeOrderText}>
-              {orderLoading ? 'Placing...' : 'Place Order'}
+              {checkingServiceability
+                ? 'Checking...'
+                : orderLoading
+                ? 'Placing...'
+                : 'Place Order'}
             </Text>
             <Ionicons
               name="chevron-forward"
@@ -1233,6 +1613,209 @@ const CartScreen = ({route}) => {
 
 export default CartScreen;
 const styles = StyleSheet.create({
+  bookingModeContainer: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 14,
+    backgroundColor: GRAY,
+    borderRadius: 16,
+  },
+  bookingModeHeading: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#222',
+    marginBottom: 10,
+  },
+  bookingModeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  bookingModeOption: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#EAEAEA',
+    padding: 10,
+  },
+  bookingModeOptionSelected: {
+    borderColor: GREEN,
+    backgroundColor: LIGHT_GREEN,
+  },
+  bookingModeTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  bookingModeTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#333',
+    marginLeft: 6,
+  },
+  bookingModeTitleSelected: {
+    color: GREEN,
+  },
+  bookingModeRadio: {
+    marginLeft: 'auto',
+  },
+  bookingModeSubtitle: {
+    fontSize: 11,
+    color: '#777',
+    marginTop: 4,
+  },
+
+  screenHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  screenHeaderBack: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  screenHeaderTitleBox: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  screenHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111',
+  },
+  screenHeaderSubtitle: {
+    fontSize: 12,
+    color: '#777',
+    marginTop: 1,
+  },
+  screenHeaderSpacer: {
+    width: 40,
+  },
+
+  nsOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  nsCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#fff',
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 26,
+    paddingBottom: 10,
+    alignItems: 'center',
+  },
+  nsIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: LIGHT_GREEN,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nsPill: {
+    backgroundColor: '#FFF4D6',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginTop: 12,
+  },
+  nsPillText: {
+    color: '#B7791F',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  nsTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#1F1F1F',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  nsMessage: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#5F5F5F',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  nsAddressBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    alignSelf: 'stretch',
+    backgroundColor: GRAY,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 16,
+  },
+  nsAddressContent: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  nsAddressLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#888',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  nsAddressText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#333',
+    marginTop: 2,
+  },
+  nsTipRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    alignSelf: 'stretch',
+    backgroundColor: '#FFFAEB',
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 10,
+  },
+  nsTipText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#7A5A12',
+    marginLeft: 8,
+  },
+  nsPrimaryBtn: {
+    alignSelf: 'stretch',
+    backgroundColor: GREEN,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  nsPrimaryText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  nsSecondaryBtn: {
+    alignSelf: 'stretch',
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  nsSecondaryText: {
+    color: '#555',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
   container: {
     flex: 1,
     backgroundColor: '#fff',
@@ -1704,48 +2287,108 @@ const styles = StyleSheet.create({
 
   paymentContainer: {
     marginTop: 15,
+    marginHorizontal: 16,
+    padding: 14,
+    backgroundColor: GRAY,
+    borderRadius: 16,
   },
 
-  rowBox1: {
+  paymentHeading: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222',
+  },
+
+  paymentSheet: {
+    marginTop: 'auto',
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 28,
+  },
+
+  paymentSheetHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#DDD',
+    marginBottom: 12,
+  },
+
+  paymentSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#fff',
-    paddingVertical: 14,
-    paddingHorizontal: 15,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e5e5e5',
-  },
-  leftRow: {flex: 1, flexDirection: 'row', alignItems: 'center'},
-
-  rowText1: {
-    fontSize: 15,
-    marginLeft: 10,
-    fontWeight: '500',
   },
 
-  optionBox1: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#e5e5e5',
+  paymentSheetTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222',
   },
 
-  optionRow1: {
+  paymentSheetSubtitle: {
+    fontSize: 13,
+    color: '#888',
+    marginTop: 4,
+  },
+
+  paymentHint: {
+    fontSize: 12,
+    color: '#888',
+    marginTop: 2,
+  },
+
+  paymentOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-    borderBottomWidth: 0.5,
-    borderColor: '#eee',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#EAEAEA',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginTop: 10,
   },
 
-  optionText1: {
-    fontSize: 15,
-    marginLeft: 10,
+  paymentOptionSelected: {
+    borderColor: GREEN,
+    backgroundColor: LIGHT_GREEN,
   },
+
+  paymentIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: LIGHT_GREEN,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  paymentIconCircleSelected: {
+    backgroundColor: GREEN,
+  },
+
+  paymentTextBox: {
+    flex: 1,
+    marginHorizontal: 12,
+  },
+
+  paymentTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#222',
+  },
+
+  paymentSubtitle: {
+    fontSize: 12,
+    color: '#777',
+    marginTop: 2,
+  },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

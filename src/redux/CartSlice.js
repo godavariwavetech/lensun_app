@@ -9,7 +9,6 @@ const cartSlice = createSlice({
   initialState,
   reducers: {
     addToCart: (state, action) => {
-        console.log(action.payload,">>>>>>>>>>>>>>ACTION PAYLOADD")
       const product = action.payload;
 
       const price =
@@ -59,7 +58,6 @@ const cartSlice = createSlice({
     },
 
     incrementQuantity: (state, action) => {
-      console.log(action.payload,">>>>>>>>>>>>>>ACTION PAYLOADD")
       const { unique_code, id } = action.payload;
 
 
@@ -112,6 +110,13 @@ const cartSlice = createSlice({
       );
     },
 
+    // Removes every cart line for the given products (all variants), e.g. when
+    // they go sold out. Payload: array of unique_code values.
+    removeCartItemsByUniqueCode: (state, action) => {
+      const codes = new Set(action.payload || []);
+      state.items = state.items.filter(i => !codes.has(i.unique_code));
+    },
+
     clearCart: state => {
       state.items = [];
     },
@@ -129,9 +134,27 @@ export const {
   incrementQuantity,
   decrementQuantity,
   removeFromCart,
+  removeCartItemsByUniqueCode,
   clearCart,
   loadCart,
 } = cartSlice.actions;
+
+// Pre-booking items (from getprebookingitems) are tagged with is_prebooking
+// when added to the cart; they can't be mixed with regular items.
+export const isPrebookingCartItem = item => item?.is_prebooking === true;
+
+// Whether the cart should offer a Pre-Book / Instant choice for this item.
+//
+// prebookingstatus is inverted, like sold_out and active_status elsewhere in
+// this API: 0 = pre-bookable, 1 = not. Verified against live data - every one
+// of the 186 tagged products with prebookingstatus 0 appears in the
+// getprebookingitems catalogue, and all 76 with prebookingstatus 1 do not
+// (the same holds for the bulk list: 180/180).
+//
+// Note this is deliberately wider than isPrebookingCartItem, which governs the
+// "pre-booking and regular items can't share a cart" rule.
+export const isPrebookableCartItem = item =>
+  isPrebookingCartItem(item) || Number(item?.prebookingstatus) === 0;
 
 export const selectCartItems = state => state.cart.items;
 

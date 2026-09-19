@@ -7,25 +7,27 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { searchAllItems } from '../redux/searchSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import { useNavigation } from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { clearCart, decrementQuantity, incrementQuantity } from '../redux/CartSlice';
+import {AppAlert} from '../components/AppAlert';
 
 const Search = () => {
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
 
-  const { results, loading } = useSelector(state => state.search);
+  const {results, loading} = useSelector(state => state.search);
     const {items: cartItems} = useSelector(state => state.cart);
-    console.log(results,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>data")
-  
 
   const [searchText, setSearchText] = useState('');
 
@@ -45,7 +47,6 @@ const Search = () => {
 
   const renderItem = ({ item }) => {
     const isVeg = item.filter_one?.toLowerCase().includes('veg');
-    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
 
 
     return (
@@ -59,8 +60,8 @@ const Search = () => {
             subCategoryId: item.sub_category_id,
           });
         }}>
-        <Image
-          source={{ uri: item.search_image }}
+        <OptimizedImage
+          uri={item.search_image}
           style={styles.image}
         />
 
@@ -124,16 +125,16 @@ const Search = () => {
                                   ...item,
                                 });
                               } else {
-                                Alert.alert(
-                                  'Replace Cart Items',
-                                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                                AppAlert.alert(
+                                  'Replace Cart Items?',
+                                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                                   [
                                     {
                                       text: 'Keep Cart',
                                       style: 'cancel',
                                     },
                                     {
-                                      text: 'clear Cart',
+                                      text: 'Clear & Add',
                                       onPress: () => {
                                         dispatch(clearCart());
                                         handleAddToCart(
@@ -185,14 +186,27 @@ const Search = () => {
   return (
     <View style={styles.container}>
       {/* SEARCH BAR */}
-      <View style={styles.searchBox}>
-        <TextInput
-          placeholder="Search food, grocery, items..."
-          placeholderTextColor="#999"
-          value={searchText}
-          onChangeText={setSearchText}
-          style={styles.searchInput}
-        />
+      <View style={[styles.searchRow, {paddingTop: insets.top}]}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+          onPress={() =>
+            navigation.canGoBack()
+              ? navigation.goBack()
+              : navigation.navigate('Home')
+          }>
+          <Icon name="arrow-back" size={22} color="#222" />
+        </TouchableOpacity>
+
+        <View style={styles.searchBox}>
+          <TextInput
+            placeholder="Search food, grocery, items..."
+            placeholderTextColor="#999"
+            value={searchText}
+            onChangeText={setSearchText}
+            style={styles.searchInput}
+          />
+        </View>
       </View>
 
       {/* RESULTS */}
@@ -205,6 +219,10 @@ const Search = () => {
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 20 }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={10}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
           ListEmptyComponent={
             <Text style={styles.emptyText}>
               No results found
@@ -224,14 +242,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F6FA',
     padding: 14,
-    paddingTop:30
+  },
+
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
 
   searchBox: {
+    flex: 1,
     backgroundColor: '#fff',
     borderRadius: 16,
     paddingHorizontal: 16,
-    marginBottom: 12,
     elevation: 4,
   },
   searchInput: {

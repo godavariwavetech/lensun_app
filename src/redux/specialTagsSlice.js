@@ -2,6 +2,11 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../utils/api';
 
 /* ===================== API CALL ===================== */
+// ~380KB of JSON (34 tag groups, 260+ items x 51 fields). HomeScreen prefetches
+// it and Home re-requests on mount, so a freshness window stops the same
+// payload being downloaded and parsed twice within seconds.
+const FRESH_FOR_MS = 5 * 60 * 1000;
+
 export const fetchSpecialTagItems = createAsyncThunk(
   'specialTags/fetchSpecialTagItems',
   async (_, { rejectWithValue }) => {
@@ -16,6 +21,19 @@ export const fetchSpecialTagItems = createAsyncThunk(
         error.response?.data || error.message
       );
     }
+  },
+  {
+    // Pass `{force: true}` (pull-to-refresh) to bypass the freshness window.
+    condition: (arg, { getState }) => {
+      if (arg?.force) {
+        return true;
+      }
+      const { specialTagsData, lastFetchedAt } = getState()?.specialTags || {};
+      if (!lastFetchedAt || !Object.keys(specialTagsData || {}).length) {
+        return true;
+      }
+      return Date.now() - lastFetchedAt > FRESH_FOR_MS;
+    },
   }
 );
 
@@ -29,6 +47,7 @@ const specialTagsSlice = createSlice({
 
     loading: false,
     error: null,
+    lastFetchedAt: null,
   },
   reducers: {},
   extraReducers: builder => {
@@ -51,6 +70,8 @@ const specialTagsSlice = createSlice({
 
         state.trendingOffers =
           action.payload?.['Trending Offers'] || [];
+
+        state.lastFetchedAt = Date.now();
       })
       .addCase(fetchSpecialTagItems.rejected, (state, action) => {
         state.loading = false;

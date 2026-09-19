@@ -110,7 +110,6 @@ const wishlistSlice = createSlice({
       .addCase(fetchWishlist.fulfilled, (state, action) => {
         state.fetchLoading = false;
         state.wishlistItems = action.payload;
-        console.log(action.payload,"payloadwish...............")
       })
       .addCase(fetchWishlist.rejected, (state, action) => {
         state.fetchLoading = false;

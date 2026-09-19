@@ -1,18 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ImageBackground,
   TouchableOpacity,
   Dimensions,
   StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchOnboardingScreens } from '../redux/onboardingSlice';
+import FastImage from 'react-native-fast-image';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { cleanApiText } from '../utils/text';
 
 const { width, height } = Dimensions.get('window');
 
@@ -23,16 +25,32 @@ const Page = () => {
 
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  // StatusBar.currentHeight misses display cutouts on Android 15/16 devices;
+  // the safe-area inset is measured from the actual window.
+  const insets = useSafeAreaInsets();
+
+  // The API doesn't always return every slide, so fall back to the first one
+  // rather than rendering an empty screen.
+  const screen = screens?.[1] || screens?.[0] || {};
+  const imageUri = screen?.onboarding_image;
+  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     dispatch(fetchOnboardingScreens());
   }, []);
 
   /* SKELETON LOADER */
-  if (onboardingLoading && (!screens || screens.length === 0)) {
+  // Only hold the skeleton while the fetch is still running. If it failed we
+  // still render the screen, so Skip/Next keep working and the user is never
+  // stuck on a blank page.
+  if (onboardingLoading && !screen?.onboarding_heading && !imageUri) {
     return (
       <View style={styles.container}>
-        <StatusBar translucent backgroundColor="transparent" />
+        <StatusBar
+          translucent
+          backgroundColor="transparent"
+          barStyle="dark-content"
+        />
         <SkeletonLoader type="onboarding" />
       </View>
     );
@@ -40,23 +58,37 @@ const Page = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar translucent backgroundColor="transparent" />
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle="dark-content"
+      />
 
       {/* BACKGROUND IMAGE */}
-      <ImageBackground
-        source={{ uri: screens[1]?.onboarding_image }}
-        style={styles.bgImage}
-        resizeMode="contain"
-      >
+      <View style={styles.bgImage}>
+        {/* FastImage keeps the artwork in a native memory + disk cache, so it
+            only ever downloads once instead of on every visit. */}
+        {!!imageUri && !imageFailed && (
+          <FastImage
+            source={{
+              uri: imageUri,
+              priority: FastImage.priority.high,
+              cache: FastImage.cacheControl.immutable,
+            }}
+            style={StyleSheet.absoluteFill}
+            resizeMode={FastImage.resizeMode.cover}
+            onError={() => setImageFailed(true)}
+          />
+        )}
         {/* HEADER */}
-        <View style={styles.header}>
+        <View style={[styles.header, {paddingTop: insets.top + 16}]}>
           <TouchableOpacity
             onPress={() =>
               LoginDetails
                 ? navigation.replace('HomeScreen')
                 : navigation.navigate('Login')
             }
-            style={styles.skipBtn}
+            style={[styles.skipBtn, {top: insets.top + 16}]}
           >
             <Text style={styles.skipText}>Skip</Text>
             <View style={styles.skipArrow}>
@@ -68,14 +100,14 @@ const Page = () => {
         {/* CONTENT */}
         <View style={styles.content}>
           <Text style={styles.title}>
-            {screens[1]?.onboarding_heading}
+            {cleanApiText(screen?.onboarding_heading)}
           </Text>
 
           <Text style={styles.subtitle}>
-            {screens[1]?.onboarding_description}
+            {cleanApiText(screen?.onboarding_description)}
           </Text>
         </View>
-      </ImageBackground>
+      </View>
 
       {/* FOOTER */}
       <View style={styles.footer}>
@@ -108,7 +140,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    marginTop: -22,
   },
 
   bgImage: {
@@ -120,7 +151,7 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    paddingTop: 60,
+    paddingTop: 24,
     paddingHorizontal: 20,
     alignItems: 'flex-end',
   },
@@ -135,7 +166,7 @@ const styles = StyleSheet.create({
     elevation: 5,
     position: 'absolute',
     left: 110,
-    top: 60,
+    top: 24,
   },
 
   skipText: {

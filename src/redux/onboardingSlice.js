@@ -5,7 +5,6 @@ import api from '../utils/api';
 export const fetchOnboardingScreens = createAsyncThunk(
   'onboarding/fetchOnboardingScreens',
   async (_, {rejectWithValue}) => {
-    console.log("object")
     try {
       const response = await api.get('/public_app/getonboardingscreen');
 

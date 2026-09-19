@@ -6,14 +6,12 @@ import api from '../utils/api';
 export const submitOrderRating = createAsyncThunk(
   'orderRating/submitOrderRating',
   async ({id, order_rating, order_comments}, {rejectWithValue}) => {
-    console.log({id, order_rating, order_comments},'payload')
     try {
       const response = await api.post('/public_app/orderrating', {
         id,
         order_rating,
         order_comments,
       });
-      console.log(response,"response")
 
       return response.data;
     } catch (error) {

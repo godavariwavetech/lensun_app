@@ -1,4 +1,5 @@
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import React, {useEffect, useState} from 'react';
 import {
   View,
@@ -8,7 +9,6 @@ import {
   TouchableOpacity,
   StatusBar,
   Image,
-  Alert,
   TextInput,
   Animated,
   Linking,
@@ -20,6 +20,7 @@ import {useDispatch, useSelector} from 'react-redux';
 
 import {fetchOrderDetails} from '../redux/orderDetailsSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import {
   submitProductRating,
   resetProductRating,
@@ -32,6 +33,7 @@ import {
 } from 'react-native-responsive-screen';
 import {cancelOrder} from '../redux/orderSlice';
 import DeliveryTracking from './deliveryTracking';
+import {AppAlert} from '../components/AppAlert';
 
 const GREEN = '#008314';
 const GRAY_900 = '#111827';
@@ -43,6 +45,7 @@ const BG_SOFT = '#F6F7FB';
 
 const OrderDetails = ({route}) => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const UniqueId = route?.params?.Uniqueid;
@@ -50,7 +53,6 @@ const OrderDetails = ({route}) => {
 
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
   const orderData = ORDERS?.find(item => item?.id == UniqueId) || {};
-  console.log(orderData, '1111S');
   let deliveryBoyData = [];
 
   if (orderData?.delivery_boy_array) {
@@ -60,14 +62,11 @@ const OrderDetails = ({route}) => {
           ? JSON.parse(orderData.delivery_boy_array)
           : orderData.delivery_boy_array;
     } catch (error) {
-      console.log('Delivery boy parse error:', error);
       deliveryBoyData = [];
     }
   }
 
   const deliveryBoy = deliveryBoyData?.[0] || {};
-
-  console.log(deliveryBoyData, '>>>>>>>>>>>>>>>>>>>125');
 
   const details = useSelector(state => state?.orderDetails?.items || {});
   const detailsLoading = useSelector(state => state?.orderDetails?.loading);
@@ -97,7 +96,12 @@ const OrderDetails = ({route}) => {
 
   useEffect(() => {
     if (productRatingState.success) {
-      Alert.alert('Product rating submitted successfully');
+      AppAlert.alert(
+        'Thanks for Rating!',
+        'Your product rating has been submitted.',
+        undefined,
+        {type: 'success'},
+      );
       dispatch(resetProductRating());
       dispatch(fetchOrderDetails({order_id: UniqueId}));
     }
@@ -105,7 +109,12 @@ const OrderDetails = ({route}) => {
 
   useEffect(() => {
     if (orderRatingState.success) {
-      Alert.alert('Order rating submitted successfully');
+      AppAlert.alert(
+        'Thanks for Your Feedback!',
+        'Your order rating has been submitted.',
+        undefined,
+        {type: 'success'},
+      );
       dispatch(resetOrderRating());
       setOrderRating(0);
       setOrderComment('');
@@ -157,7 +166,7 @@ const OrderDetails = ({route}) => {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
 
-        <View style={styles.header}>
+        <View style={[styles.header, {paddingTop: insets.top}]}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
@@ -220,8 +229,8 @@ const OrderDetails = ({route}) => {
                   {/* RIGHT SIDE IMAGE + RATING */}
 
                   <View style={styles.productRight}>
-                    <Image
-                      source={{uri: item.item_image}}
+                    <OptimizedImage
+                      uri={item.item_image}
                       style={styles.productImage}
                     />
 
@@ -252,7 +261,12 @@ const OrderDetails = ({route}) => {
                   style={styles.submitBtn}
                   onPress={() => {
                     if (!selectedRating) {
-                      Alert.alert('Please select rating');
+                      AppAlert.alert(
+                  'Rating Required',
+                  'Please tap the stars to choose a rating before submitting.',
+                  undefined,
+                  {type: 'warning'},
+                );
                       return;
                     }
 
@@ -298,7 +312,12 @@ const OrderDetails = ({route}) => {
             style={styles.submitBtn}
             onPress={() => {
               if (!orderRating) {
-                Alert.alert('Please select rating');
+                AppAlert.alert(
+                  'Rating Required',
+                  'Please tap the stars to choose a rating before submitting.',
+                  undefined,
+                  {type: 'warning'},
+                );
                 return;
               }
 
@@ -541,34 +560,46 @@ const OrderDetails = ({route}) => {
           <TouchableOpacity
             style={styles.cancelButton}
             onPress={() => {
-              Alert.alert(
-                'Cancel Order',
-                'Are you sure you want to cancel this order?',
+              AppAlert.alert(
+                'Cancel This Order?',
+                "Are you sure you want to cancel this order? This can't be undone.",
                 [
-                  {text: 'No'},
+                  {text: 'Keep Order', style: 'cancel'},
                   {
-                    text: 'Yes',
+                    text: 'Cancel Order',
+                    style: 'destructive',
                     onPress: async () => {
                       try {
                         const response = await dispatch(cancelOrder(UniqueId));
 
                         if (response?.payload?.status === 200) {
-                          Alert.alert(
-                            'Success',
-                            'Order successfully cancelled',
+                          AppAlert.alert(
+                            'Order Cancelled',
+                            'Your order has been cancelled successfully.',
+                            undefined,
+                            {type: 'success'},
                           );
                         } else if (response?.payload?.status === 300) {
-                          Alert.alert(
-                            'Unable to Cancel',
-                            'Order already accepted. Please contact support.',
+                          AppAlert.alert(
+                            "Can't Cancel This Order",
+                            'The store has already accepted this order, so it can no longer be cancelled. Please contact support for help.',
+                            undefined,
+                            {type: 'warning'},
                           );
                         } else {
-                          Alert.alert('Error', 'Something went wrong.');
+                          AppAlert.alert(
+                            'Something Went Wrong',
+                            "We couldn't cancel your order. Please try again.",
+                            undefined,
+                            {type: 'error'},
+                          );
                         }
                       } catch (error) {
-                        Alert.alert(
-                          'Error',
-                          'Failed to cancel order. Please try again.',
+                        AppAlert.alert(
+                          'Something Went Wrong',
+                          "We couldn't cancel your order. Please check your internet connection and try again.",
+                          undefined,
+                          {type: 'error'},
                         );
                       }
                     },
@@ -582,7 +613,8 @@ const OrderDetails = ({route}) => {
         )}
 
         {/* View Order Button */}
-        {orderData?.order_status === 8 && (
+        {(orderData?.order_status === 8 ||
+          orderData?.order_status_name === 'Ongoing') && (
           <TouchableOpacity
             style={styles.trackButton}
             onPress={() =>

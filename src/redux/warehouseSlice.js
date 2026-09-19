@@ -11,6 +11,8 @@ export const fetchWarehouseDetails = createAsyncThunk(
         location_longitude: longitude,
       });
 
+      console.log('Warehouse Details Response:', response.data.data); // Log the response data
+
       return response.data.data;
     } catch (error) {
       return rejectWithValue(
@@ -47,7 +49,6 @@ const warehouseSlice = createSlice({
         state.warehouses = action.payload;
 
         
-        console.log('Warehouse data+++++++++++++++++++++', action.payload);
       })
       .addCase(fetchWarehouseDetails.rejected, (state, action) => {
         state.loading = false;

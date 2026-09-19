@@ -46,7 +46,6 @@ const ProductDetailsSlice = createSlice({
       .addCase(fetchProductDetails.fulfilled, (state, action) => {
         state.loading = false
         state.product = action.payload
-        console.log(action.payload,"999999999999999999999999999")
       })
 
       // ===== FAILED =====

@@ -1,4 +1,5 @@
 import {useNavigation, CommonActions, useFocusEffect} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
@@ -10,7 +11,6 @@ import {
   StatusBar,
   Linking,
   Modal,
-  Alert,
   TouchableWithoutFeedback,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -18,6 +18,7 @@ import {useSelector, useDispatch} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {actionLogout} from '../redux/reducers/auth';
+import {clearSelectedAddress} from '../redux/addressSlice';
 import {getProfile} from '../redux/profileSlice';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import { deleteAccount } from '../redux/deleteAccountSlice';
@@ -26,18 +27,25 @@ import {
   requestNotificationPermission,
   openAppNotificationSettings,
 } from '../services/NotificationsService';
+import {
+  checkLocationPermission,
+  requestLocationPermission,
+  openAppLocationSettings,
+} from '../services/LocationPermissionService';
+import {AppAlert} from '../components/AppAlert';
 
 const GREEN = '#138A36';
 
 const Profile = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [locationEnabled, setLocationEnabled] = useState(false);
 
   /* ===================== REDUX STATE ===================== */
   const profileUser = useSelector(state => state.profile?.user);
-  console.log(profileUser,'>>>>>>>>>>>>>>>>>>>>>>???????')
   const authCustomer = useSelector(state => state.Auth?.customer);
   const {mobile} = useSelector(state => state.Auth);
   const customer = useSelector(state => state.Auth?.customer);
@@ -60,6 +68,14 @@ const Profile = () => {
 
   const displayText = `+91 ${customerMobile} | ${customerEmail}`;
 
+  // Team members get a badge plus the teams they belong to
+  // (team_names comes as a comma-separated string, e.g. "Sales,Warehouse")
+  const isTeamMember = customerData?.customer_type === 'team_member';
+  const teamNames = (customerData?.team_names || '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+
   //  const getProfile=useSelector(state=>state?.profile)
   //   console.log(getProfile,">>>>>>>>>>>>>>>>>>>>>>>>>>pppppppprrrrrrrrr")
 
@@ -68,6 +84,7 @@ const Profile = () => {
     setSettingsVisible(false);
     await AsyncStorage.clear();
     dispatch(actionLogout());
+    dispatch(clearSelectedAddress());
 
     navigation.dispatch(
       CommonActions.reset({
@@ -78,7 +95,6 @@ const Profile = () => {
   };
 
   useEffect(() => {
-    console.log(customer,"customer>>>>>>>>>>>>>>>>>")
     dispatch(getProfile({customer_id:customerId}));
   }, [customerId, dispatch]);
 
@@ -91,6 +107,9 @@ const Profile = () => {
       checkNotificationPermission().then(({enabled}) => {
         if (isActive) setNotificationsEnabled(enabled);
       });
+      checkLocationPermission().then(({enabled}) => {
+        if (isActive) setLocationEnabled(enabled);
+      });
       return () => {
         isActive = false;
       };
@@ -99,13 +118,14 @@ const Profile = () => {
 
   const handleNotificationsPress = async () => {
     if (notificationsEnabled) {
-      Alert.alert(
-        'Notifications',
-        'Notifications are enabled. You can manage them from settings.',
+      AppAlert.alert(
+        'Notifications Are On',
+        "You'll get order updates and offers. You can change this anytime in Settings.",
         [
+          {text: 'Close', style: 'cancel'},
           {text: 'Open Settings', onPress: () => openAppNotificationSettings()},
-          {text: 'Cancel', style: 'cancel'},
         ],
+        {type: 'info'},
       );
       return;
     }
@@ -114,13 +134,44 @@ const Profile = () => {
     setNotificationsEnabled(result.enabled);
 
     if (!result.enabled) {
-      Alert.alert(
-        'Notifications Disabled',
-        'Please enable notifications in settings to get order updates and offers.',
+      AppAlert.alert(
+        'Notifications Are Off',
+        'Turn on notifications in Settings to get order updates and offers.',
         [
+          {text: 'Not Now', style: 'cancel'},
           {text: 'Open Settings', onPress: () => openAppNotificationSettings()},
-          {text: 'Cancel', style: 'cancel'},
         ],
+        {type: 'warning'},
+      );
+    }
+  };
+
+  const handleLocationPress = async () => {
+    if (locationEnabled) {
+      AppAlert.alert(
+        'Location Is On',
+        'We use your location to show nearby stores and prefill your delivery address. You can change this anytime in Settings.',
+        [
+          {text: 'Close', style: 'cancel'},
+          {text: 'Open Settings', onPress: () => openAppLocationSettings()},
+        ],
+        {type: 'info'},
+      );
+      return;
+    }
+
+    const result = await requestLocationPermission();
+    setLocationEnabled(result.enabled);
+
+    if (!result.enabled) {
+      AppAlert.alert(
+        'Location Is Off',
+        'Turn on location to see stores near you and fill your delivery address automatically.',
+        [
+          {text: 'Not Now', style: 'cancel'},
+          {text: 'Open Settings', onPress: () => openAppLocationSettings()},
+        ],
+        {type: 'warning'},
       );
     }
   };
@@ -129,9 +180,9 @@ const Profile = () => {
   const handleDeleteAccount = () => {
     // setSettingsVisible(false);
 
-    Alert.alert(
-      'Delete Account',
-      'Are you sure you want to delete your account?',
+    AppAlert.alert(
+      'Delete Your Account?',
+      "Your account will be permanently deleted. This can't be undone.",
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -149,7 +200,6 @@ const Profile = () => {
           // },
           onPress:async()=>{
            const res= await dispatch(deleteAccount({customer_id:customerId}))
-           console.log(res,">>>>>>>>>>>>>.res")
            if (res){
             navigation.navigate('Login')
            }
@@ -170,6 +220,41 @@ const Profile = () => {
     </TouchableOpacity>
   );
 
+  /* ===================== PERMISSION ROW ===================== */
+  const renderPermission = (icon, title, description, enabled, onPress) => (
+    <TouchableOpacity
+      style={styles.permissionRow}
+      activeOpacity={0.8}
+      onPress={onPress}>
+      <View
+        style={[
+          styles.permissionIcon,
+          {backgroundColor: enabled ? '#E8F7EE' : '#F3F4F6'},
+        ]}>
+        <Icon name={icon} size={20} color={enabled ? GREEN : '#9CA3AF'} />
+      </View>
+
+      <View style={styles.permissionTextBox}>
+        <Text style={styles.permissionTitle}>{title}</Text>
+        <Text style={styles.permissionDescription}>{description}</Text>
+      </View>
+
+      <View
+        style={[
+          styles.permissionPill,
+          enabled ? styles.permissionPillOn : styles.permissionPillOff,
+        ]}>
+        <Text
+          style={[
+            styles.permissionPillText,
+            {color: enabled ? GREEN : '#6B7280'},
+          ]}>
+          {enabled ? 'On' : 'Off'}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+
   return (
     <>
       <ScrollView style={styles.container} showsVerticalScrobbuillIndicator={false}>
@@ -180,7 +265,7 @@ const Profile = () => {
           colors={['#A7DFB0', '#61C570', '#00A218']}
           start={{x: 0, y: 0}}
           end={{x: 0, y: 1}}
-          style={styles.header}>
+          style={[styles.header, {paddingTop: insets.top}]}>
           <TouchableOpacity
             style={styles.backBtn}
             onPress={() => navigation.goBack()}>
@@ -189,8 +274,35 @@ const Profile = () => {
 
           <View style={styles.headerContent}>
             <View style={{flex: 1}}>
-              <Text style={styles.name}>{customerName}</Text>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {customerName}
+                </Text>
+                {isTeamMember && (
+                  <Icon
+                    name="checkmark-circle"
+                    size={20}
+                    color="#FFC107"
+                    style={styles.verifiedIcon}
+                  />
+                )}
+              </View>
               <Text style={styles.subText}>{displayText}</Text>
+
+              {isTeamMember && (
+                <View style={styles.teamRow}>
+                  <View style={styles.teamBadge}>
+                    <Icon name="star" size={10} color="#5D4000" />
+                    <Text style={styles.teamBadgeText}>TEAM MEMBER</Text>
+                  </View>
+
+                  {teamNames.map((teamName, index) => (
+                    <View key={`${teamName}-${index}`} style={styles.teamChip}>
+                      <Text style={styles.teamChipText}>{teamName}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
 
            <TouchableOpacity
@@ -227,11 +339,6 @@ const Profile = () => {
           )}
           {renderItem('location-outline', 'Address', () =>
             navigation.navigate('AddressList'),
-          )}
-          {renderItem(
-            'notifications-outline',
-            notificationsEnabled ? 'Notifications: On' : 'Notifications: Off',
-            handleNotificationsPress,
           )}
         </View>
 
@@ -276,6 +383,29 @@ const Profile = () => {
               <View style={styles.bottomSheet}>
                 <View style={styles.dragBar} />
 
+                <Text style={styles.sheetTitle}>Settings</Text>
+
+                {/* ============ PERMISSIONS ============ */}
+                <Text style={styles.sheetSectionTitle}>Permissions</Text>
+
+                {renderPermission(
+                  'notifications-outline',
+                  'Notifications',
+                  'Order updates and offers',
+                  notificationsEnabled,
+                  handleNotificationsPress,
+                )}
+
+                {renderPermission(
+                  'location-outline',
+                  'Location',
+                  'Nearby stores and address autofill',
+                  locationEnabled,
+                  handleLocationPress,
+                )}
+
+                <View style={styles.sheetDivider} />
+
                 <TouchableOpacity
                   style={styles.logoutBtn}
                   onPress={handleLogout}>
@@ -310,7 +440,7 @@ const styles = StyleSheet.create({
 
   header: {
     paddingHorizontal: 16,
-    paddingTop: 45,
+    paddingTop: 20,
     paddingBottom: 30,
     borderBottomLeftRadius: 25,
     borderBottomRightRadius: 25,
@@ -326,6 +456,7 @@ const styles = StyleSheet.create({
   },
 
   name: {
+    flexShrink: 1, // leave room for the verified tick on long names
     color: '#fff',
     fontSize: 22,
     fontWeight: '700',
@@ -335,6 +466,55 @@ const styles = StyleSheet.create({
     color: '#E8F5E9',
     fontSize: 13,
     marginVertical: 4,
+  },
+
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  verifiedIcon: {
+    marginLeft: 6,
+  },
+
+  // Team badge + team names on one wrapping row under the contact line
+  teamRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+
+  teamBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFC107',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+
+  teamBadgeText: {
+    color: '#5D4000',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+
+  teamChip: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+
+  teamChipText: {
+    color: GREEN,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'capitalize',
   },
 
   avatarWrapper: {
@@ -412,7 +592,80 @@ const styles = StyleSheet.create({
     backgroundColor: '#ccc',
     borderRadius: 5,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 14,
+  },
+
+  sheetSectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+
+  sheetDivider: {
+    height: 1,
+    backgroundColor: '#EEF0F2',
+    marginTop: 14,
+    marginBottom: 18,
+  },
+
+  permissionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+
+  permissionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+
+  permissionTextBox: {
+    flex: 1,
+  },
+
+  permissionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+  },
+
+  permissionDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+
+  permissionPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+
+  permissionPillOn: {
+    backgroundColor: '#E8F7EE',
+  },
+
+  permissionPillOff: {
+    backgroundColor: '#F3F4F6',
+  },
+
+  permissionPillText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 
   logoutBtn: {

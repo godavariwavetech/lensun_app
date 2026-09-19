@@ -1,4 +1,4 @@
-import React, {useEffect, useState, useRef} from 'react';
+import React, {useEffect, useState, useRef, useMemo, useCallback} from 'react';
 import {
   View,
   Text,
@@ -10,44 +10,59 @@ import {
   TextInput,
   Dimensions,
   RefreshControl,
-  Alert,
+  FlatList,
+  InteractionManager,
+  BackHandler,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchCategories} from '../redux/categorySlice';
 import {fetchSubCategories} from '../redux/subcategorySlice';
 import {getFCMToken, fetchFCMToken} from '../services/NotificationsService';
 import {customerLogin, postPlayerId} from '../redux/reducers/auth';
 import SkeletonLoader from '../components/SkeletonLoader';
+import useDeliveryLabel from '../hooks/useDeliveryLabel';
 import {getBanners} from '../redux/bannerSlice';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
 import {
   selectCartItems,
-  selectCartTotalItems,
-  selectCartTotalAmount,
   incrementQuantity,
   decrementQuantity,
   clearCart,
 } from '../redux/CartSlice';
 import FastImage from 'react-native-fast-image';
+import OptimizedImage from '../components/OptimizedImage';
 import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 import LocationService from '../utils/LocationService';
 import {getBulkOrders} from '../redux/bulkOrderSlice';
+import {fetchPrebookingItems} from '../redux/prebookingSlice';
+import PrebookingSection from '../components/PrebookingSection';
 import {
   responsiveHeight,
   responsiveWidth,
 } from 'react-native-responsive-dimensions';
+import {AppAlert} from '../components/AppAlert';
+import {isSoldOutProduct} from '../utils/utils';
+import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
+// trendingCard width (130) + marginLeft (5) + marginRight (10)
+const SPECIAL_CARD_WIDTH = 145;
+
+const EMPTY_SECTIONS = [];
+const tagSectionKey = ([sectionTitle]) => sectionTitle;
+
 const GREEN = '#16a34a';
 const LIGHT_GREEN = '#e7f6ee';
 const GRAY = '#f6f6f6';
+
 /* ⭐ RATING HELPER (NEW) */
 const renderStars = rating => {
   const stars = [];
@@ -70,6 +85,264 @@ const renderStars = rating => {
   return stars;
 };
 
+/* ================= SPECIAL TAGS PRODUCT CARD (memoized) ================= */
+const SpecialTagsCard = React.memo(
+  ({
+    item,
+    inCartItem,
+    cartEmpty,
+    cartPrebookingStatus,
+    onOpen,
+    onAdd,
+    onClearCartAndAdd,
+  }) => {
+    const dispatch = useDispatch();
+    const soldOut = isSoldOutProduct(item);
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={() => onOpen(item)}
+        style={styles.trendingCard}>
+        <View>
+          {Number(item.discount_percentage) > 0 && (
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountText}>
+                ↓ {item.discount_percentage}%
+              </Text>
+            </View>
+          )}
+
+          <FastImage
+            source={{uri: item.item_image}}
+            style={styles.trendingImage}
+            resizeMode={FastImage.resizeMode.cover}
+          />
+          {item?.prebookingstatus == 0 && (
+            <View style={styles.preBooking}>
+              <Text style={styles.preBookingText}>Pre Booking</Text>
+            </View>
+          )}
+
+          {soldOut && <SoldOutBadge />}
+
+          {soldOut ? (
+            <SoldOutAddButton label="Add" style={styles.plusBtn} />
+          ) : !inCartItem ? (
+            <TouchableOpacity
+              style={styles.plusBtn}
+              onPress={e => {
+                e.stopPropagation();
+                if (
+                  cartEmpty ||
+                  cartPrebookingStatus === item?.prebookingstatus
+                ) {
+                  onAdd(item);
+                } else {
+                  onClearCartAndAdd(item);
+                }
+              }}>
+              <Text style={styles.plusText}>Add</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.qtyBox}>
+              <TouchableOpacity
+                onPress={() => dispatch(decrementQuantity(inCartItem))}
+                style={styles.qtyBtnTouchable}>
+                <Text style={styles.qtyBtn}>−</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.qty}>{inCartItem?.quantity}</Text>
+
+              <TouchableOpacity
+                onPress={() => dispatch(incrementQuantity(inCartItem))}
+                style={styles.qtyBtnTouchable}>
+                <Text style={styles.qtyBtn}>+</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.weightRow}>
+          <Image
+            source={
+              item.filter_two == 1
+                ? require('../assets/nv.png')
+                : require('../assets/veg.png')
+            }
+            style={styles.weightDot}
+          />
+
+          <Text style={styles.weightText}>{item.quantity}</Text>
+        </View>
+
+        <Text numberOfLines={1} style={styles.trendingName}>
+          {item.item_name}
+        </Text>
+        <View style={styles.ratingBadge}>
+          {renderStars(item.product_rating)}
+          <Text style={styles.ratingValue}>
+            ({Number(item?.product_rating || 0).toFixed(1)})
+          </Text>
+        </View>
+        <Text style={styles.offerText}>
+          {item.discount_percentage || 0}% OFF
+        </Text>
+
+        <View style={styles.priceRow}>
+          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
+          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  },
+);
+
+/* ================= SPECIAL TAGS SECTION (memoized) ================= */
+const SpecialTagsSection = React.memo(
+  ({
+    name,
+    products,
+    cartMap,
+    cartEmpty,
+    cartPrebookingStatus,
+    onOpen,
+    onAdd,
+    onClearCartAndAdd,
+  }) => (
+    <View style={styles.sectionWrapper}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginBottom: 10,
+        }}>
+        <Text style={styles.sectionTitle}>{name}</Text>
+
+        <View
+          style={{
+            flex: 1,
+            height: 2,
+            backgroundColor: '#E5E5E5',
+            marginLeft: 10,
+          }}
+        />
+      </View>
+
+      {/* Virtualized: some tags have 200+ products, rendering them all at once froze the screen */}
+      <FlatList
+        horizontal
+        data={products}
+        extraData={cartMap}
+        showsHorizontalScrollIndicator={false}
+        // unique_code repeats across items, so the index keeps keys unique
+        keyExtractor={(item, index) =>
+          `${item?.unique_code || item?.id}-${index}`
+        }
+        getItemLayout={(_, index) => ({
+          length: SPECIAL_CARD_WIDTH,
+          offset: SPECIAL_CARD_WIDTH * index,
+          index,
+        })}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={3}
+        removeClippedSubviews
+        renderItem={({item}) => (
+          <SpecialTagsCard
+            item={item}
+            inCartItem={cartMap.get(item.id)}
+            cartEmpty={cartEmpty}
+            cartPrebookingStatus={cartPrebookingStatus}
+            onOpen={onOpen}
+            onAdd={onAdd}
+            onClearCartAndAdd={onClearCartAndAdd}
+          />
+        )}
+      />
+    </View>
+  ),
+);
+
+/* ================= HORIZONTAL BANNER CAROUSEL (memoized) =================
+ * Owns its own auto-scroll state, so the 3s timer no longer re-renders the
+ * whole Home screen. */
+const BannerCarousel = React.memo(({banners, onPressBanner}) => {
+  const scrollRef = useRef(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    setCurrentIndex(0);
+    scrollRef.current?.scrollTo({x: 0, animated: false});
+    if (banners.length < 2) return;
+
+    const interval = setInterval(() => {
+      setCurrentIndex(index => {
+        const nextIndex = (index + 1) % banners.length;
+        scrollRef.current?.scrollTo({
+          x: nextIndex * SCREEN_WIDTH,
+          animated: true,
+        });
+        return nextIndex;
+      });
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [banners]);
+
+  if (banners.length === 0) return null;
+
+  return (
+    <>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        style={{width: SCREEN_WIDTH}}
+        onMomentumScrollEnd={event => {
+          setCurrentIndex(
+            Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH),
+          );
+        }}>
+        {banners.map((item, index) => (
+          <View
+            key={item?.id || index}
+            style={{width: SCREEN_WIDTH, paddingHorizontal: 16}}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => onPressBanner(item)}>
+              <FastImage
+                source={{uri: item?.banner_image}}
+                resizeMode={FastImage.resizeMode.contain}
+                style={{
+                  width: SCREEN_WIDTH - 32,
+                  height: SCREEN_HEIGHT * 0.25,
+                  borderRadius: 12,
+                }}
+              />
+            </TouchableOpacity>
+          </View>
+        ))}
+      </ScrollView>
+
+      <View style={styles.paginationContainer}>
+        {banners.map((_, index) => (
+          <View
+            key={index}
+            style={[styles.dot, currentIndex === index && styles.activeDot]}
+          />
+        ))}
+      </View>
+    </>
+  );
+});
+
+// One tag group comes back with 200+ products; a horizontal row that long is
+// pure cost with no one scrolling to the end.
+const MAX_ITEMS_PER_TAG_ROW = 20;
+
 const Home = () => {
   const {
     addressList,
@@ -89,6 +362,7 @@ const Home = () => {
   const [colour, setcolour] = useState('red');
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const {handleAddToCart} = useAddToCart();
   // const TOP_CATEGORIES = [
   //   {id: 1, label: 'Grocery', icon: 'basket'},
@@ -116,15 +390,115 @@ const Home = () => {
     bestSellers,
   } = useSelector(state => state?.specialTags);
   const cartItems = useSelector(selectCartItems);
-  const cartTotalItems = useSelector(selectCartTotalItems);
-  const cartTotalAmount = useSelector(selectCartTotalAmount);
+
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
   const locationId = useSelector(state => state?.warehouse?.warehouses);
   const selectedAddress = useSelector(state => state?.address?.selectedAddress);
-  const bannerScrollRef = useRef(null);
-  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  // Falls back to the device's current location (then to a prompt) when the
+  // user has no saved address, so the header is never blank.
+  const deliveryLabel = useDeliveryLabel();
+  // Mount the special-tag sections once the navigation animation finishes,
+  // in a single render. (The old one-section-per-60ms reveal re-rendered the
+  // whole screen 30+ times in a row.)
+  const [tagsReady, setTagsReady] = useState(false);
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() =>
+      setTagsReady(true),
+    );
+    return () => task.cancel();
+  }, []);
 
-  const horizontalBanners = bannerss?.filter(
-    item => item?.banner_type == 0 && item?.category_id == selectedCategory,
+  // Android back from the Home tab must return to the category picker, not
+  // exit the app. Depending on how the user got here the tabs can be the only
+  // screen on the stack (login and OTP both reset to a single route), and then
+  // the default back behaviour closes the app.
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        } else {
+          navigation.navigate('HomeScreen');
+        }
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        onBackPress,
+      );
+      return () => subscription.remove();
+    }, [navigation]),
+  );
+
+  // Pre-booking items (also removes any sold-out ones from the cart).
+  // Deferred until after the navigation animation: the response is ~270KB of
+  // JSON and parsing it mid-transition is what makes the category tap feel
+  // like it hangs.
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() =>
+      dispatch(fetchPrebookingItems()),
+    );
+    return () => task.cancel();
+  }, [dispatch]);
+
+  const tagSections = useMemo(() => {
+    // The API returns 34 groups, several of which differ only by case
+    // ("Fresh"/"fresh", "Best seller"/"Bestseller"), which showed up as
+    // duplicate rows. Merge them, then cap each row: one group ("Others")
+    // carries 200+ products, and nobody scrolls a horizontal list that far.
+    const merged = new Map();
+
+    Object.entries(specialTagsData || {}).forEach(([name, products]) => {
+      if (!products?.length) {
+        return;
+      }
+      const key = name.trim().toLowerCase();
+      const existing = merged.get(key);
+      if (existing) {
+        existing[1] = existing[1].concat(products);
+      } else {
+        merged.set(key, [name.trim(), [...products]]);
+      }
+    });
+
+    return [...merged.values()].map(([name, products]) => {
+      const seen = new Set();
+      const unique = products.filter(product => {
+        const id = `${product?.unique_code || ''}-${product?.id}`;
+        if (seen.has(id)) {
+          return false;
+        }
+        seen.add(id);
+        return true;
+      });
+      return [name, unique.slice(0, MAX_ITEMS_PER_TAG_ROW)];
+    });
+  }, [specialTagsData]);
+
+  const horizontalBanners = useMemo(
+    () =>
+      bannerss?.filter(
+        item => item?.banner_type == 0 && item?.category_id == selectedCategory,
+      ) || [],
+    [bannerss, selectedCategory],
+  );
+
+  const openBanner = useCallback(
+    item => {
+      if (item?.product_assign == 1 && item?.item_id && item?.item_id != 0) {
+        navigation.navigate('products', {
+          item_id: item?.item_id,
+          category_id: item?.category_id,
+          ...item,
+        });
+      }
+    },
+    [navigation],
   );
   // console.log(locationId,'------------idddd-----------------------')
 
@@ -137,10 +511,6 @@ const Home = () => {
   const locateMe = async () => {
     try {
       const currentLocation = await LocationService.getLocation();
-      console.log(
-        currentLocation,
-        '*****************************************123',
-      );
       // console.log()
      const resp = await dispatch(
         fetchWarehouseDetails({
@@ -148,7 +518,6 @@ const Home = () => {
           longitude: currentLocation?.coords?.longitude,
         }),
       );
-      console.log(">>>>>>>>>>>>>RESSSSSSS",resp)
     } catch (error) {
       // console.log('Location Error:', error);
     }
@@ -168,6 +537,67 @@ const Home = () => {
       }),
     );
   };
+
+  /* ================= SPECIAL TAGS CALLBACKS (stable) ================= */
+  const openProduct = useCallback(
+    item =>
+      navigation.push('productDetails', {
+        UniqueCode: item.unique_code,
+        category_id: item.category_id,
+        subCategory: item.sub_category_id,
+      }),
+    [navigation],
+  );
+
+  // Read the latest cart through refs so these callbacks keep the same identity
+  // across cart changes; otherwise every memoized product card re-renders on
+  // each add/remove.
+  const cartItemsRef = useRef(cartItems);
+  cartItemsRef.current = cartItems;
+  const handleAddToCartRef = useRef(handleAddToCart);
+  handleAddToCartRef.current = handleAddToCart;
+
+  const addProduct = useCallback(item => {
+    const items = cartItemsRef.current;
+    if (
+      items.length === 0 ||
+      items[0].prebookingstatus === item?.prebookingstatus
+    ) {
+      handleAddToCartRef.current({
+        ...item,
+        id: item.id,
+        name: item.item_name,
+        image: item.item_image,
+        price: item.selling_price,
+      });
+    }
+  }, []);
+
+  const clearCartAndAddProduct = useCallback(
+    item => {
+      AppAlert.alert(
+        'Replace Cart Items?',
+        'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
+        [
+          {text: 'Keep Cart', style: 'cancel'},
+          {
+            text: 'Clear & Add',
+            onPress: () => {
+              dispatch(clearCart());
+              handleAddToCartRef.current({
+                ...item,
+                id: item.id,
+                name: item.item_name,
+                image: item.item_image,
+                price: item.selling_price,
+              });
+            },
+          },
+        ],
+      );
+    },
+    [dispatch],
+  );
 
   useEffect(() => {
     // Bulk orders, charges, categories, subcategories, banners, addresses,
@@ -198,99 +628,97 @@ const Home = () => {
       setSelectedCategory(categoryId);
       // setcolour(MainCategories[0]?.color_code);
     }
-  }, [MainCategories]);
+  }, [categoryId, MainCategories]);
 
   const onRefresh = async () => {
     try {
       setRefreshing(true);
 
-      await locateMe();
-
-      await dispatch(getBulkOrders(1));
-      await dispatch(fetchCategories());
-      await dispatch(fetchSubCategories(categoryId));
-      await dispatch(getBanners());
-      await dispatch(fetchSpecialTagItems());
-
-      if (customerId) {
-        await dispatch(getCustomerAddresses(customerId));
-      }
+      // These were awaited one after another, so a refresh took as long as all
+      // seven round trips added together. They don't depend on each other.
+      await Promise.all([
+        locateMe(),
+        dispatch(getBulkOrders(1)),
+        dispatch(fetchCategories()),
+        dispatch(fetchSubCategories(categoryId)),
+        dispatch(getBanners()),
+        // force: the freshness window must not swallow a deliberate refresh
+        dispatch(fetchSpecialTagItems({force: true})),
+        dispatch(fetchPrebookingItems({force: true})),
+        customerId ? dispatch(getCustomerAddresses(customerId)) : null,
+      ]);
     } catch (error) {
-      console.log('Refresh error:', error);
     } finally {
       setRefreshing(false);
     }
   };
 
-  useEffect(() => {
-    const filteredBanners = bannerss?.filter(
-      item => item?.banner_type == 0 && item?.category_id == selectedCategory,
-    );
+  const tagsVisible = !specialTagsLoading && tagsReady;
+  const cartEmpty = cartItems.length === 0;
+  const cartPrebookingStatus = cartItems[0]?.prebookingstatus;
 
-    if (!filteredBanners || filteredBanners.length === 0) return;
-
-    const interval = setInterval(() => {
-      let nextIndex = currentBannerIndex + 1;
-
-      if (nextIndex >= filteredBanners.length) {
-        nextIndex = 0;
-      }
-
-      bannerScrollRef.current?.scrollTo({
-        x: nextIndex * SCREEN_WIDTH, // 🔥 corrected
-        animated: true,
-      });
-
-      setCurrentBannerIndex(nextIndex);
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [currentBannerIndex, bannerss, selectedCategory]);
-  console.log(selectedAddress , ">>>>>>>>>>>>>>>>");
-  console.log(
-    {
-      addressLocationId: reduxSelectedAddress?.location_id,
-      warehouseLocationId: locationId?.[0]?.location_id,
-    },
-    '>>>>>>>>>>>>>>>> HOME location_id',
+  const renderTagSection = useCallback(
+    ({item: [sectionTitle, products]}) => (
+      <SpecialTagsSection
+        name={sectionTitle}
+        products={products}
+        cartMap={cartItemMap}
+        cartEmpty={cartEmpty}
+        cartPrebookingStatus={cartPrebookingStatus}
+        onOpen={openProduct}
+        onAdd={addProduct}
+        onClearCartAndAdd={clearCartAndAddProduct}
+      />
+    ),
+    [
+      cartItemMap,
+      cartEmpty,
+      cartPrebookingStatus,
+      openProduct,
+      addProduct,
+      clearCartAndAddProduct,
+    ],
   );
 
-  return (
-    <View style={styles.container}>
-      <StatusBar backgroundColor={'transparent'} translucent />
-      {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
-      {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={['#FF5900']} // Android spinner color
-            tintColor="#FF5900" // iOS spinner color
-          />
-        }>
+  // The header - banner, delivery label, every category, the carousel, every
+  // sub-category and the pre-booking row - used to be inline JSX. That rebuilt
+  // the whole subtree on EVERY Home render, including every add-to-cart, even
+  // though none of it reads cart state. Memoised against only what it actually
+  // uses, so cart updates now re-render just the product rows.
+  const listHeader = useMemo(
+    () => (
+      <>
         {/* 🔶 Banner section – skeleton only when categories (banner) loading */}
         {categoriesLoading ? (
           <SkeletonLoader type="homeBanner" />
         ) : (
-          <View style={[styles.banner]}>
+          <View style={[styles.banner, {paddingTop: insets.top}]}>
             <View style={styles.bannerContent}>
               <View style={styles.deliverContainer}>
                 <TouchableOpacity
                   onPress={() => navigation.navigate('AddressList')}>
                   <Text style={styles.deliverText}>
-                    Deliver to{' '}
-                    <Text numberOfLines={1} style={{fontWeight: '700'}}>
-                      {reduxSelectedAddress?.address_type}
+                    {deliveryLabel.isCurrentLocation
+                      ? 'Deliver near'
+                      : 'Deliver to'}{' '}
+                    <Text numberOfLines={1} style={styles.deliverName}>
+                      {deliveryLabel.title}
                     </Text>{' '}
                     ▼
                   </Text>
                   <Text numberOfLines={1} style={styles.address}>
-                    {reduxSelectedAddress?.full_address}
+                    {deliveryLabel.subtitle}
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              <TouchableOpacity
+                style={styles.notificationBtn}
+                activeOpacity={0.8}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+                onPress={() => navigation.navigate('Notifications')}>
+                <Icon name="notifications-outline" size={22} color="#000" />
+              </TouchableOpacity>
 
               <View style={styles.bannerImageContainer}>
                 {bannerss
@@ -324,43 +752,46 @@ const Home = () => {
                       />
                     </TouchableOpacity>
                   ))}
+              </View>
 
-                <View style={styles.categoryBar}>
-                  {MainCategories?.map(category => {
-                    const isSelected = selectedCategory === category?.id;
-                    return (
-                      <TouchableOpacity
-                        key={category.id}
-                        onPress={() => {
-                          setSelectedCategory(category?.id);
-                          dispatch(fetchSubCategories(category?.id));
-                        }}
+              {/* Floating category switcher, overlapping the banner's bottom edge */}
+              <View style={styles.categoryBar}>
+                {MainCategories?.map(category => {
+                  const isSelected = selectedCategory === category?.id;
+                  const count = MainCategories.length;
+                  // exact share of the card's inner width (margins 12*2, padding 6*2, gaps 6)
+                  const buttonWidth = Math.floor(
+                    (SCREEN_WIDTH - 24 - 12 - 6 * (count - 1)) / count,
+                  );
+                  return (
+                    <TouchableOpacity
+                      key={category.id}
+                      onPress={() => {
+                        setSelectedCategory(category?.id);
+                        dispatch(fetchSubCategories(category?.id));
+                      }}
+                      activeOpacity={0.8}
+                      style={[
+                        styles.categoryButton,
+                        {width: buttonWidth},
+                        isSelected && styles.categoryButtonActive,
+                      ]}>
+                      <OptimizedImage
+                        uri={category?.category_image}
+                        resizeMode="contain"
+                        style={styles.categoryIcon}
+                      />
+                      <Text
+                        numberOfLines={2}
                         style={[
-                          styles.categoryButton,
-                          isSelected && styles.categoryButtonActive,
+                          styles.categoryLabel,
+                          isSelected && styles.categoryLabelSelected,
                         ]}>
-                        <Image
-                          source={{uri: category?.category_image}}
-                          resizeMode="contain"
-                          style={{
-                            width: SCREEN_WIDTH * 0.10,
-                            height: SCREEN_WIDTH * 0.10,
-                            minWidth: 38,
-                            minHeight: 38,
-                            aspectRatio: 1,
-                          }}
-                        />
-                        <Text
-                          style={[
-                            styles.categoryLabel,
-                            isSelected && styles.categoryLabelSelected,
-                          ]}>
-                          {category?.category_name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                        {category?.category_name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           </View>
@@ -406,82 +837,10 @@ const Home = () => {
         {/* banner */}
         {/* ================= BANNER SECTION ================= */}
 
-        {(() => {
-          const horizontalBanners =
-            bannerss?.filter(
-              item =>
-                item?.banner_type == 0 && item?.category_id == selectedCategory,
-            ) || [];
-
-          if (horizontalBanners.length === 0) return null;
-
-          return (
-            <>
-              <ScrollView
-                ref={bannerScrollRef}
-                horizontal
-                pagingEnabled
-                bounces={false}
-                showsHorizontalScrollIndicator={false}
-                style={{width: SCREEN_WIDTH}}
-                contentContainerStyle={{paddingHorizontal: 0}}
-                onMomentumScrollEnd={event => {
-                  const index = Math.round(
-                    event.nativeEvent.contentOffset.x / SCREEN_WIDTH,
-                  );
-                  setCurrentBannerIndex(index);
-                }}>
-                {horizontalBanners.map((item, index) => (
-                  <View
-                    key={item?.id || index}
-                    style={{
-                      width: SCREEN_WIDTH,
-                      paddingHorizontal: 16, // side spacing
-                    }}>
-                    <TouchableOpacity
-                      activeOpacity={0.9}
-                      onPress={() => {
-                        if (
-                          item?.product_assign == 1 &&
-                          item?.item_id &&
-                          item?.item_id != 0
-                        ) {
-                          navigation.navigate('products', {
-                            item_id: item?.item_id,
-                            category_id: item?.category_id,
-                            ...item,
-                          });
-                        }
-                      }}>
-                      <FastImage
-                        source={{uri: item?.banner_image}}
-                        resizeMode={FastImage.resizeMode.contain}
-                        style={{
-                          width: SCREEN_WIDTH - 32,
-                          height: SCREEN_HEIGHT * 0.25,
-                          borderRadius: 12,
-                        }}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </ScrollView>
-
-              {/* ===== Pagination Dots ===== */}
-              <View style={styles.paginationContainer}>
-                {horizontalBanners.map((_, index) => (
-                  <View
-                    key={index}
-                    style={[
-                      styles.dot,
-                      currentBannerIndex === index && styles.activeDot,
-                    ]}
-                  />
-                ))}
-              </View>
-            </>
-          );
-        })()}
+        <BannerCarousel
+          banners={horizontalBanners}
+          onPressBanner={openBanner}
+        />
 
         {/* 🔶 Categories */}
         <View style={styles.sectionWrapper}>
@@ -521,11 +880,11 @@ const Home = () => {
                       alignItems: 'center',
                       justifyContent: 'center',
                       overflow: 'hidden',
-                      padding: 8,
+                      padding: 2,
                     }}>
-                    <Image
+                    <OptimizedImage
                       style={styles.categoryImg}
-                      source={{uri: item.sub_category_image}}
+                      uri={item.sub_category_image}
                       resizeMode="contain"
                     />
                   </View>
@@ -538,243 +897,66 @@ const Home = () => {
           )}
         </View>
 
-        <View style={{paddingBottom: responsiveHeight(7)}}>
-          {specialTagsLoading ? (
+        {/* 🔶 Pre-Booking items for the selected category */}
+        {tagsReady && <PrebookingSection categoryId={selectedCategory} />}
+      </>
+    ),
+    [
+      categoriesLoading,
+      deliveryLabel,
+      MainCategories,
+      SubCategories,
+      subCategoriesLoading,
+      selectedCategory,
+      horizontalBanners,
+      bannerss,
+      tagsReady,
+      openBanner,
+      insets.top,
+      navigation,
+      dispatch,
+    ],
+  );
+
+  return (
+    <View style={styles.container}>
+      <StatusBar backgroundColor={'transparent'} translucent />
+      {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
+      {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
+      {/* A vertical FlatList instead of a ScrollView: the 30+ special-tag rows
+          are virtualized, so only the rows near the viewport are mounted. */}
+      <FlatList
+        data={tagsVisible ? tagSections : EMPTY_SECTIONS}
+        keyExtractor={tagSectionKey}
+        renderItem={renderTagSection}
+        extraData={cartItemMap}
+        initialNumToRender={1}
+        maxToRenderPerBatch={2}
+        windowSize={5}
+        // Detach off-screen rows from the native view hierarchy: with 30+
+        // sections each holding a horizontal list, keeping them all attached is
+        // what makes scrolling and gestures feel heavy.
+        removeClippedSubviews
+        updateCellsBatchingPeriod={60}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{paddingBottom: responsiveHeight(7)}}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#FF5900']} // Android spinner color
+            tintColor="#FF5900" // iOS spinner color
+          />
+        }
+        ListFooterComponent={
+          tagsVisible ? null : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <SkeletonLoader type="productCard" count={3} />
             </ScrollView>
-          ) : (
-            Object.entries(specialTagsData || {}).map(
-              ([sectionTitle, products]) => {
-                if (!products || products.length === 0) return null;
-
-                return (
-                  <View style={styles.sectionWrapper} key={sectionTitle}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        marginBottom: 10,
-                      }}>
-                      <Text style={styles.sectionTitle}>{sectionTitle}</Text>
-
-                      <View
-                        style={{
-                          flex: 1,
-                          height: 2,
-                          backgroundColor: '#E5E5E5',
-                          marginLeft: 10,
-                        }}
-                      />
-                    </View>
-
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}>
-                      {products.map((item, index) => {
-                        const isInCart = cartItems.filter(
-                          cartItem => cartItem.id === item.id,
-                        );
-
-                        return (
-                          <TouchableOpacity
-                            key={index}
-                            activeOpacity={0.9}
-                            onPress={() =>
-                              navigation.push('productDetails', {
-                                UniqueCode: item.unique_code,
-                                category_id: item.category_id,
-                                subCategory: item.sub_category_id,
-                              })
-                            }>
-                            <View style={styles.trendingCard}>
-                              <View>
-                                {/* DISCOUNT */}
-                                {Number(item.discount_percentage) > 0 && (
-                                  <View style={styles.discountBadge}>
-                                    <Text style={styles.discountText}>
-                                      ↓ {item.discount_percentage}%
-                                    </Text>
-                                  </View>
-                                )}
-
-                                {/* IMAGE */}
-                                <Image
-                                  source={{uri: item.item_image}}
-                                  style={styles.trendingImage}
-                                />
-                                {item?.prebookingstatus == 0 && (
-                                  <View style={styles.preBooking}>
-                                    <Text style={styles.preBookingText}>
-                                      Pre Booking
-                                    </Text>
-                                  </View>
-                                )}
-
-                                {/* RATING
-                                {Number(item.product_rating) > 0 && (
-                                  <View style={styles.ratingBadge}>
-                                    <Text style={styles.ratingValue}>
-                                      {item.product_rating} ★
-                                    </Text>
-                                  </View>
-                                )} */}
-
-                                {/* ADD / QTY */}
-                                {isInCart?.length === 0 ? (
-                                  <TouchableOpacity
-                                    style={styles.plusBtn}
-                                    onPress={e => {
-                                      e.stopPropagation();
-                                      if (
-                                        cartItems.length === 0 ||
-                                        cartItems[0].prebookingstatus ===
-                                          item?.prebookingstatus
-                                      ) {
-                                        handleAddToCart({
-                                          ...item,
-                                          id: item.id,
-                                          name: item.item_name,
-                                          image: item.item_image,
-                                          price: item.selling_price,
-                                        });
-                                      } else {
-                                        Alert.alert(
-                                          'Failed',
-                                          'Do you want to clear the cart and add this item?',
-                                          [
-                                            {text: 'Cancel', style: 'cancel'},
-                                            {
-                                              text: 'Clear Cart',
-                                              onPress: () => {
-                                                dispatch(clearCart());
-                                                handleAddToCart({
-                                                  ...item,
-                                                  id: item.id,
-                                                  name: item.item_name,
-                                                  image: item.item_image,
-                                                  price: item.selling_price,
-                                                });
-                                              },
-                                            },
-                                          ],
-                                        );
-                                      }
-                                    }}
-
-                                    //                   onPress={e => {
-                                    //                         if (
-                                    //   cartItems.length === 0 ||
-                                    //   cartItems[0].prebookingstatus === item?.prebookingstatus
-                                    // ){}
-                                    //                     e.stopPropagation();
-                                    //                     handleAddToCart({
-                                    //                       ...item,
-                                    //                       id: item.id,
-                                    //                       name: item.item_name,
-                                    //                       image: item.item_image,
-                                    //                       price: item.selling_price,
-                                    //                     });
-                                    //                   }}
-                                  >
-                                    <Text style={styles.plusText}>Add</Text>
-                                  </TouchableOpacity>
-                                ) : (
-                                  <View style={styles.qtyBox}>
-                                    <TouchableOpacity
-                                      onPress={() =>
-                                        dispatch(decrementQuantity(item))
-                                      }
-                                      style={styles.qtyBtnTouchable}>
-                                      <Text style={styles.qtyBtn}>−</Text>
-                                    </TouchableOpacity>
-
-                                    <Text style={styles.qty}>
-                                      {isInCart[0]?.quantity}
-                                    </Text>
-
-                                    <TouchableOpacity
-                                      onPress={() =>
-                                        dispatch(incrementQuantity(item))
-                                      }
-                                      style={styles.qtyBtnTouchable}>
-                                      <Text style={styles.qtyBtn}>+</Text>
-                                    </TouchableOpacity>
-                                  </View>
-                                )}
-                              </View>
-
-                              {/* WEIGHT */}
-                              <View style={styles.weightRow}>
-                                <Image
-                                  source={
-                                    item.filter_two == 1
-                                      ? require('../assets/nv.png')
-                                      : require('../assets/veg.png')
-                                  }
-                                  style={styles.weightDot}
-                                />
-
-                                <Text style={styles.weightText}>
-                                  {item.quantity}
-                                </Text>
-                              </View>
-
-                              {/* NAME */}
-                              <Text
-                                numberOfLines={1}
-                                style={styles.trendingName}>
-                                {item.item_name}
-                              </Text>
-                              {/* ⭐ RATING (FIXED) */}
-                              <View style={styles.ratingBadge}>
-                                {renderStars(item.product_rating)}
-                                <Text style={styles.ratingValue}>
-                                  (
-                                  {Number(item?.product_rating || 0).toFixed(1)}
-                                  )
-                                </Text>
-                              </View>
-                              {/* OFFER */}
-                              <Text style={styles.offerText}>
-                                {item.discount_percentage || 0}% OFF
-                              </Text>
-
-                              {/* PRICE */}
-                              {/* <View style={styles.priceRow}>
-                                <View style={styles.pricePill}>
-                                  <Text style={styles.price}>
-                                    ₹{item.selling_price}
-                                  </Text>
-                                </View>
-                                {Number(item.actual_price) > 0 && (
-                                  <Text style={styles.mrp}>
-                                    ₹{item.actual_price}
-                                  </Text>
-                                )}
-                              </View> */}
-
-                              {/* PRICE */}
-                              <View style={styles.priceRow}>
-                                <Text style={styles.productPrice}>
-                                  ₹{item.selling_price}
-                                </Text>
-                                <Text style={styles.actualPrice}>
-                                  MRP ₹{item.actual_price}
-                                </Text>
-                              </View>
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                );
-              },
-            )
-          )}
-        </View>
-      </ScrollView>
+          )
+        }
+        ListHeaderComponent={listHeader}
+      />
       {/* 🔶 Floating Cart */}
 
       {/* 🔶 Dynamic Special Tags Sections */}
@@ -808,9 +990,29 @@ const styles = StyleSheet.create({
     left: SCREEN_WIDTH * 0.03,
     // padding: SCREEN_WIDTH * 0.05, // Responsive padding
   },
+  notificationBtn: {
+    position: 'absolute',
+    top: SCREEN_HEIGHT * 0.03, // lines up with the "Deliver to" block
+    right: 14,
+    zIndex: 2,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 2},
+  },
   deliverText: {
     color: '#0b0b0b',
     fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Responsive font size with max cap
+  },
+  deliverName: {
+    fontWeight: '700',
   },
   address: {
     color: '#141212',
@@ -849,8 +1051,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   categoryImg: {
-    width: '70%',
-    height: '70%',
+    width: '95%',
+    height: '95%',
     resizeMode: 'contain',
   },
   categoryText: {
@@ -965,48 +1167,59 @@ const styles = StyleSheet.create({
   //   alignItems: 'centre',
   // },
 
+  // White floating card that overlaps the bottom of the top banner
   categoryBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    position: 'absolute',
-    bottom: 0,
-    width: SCREEN_WIDTH, // Full width for proper distribution
+    alignItems: 'stretch',
+    marginHorizontal: 12,
+    marginTop: -28,
+    marginBottom: 10, // room for the shadow (banner clips overflow)
+    padding: 6,
+    gap: 6,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 6,
   },
 
   categoryButton: {
     alignItems: 'center',
-    padding: 10,
-    flex: 1, // Use flex instead of minWidth for responsive sizing
-    backgroundColor: '#fff',
-    minWidth: SCREEN_WIDTH * 0.25, // Minimum width for small screens
+    paddingTop: 6,
+    paddingBottom: 6,
+    paddingHorizontal: 4,
+    borderRadius: 12,
   },
 
   categoryButtonActive: {
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    backgroundColor: 'transparent',
+    backgroundColor: '#FFF1E8',
   },
 
-  categoryButtonSelected: {
-    backgroundColor: '#A8651E',
+  categoryIcon: {
+    width: SCREEN_WIDTH * 0.16,
+    height: SCREEN_WIDTH * 0.16,
   },
 
   categoryLabel: {
-    fontSize: 12,
-    color: '#888',
+    fontSize: 11,
+    lineHeight: 14,
+    color: '#555',
+    fontWeight: '600',
+    textAlign: 'center',
     marginTop: 4,
   },
 
   categoryLabelSelected: {
-    color: '#fff',
-    fontWeight: '600',
+    color: '#FF5900',
+    fontWeight: '700',
   },
   trendingCard: {
-    width: SCREEN_WIDTH * 0.05, // Responsive width (45% of screen)
+    width: 130, // fixed: must match SPECIAL_CARD_WIDTH used by getItemLayout
     padding: 12,
     marginRight: 10,
     marginLeft: 5,
-    minWidth: 130, // Minimum width for very small screens
   },
 
   discountBadge: {

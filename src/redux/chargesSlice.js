@@ -10,8 +10,6 @@ export const getChargesInfo = createAsyncThunk(
       const response = await api.get('/public_app/getchargesinfo');
       return response.data;
     } catch (error) {
-      console.log(">>>>>>>>>>>> CHARGES ERROR", error);
-
       return rejectWithValue(
         error.response?.data || {message: 'Failed to fetch charges info'},
       );
@@ -26,11 +24,8 @@ export const getChargesData = createAsyncThunk(
   async (_, {rejectWithValue}) => {
     try {
       const response = await api.get('/public_app/getchargesdata');
-      console.log(">>>>>>>>>>>> CHARGES DATA", response.data);
       return response.data;
     } catch (error) {
-      console.log(">>>>>>>>>>>> CHARGES DATA ERROR", error);
-
       return rejectWithValue(
         error.response?.data || {message: 'Failed to fetch charges data'},
       );

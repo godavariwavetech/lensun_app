@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Linking,
-  Alert,
   StatusBar,
   Platform,
 } from 'react-native';
@@ -14,6 +13,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { getSupport } from '../redux/SupportSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import {AppAlert} from '../components/AppAlert';
 
 const SupportScreen = () => {
   const dispatch = useDispatch();
@@ -30,7 +30,7 @@ const SupportScreen = () => {
     try {
       await Linking.openURL(url);
     } catch (error) {
-      Alert.alert(errorMsg);
+      AppAlert.alert("Couldn't Open", errorMsg, undefined, {type: 'error'});
     }
   };
 
@@ -68,12 +68,17 @@ const SupportScreen = () => {
           style={styles.button}
           onPress={() => {
             if (!support?.contact_number) {
-              Alert.alert('Contact number not available');
+              AppAlert.alert(
+                'Phone Support Unavailable',
+                'Our support phone number is not available right now. Please reach us by email or WhatsApp.',
+                undefined,
+                {type: 'info'},
+              );
               return;
             }
 
             const phone = support.contact_number.replace(/\s+/g, '');
-            openURL(`tel:${phone}`, 'Calling not supported');
+            openURL(`tel:${phone}`, "Calling isn't supported on this device.");
           }}
         >
           <LinearGradient
@@ -97,12 +102,17 @@ const SupportScreen = () => {
           style={styles.button}
           onPress={() => {
             if (!support?.mail_id) {
-              Alert.alert('Email not available');
+              AppAlert.alert(
+                'Email Support Unavailable',
+                'Our support email is not available right now. Please reach us by phone or WhatsApp.',
+                undefined,
+                {type: 'info'},
+              );
               return;
             }
 
             const email = support.mail_id.trim();
-            openURL(`mailto:${email}`, 'No mail app found');
+            openURL(`mailto:${email}`, 'No email app was found on this device.');
           }}
         >
           <LinearGradient
@@ -126,7 +136,12 @@ const SupportScreen = () => {
           style={styles.button}
           onPress={() => {
             if (!support?.whatsapp_number) {
-              Alert.alert('WhatsApp number not available');
+              AppAlert.alert(
+                'WhatsApp Support Unavailable',
+                'Our WhatsApp number is not available right now. Please reach us by phone or email.',
+                undefined,
+                {type: 'info'},
+              );
               return;
             }
 
@@ -138,7 +153,7 @@ const SupportScreen = () => {
                 ? `whatsapp://send?phone=${phone}`
                 : `https://wa.me/${phone}`;
 
-            openURL(url, 'WhatsApp not installed');
+            openURL(url, 'WhatsApp is not installed on this device.');
           }}
         >
           <LinearGradient

@@ -12,7 +12,6 @@ export const submitProductRating = createAsyncThunk(
         product_rating,
         item_id,
       });
-console.log(response.data,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>res")
       return response.data;
     } catch (error) {
       return rejectWithValue(

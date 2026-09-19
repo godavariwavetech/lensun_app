@@ -8,13 +8,17 @@ import {
   Image,
   TouchableOpacity,
   StatusBar,
+  InteractionManager,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchCategories, UpdatingCategoryId} from '../redux/categorySlice';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {getCustomerAddresses} from '../redux/addressSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
+import useDeliveryLabel from '../hooks/useDeliveryLabel';
+import OptimizedImage from '../components/OptimizedImage';
 import {fetchSubCategories} from '../redux/subcategorySlice';
 import {ImageBackground} from 'react-native';
 import {getBulkOrders} from '../redux/bulkOrderSlice';
@@ -27,6 +31,7 @@ import api from '../utils/api';
 
 const HomeScreen = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   /* ---------------- REDUX SELECTORS ---------------- */
@@ -35,13 +40,16 @@ const HomeScreen = () => {
     state => state.address || {},
   );
 
+  // Falls back to the device's current location (then to a prompt) when the
+  // user has no saved address, so the header is never blank.
+  const deliveryLabel = useDeliveryLabel();
+
   const customer = useSelector(state => state?.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
   const MainCategories = useSelector(
     state => state?.category?.categories || [],
   );
-  console.log(MainCategories, '>>>>>>>>>>>>>>>.');
   const categoriesLoading = useSelector(state => state?.category?.loading);
 
   /* ---------------- EFFECT ---------------- */
@@ -77,10 +85,8 @@ const HomeScreen = () => {
     api
       .get('/dashboard_api/getapplicationdata')
       .then(response => {
-        console.log(response.data, 'getapplicationdata response==========================================');
       })
       .catch(error => {
-        console.log(error, 'getapplicationdata error==========================================');
       });
   }, [dispatch, customerId]);
   const getBackgroundImage = (id) => {
@@ -108,9 +114,11 @@ const HomeScreen = () => {
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => {
-            dispatch(UpdatingCategoryId(item?.id));
-            dispatch(fetchSubCategories(item?.id));
             navigation.navigate('BottomTabs');
+            InteractionManager.runAfterInteractions(() => {
+              dispatch(UpdatingCategoryId(item?.id));
+              dispatch(fetchSubCategories(item?.id));
+            });
           }}
           style={styles.card}>
           {/* Top Background Shape */}
@@ -134,9 +142,10 @@ const HomeScreen = () => {
           </ImageBackground>
 
           {/* Category Image */}
-          <Image
-            source={{uri: item?.category_image}}
+          <OptimizedImage
+            uri={item?.category_image}
             style={styles.cardImage}
+            resizeMode="contain"
           />
         </TouchableOpacity>
       );
@@ -149,8 +158,9 @@ const HomeScreen = () => {
   if (categoriesLoading && (!MainCategories || MainCategories.length === 0)) {
     return (
       <View style={styles.container}>
-        <View style={styles.header} />
-        <View style={styles.searchBox} />
+        <StatusBar backgroundColor={'transparent'} translucent />
+        {/* The skeleton draws the header and search box itself, so their real
+            styling (the red search border) doesn't flash before data loads. */}
         <SkeletonLoader type="categoryGrid" count={6} />
       </View>
     );
@@ -163,22 +173,17 @@ const HomeScreen = () => {
     <StatusBar backgroundColor={'transparent'} translucent />
         
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <View style={{flex: 1}}>
           <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
             <Text style={styles.deliverText}>
-              Deliver to{' '}
-              <Text style={{fontWeight: '700'}}>
-                {' '}
-                {reduxSelectedAddress?.address_type}{' '}
-              </Text>{' '}
-              ▼{' '}
-            </Text>{' '}
+              {deliveryLabel.isCurrentLocation ? 'Deliver near' : 'Deliver to'}{' '}
+              <Text style={styles.deliverName}>{deliveryLabel.title}</Text> ▼
+            </Text>
             <Text numberOfLines={1} style={styles.address}>
-              {' '}
-              {reduxSelectedAddress?.full_address}{' '}
-            </Text>{' '}
-          </TouchableOpacity>{' '}
+              {deliveryLabel.subtitle}
+            </Text>
+          </TouchableOpacity>
         </View>{' '}
         <Image source={require('../assets/Logo.png')} style={styles.logo} />{' '}
       </View>
@@ -200,6 +205,10 @@ const HomeScreen = () => {
         columnWrapperStyle={{justifyContent: 'space-between'}}
         contentContainerStyle={{paddingBottom: 20}}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={6}
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={40}
+        windowSize={7}
       />
     </ImageBackground>
   );
@@ -213,7 +222,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 25,
+    paddingTop: 8,
   },
   logo: {width: 100, height: 50, resizeMode: 'contain'},
 
@@ -222,6 +231,10 @@ const styles = StyleSheet.create({
   deliverText: {
     fontSize: 14,
     color: '#333',
+  },
+
+  deliverName: {
+    fontWeight: '700',
   },
 
   bold: {

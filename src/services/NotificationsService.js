@@ -30,7 +30,6 @@ export const checkNotificationPermission = async () => {
 export const requestNotificationPermission = async () => {
   try {
     const { status } = await requestNotifications(['alert', 'sound', 'badge']);
-    console.log('Notification permission status:', status);
     return { enabled: isEnabledStatus(status), blocked: status === RESULTS.BLOCKED, status };
   } catch (error) {
     console.error('Error requesting notification permission:', error);
@@ -52,13 +51,11 @@ export const setupNotificationHandlers = (navigation) => {
 
   // Foreground notifications
   messaging(app).onMessage(async remoteMessage => {
-    console.log("Foreground Message:", remoteMessage);
     displayNotification(remoteMessage.notification);
   });
 
   // Background / quit notifications
   messaging(app).setBackgroundMessageHandler(async remoteMessage => {
-    console.log("Background Message:", remoteMessage);
     displayNotification(remoteMessage.notification);
   });
 
@@ -124,7 +121,6 @@ const handleNotificationNavigation = (data, navigation) => {
 export const fetchFCMToken = async () => {
   try {
     const token = await messaging(app).getToken();
-    console.log(token)
     return token;
   } catch (error) {
     console.error('Error getting FCM token:', error);
@@ -135,7 +131,6 @@ export const fetchFCMToken = async () => {
 export const getFCMToken = async (onNotification) => {
 
   const token = await messaging(app).getToken();
-  console.log("FCM TOKEN:", token);
 
   messaging(app).onMessage(async (remoteMessage) => {
 
@@ -146,8 +141,6 @@ export const getFCMToken = async (onNotification) => {
       sound: 'default',
       vibration: true,
     });
-
-    console.log("Foreground Notification:", remoteMessage);
 
     await notifee.displayNotification({
       title: remoteMessage?.notification?.title,

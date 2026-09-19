@@ -33,6 +33,7 @@ import SavedListScreen from './src/screens/SavedListScreen';
 import VersionCheck from 'react-native-version-check';
 import { Linking } from 'react-native';
 import CustomModal from './src/components/CustomModal';
+import {AppAlertHost} from './src/components/AppAlert';
 import SupportScreen from './src/screens/Support';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MainNavigation from './src/navigation/MainNavigation';
@@ -149,6 +150,7 @@ const checkForUpdate = async () => {
               onConfirm={handleUpdate}
               cancelText=''
             />
+      <AppAlertHost />
 
             </View>
     </Provider>

@@ -42,7 +42,6 @@ const searchSlice = createSlice({
       .addCase(searchAllItems.fulfilled, (state, action) => {
         state.loading = false;
         state.results = action.payload?.data || [];
-        console.log(state.results,"00000000000000000000000000000000000")
       })
       .addCase(searchAllItems.rejected, (state, action) => {
         state.loading = false;

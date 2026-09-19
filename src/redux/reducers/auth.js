@@ -2,6 +2,7 @@ import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
 import api from '../../utils/api';
 import {endpoints} from '../../config/config';
 import { fetchFCMToken, getFCMToken } from '../../services/NotificationsService';
+import { getDeviceType } from '../../utils/deviceType';
 
 const initialState = {
   customer:null,
@@ -25,7 +26,6 @@ export const requestLoginOtp = createAsyncThunk(
       customer_mobile_number: mobileNumber,
     };
     const response = await api.post(endpoints.REQUEST_LOGIN_OPT, data);
-    console.log(response,"???????????????????????????????????")
     if (response) {
       dispatch(AuthSlice.actions.setMobile(mobileNumber))
       if (response.data) {
@@ -43,17 +43,15 @@ export const customerLogin = createAsyncThunk(
   async ({ mobile, locationId }, { rejectWithValue, dispatch, getState }) => {
     try {
       const token = await fetchFCMToken()
-      console.log("ENTERED",{
-        customer_mobile_number: mobile,
-        player_id:token,
-        location_id: locationId,
-      })
       // const token= await getFCMToken()
       // console.log(token,"AUTH")
       const response = await api.post('/public_app/customerlogin', {
         customer_mobile_number: mobile,
         player_id: "token",
         location_id: locationId,
+        // 0 = android, 1 = ios, 2 = website (was sending the raw
+        // Platform.OS string, 'android' / 'ios')
+        device_type: getDeviceType(),
       });
 
       // Sync the FCM player id right after a successful login
@@ -94,13 +92,6 @@ export const postPlayerId = createAsyncThunk(
         user_type: userType,
         location_id: 2,
       });
-      console.log({
-        user_id: userId,
-        player_id: playerId,
-        user_type: userType,
-        location_id: locationId,
-      },"==========================================");
-      console.log(response.data, "postPlayerId response payload==========================================");
 
       lastPlayerSyncKey = `${userId}-${playerId}-${userType}-${locationId}`;
 
@@ -167,7 +158,6 @@ export const AuthSlice = createSlice({
         state.loading = false;
         state.customer = action.payload.data;
         state.isLoggedIn = true;
-        console.log(action.payload,"////////////////////////////ssssssssssssssssss")
       })
       .addCase(customerLogin.rejected, (state, action) => {
         state.loading = false;

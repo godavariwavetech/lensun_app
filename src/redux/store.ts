@@ -38,6 +38,7 @@ import bulkReducer from './bulkOrderSlice'
 import chargesReducer from './chargesSlice';
 import  deleteAccountReducer from './deleteAccountSlice'
 import orderTrackingReducer  from './orderTrackingSlice'
+import prebookingReducer from './prebookingSlice'
 const persistConfig = {
   key: 'root',
   storage: AsyncStorage,
@@ -52,13 +53,23 @@ const cartPersistConfig = {
 
 const persistedCart = persistReducer(cartPersistConfig, cartReducer);
 
+// Address persistence config — only the user's chosen delivery address is kept
+// across restarts. The list itself is re-fetched from the server on launch.
+const addressPersistConfig = {
+  key: 'address',
+  storage: AsyncStorage,
+  whitelist: ['selectedAddress'],
+};
+
+const persistedAddress = persistReducer(addressPersistConfig, addressReducer);
+
 export const store = configureStore({
   reducer: {
         Auth: persistedAuth,
         category: categoryReducer,
         subCategory: subCategoryReducer,
         products: productReducer,
-        address: addressReducer,
+        address: persistedAddress,
         search:searchReducer,
         banner: bannerReducer,
         specialTags:fetchSpecialTagItemsReducer,
@@ -80,7 +91,8 @@ export const store = configureStore({
           bulk:bulkReducer,
             charges: chargesReducer,
              deleteAccount: deleteAccountReducer,
-             orderTracking: orderTrackingReducer
+             orderTracking: orderTrackingReducer,
+             prebooking: prebookingReducer
   },
   middleware: getDefaultMiddleware =>
     getDefaultMiddleware({

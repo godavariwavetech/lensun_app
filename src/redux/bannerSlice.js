@@ -41,7 +41,6 @@ const bannerSlice = createSlice({
       .addCase(getBanners.fulfilled, (state, action) => {
         state.loading = false;
         state.banners = action.payload?.data || [];
-        console.log(state.banners)
       })
       .addCase(getBanners.rejected, (state, action) => {
         state.loading = false;

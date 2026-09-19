@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,17 @@ import {
   TouchableOpacity,
   StatusBar,
   FlatList,
-  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
 import {fetchProductDetails} from '../../redux/ProductDetailsSlice';
-import {Dimensions} from 'react-native';
+import {Dimensions, Platform} from 'react-native';
 import {Picker} from '@react-native-picker/picker';
 import FloatingCart from '../../components/FloatingCart';
 import useAddToCart from '../../hooks/useAddToCart';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import OptimizedImage from '../../components/OptimizedImage';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   addToWishlist,
@@ -31,6 +31,9 @@ import {
   incrementQuantity,
   selectCartItems,
 } from '../../redux/CartSlice';
+import {AppAlert} from '../../components/AppAlert';
+import {isSoldOutProduct} from '../../utils/utils';
+import {SoldOutBadge} from '../../components/SoldOutBadge';
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 /* ================= NUTRITION KEYS ================= */
@@ -92,6 +95,12 @@ const ProductDetails = ({route}) => {
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
   const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
   const cartItems = useSelector(selectCartItems);
+
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
   const isWishlisted = !!filterItem;
 
   /* ================= FETCH ================= */
@@ -144,6 +153,18 @@ const ProductDetails = ({route}) => {
     ? selectedVariant?.quantity
     : Details?.weight || Details?.quantity || '1';
 
+  // getitemdetails doesn't return sold_out, so fall back to the matching item
+  // from the category list (which does carry the flag).
+  const soldOut = useMemo(() => {
+    if (isSoldOutProduct(Details) || isSoldOutProduct(selectedVariant)) {
+      return true;
+    }
+    const fromList = (products || []).find(
+      p => String(p?.unique_code) === String(Details?.unique_code),
+    );
+    return isSoldOutProduct(fromList);
+  }, [Details, selectedVariant, products]);
+
   if (productDetailsLoading && !Details) {
     return (
       <View style={styles.container}>
@@ -165,8 +186,6 @@ const ProductDetails = ({route}) => {
     dispatch(fetchWishlist({customer_id: customerId}));
   };
 
-  console.log(cartItems, '>>>>>>>>>>>CART ITES', Details);
-
   const existingCartItem = cartItems.find(
     item =>
       item.unique_code === Details?.unique_code &&
@@ -185,9 +204,12 @@ const ProductDetails = ({route}) => {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item, index) => index.toString()}
+          initialNumToRender={1}
+          maxToRenderPerBatch={2}
+          windowSize={3}
           renderItem={({item}) => (
             <View style={{width}}>
-              <Image source={{uri: item}} style={styles.image} />
+              <OptimizedImage uri={item} style={styles.image} />
             </View>
           )}
         />
@@ -213,6 +235,8 @@ const ProductDetails = ({route}) => {
             />
           ))}
         </View>
+
+        {soldOut && <SoldOutBadge />}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -457,9 +481,7 @@ const ProductDetails = ({route}) => {
                   .filter(p => p.unique_code !== Details?.unique_code)
                   .slice(0, 10)
                   .map(i => {
-                    const isInCart = cartItems.filter(
-                      cartItem => cartItem.id === i.id,
-                    );
+                    const cartItemForId = cartItemMap.get(i.id);
                     return (
                       <TouchableOpacity
                         key={i.unique_code}
@@ -480,8 +502,8 @@ const ProductDetails = ({route}) => {
                           </View>
 
                           {/* PRODUCT IMAGE */}
-                          <Image
-                            source={{uri: i.item_image}}
+                          <OptimizedImage
+                            uri={i.item_image}
                             style={styles.trendingImage}
                           />
                           {i?.prebookingstatus == 0 && (
@@ -500,7 +522,7 @@ const ProductDetails = ({route}) => {
                           </View>}
 
                           {/* ADD BUTTON */}
-                          {isInCart?.length === 0 ? (
+                          {!cartItemForId ? (
                             <TouchableOpacity
                               style={styles.plusBtn}
                               onPress={e => {
@@ -521,14 +543,14 @@ const ProductDetails = ({route}) => {
                                     prebookingstatus: i?.prebookingstatus == 0 ? 1 : 0,
                                   });
                                 } else {
-                                  Alert.alert(
-                                    'Replace Cart Items',
-                                    'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                                  AppAlert.alert(
+                                    'Replace Cart Items?',
+                                    'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
 
                                     [
                                       {text: 'Keep Cart', style: 'cancel'},
                                       {
-                                        text: 'Clear Cart',
+                                        text: 'Clear & Add',
                                         onPress: () => {
                                           dispatch(clearCart());
                                           handleAddToCart({
@@ -573,7 +595,7 @@ const ProductDetails = ({route}) => {
                               </TouchableOpacity>
 
                               <Text style={styles.qty}>
-                                {isInCart[0]?.quantity}
+                                {cartItemForId?.quantity}
                               </Text>
 
                               <TouchableOpacity
@@ -632,7 +654,13 @@ const ProductDetails = ({route}) => {
           <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-        {existingCartItem ? (
+        {soldOut ? (
+          <View pointerEvents="none" style={[styles.cartBtn, styles.cartBtnDisabled]}>
+            <Text style={[styles.cartText, styles.cartTextDisabled]}>
+              Sold Out
+            </Text>
+          </View>
+        ) : existingCartItem ? (
           <View style={styles.qtyContainer}>
             <TouchableOpacity
               style={styles.qtyBtn}
@@ -683,13 +711,13 @@ const ProductDetails = ({route}) => {
                   prebookingstatus: Details?.prebookingstatus == 0 ? 1 : 0,
                 });
               } else {
-                Alert.alert(
-                  'Replace Cart Items',
-                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                AppAlert.alert(
+                  'Replace Cart Items?',
+                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                   [
                     {text: 'Keep Cart', style: 'cancel'},
                     {
-                      text: 'Clear Cart',
+                      text: 'Clear & Add',
                       onPress: () => {
                         dispatch(clearCart());
                         handleAddToCart({
@@ -1113,6 +1141,11 @@ const styles = StyleSheet.create({
     justifyContent:'center',alignItems:'center'
   },
    cartText: {color: '#fff',fontSize:17, fontWeight: '700'},
+
+   cartBtnDisabled: {
+    backgroundColor: '#CFCFCF',
+  },
+   cartTextDisabled: {color: '#A0A0A0'},
 
 
   qtyContainer: {

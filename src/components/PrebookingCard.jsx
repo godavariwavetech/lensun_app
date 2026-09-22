@@ -1,13 +1,29 @@
 import React, {useCallback} from 'react';
-import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
+import {View, Text, Image, StyleSheet, TouchableOpacity} from 'react-native';
+import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch} from 'react-redux';
 import Toast from 'react-native-toast-message';
 import OptimizedImage from './OptimizedImage';
 import {decrementQuantity, incrementQuantity} from '../redux/CartSlice';
 import {isPrebookingSoldOut} from '../redux/prebookingSlice';
+import OfferTag from './OfferTag';
 import useAddToCart from '../hooks/useAddToCart';
 
 const GREEN = '#16a34a';
+
+const renderStars = rating => {
+  const value = Number(rating || 0);
+  const full = Math.floor(value);
+  const half = value - full >= 0.5;
+  return [0, 1, 2, 3, 4].map(i => (
+    <Icon
+      key={i}
+      name={i < full ? 'star' : i === full && half ? 'star-half' : 'star-outline'}
+      size={11}
+      color="#FFC107"
+    />
+  ));
+};
 
 /**
  * Hook shared by the Home row and the full Pre-Booking screen: adds a
@@ -42,11 +58,19 @@ export const usePrebookingAddToCart = () => {
   );
 };
 
-const PrebookingCard = ({item, cartItem, onAdd, onOpen, style}) => {
+const PrebookingCard = ({
+  item,
+  cartItem,
+  onAdd,
+  onOpen,
+  style,
+  showBadge = true,
+}) => {
   const dispatch = useDispatch();
   const soldOut = isPrebookingSoldOut(item);
   const sellingPrice = Number(item?.selling_price || 0);
   const actualPrice = Number(item?.actual_price || 0);
+  const discount = Number(item?.discount_percentage || 0);
 
   return (
     <TouchableOpacity
@@ -61,9 +85,13 @@ const PrebookingCard = ({item, cartItem, onAdd, onOpen, style}) => {
           resizeMode="cover"
         />
 
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Pre Booking</Text>
-        </View>
+        <OfferTag item={item} />
+
+        {showBadge && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>Pre Booking</Text>
+          </View>
+        )}
 
         {soldOut && (
           <View style={styles.soldOutOverlay}>
@@ -76,11 +104,29 @@ const PrebookingCard = ({item, cartItem, onAdd, onOpen, style}) => {
         <Text style={styles.name} numberOfLines={2}>
           {item?.item_name}
         </Text>
-        {!!item?.quantity && (
-          <Text style={styles.quantity} numberOfLines={1}>
-            {item.quantity}
+        <View style={styles.metaRow}>
+          <Image
+            source={
+              item?.filter_two == 1
+                ? require('../assets/nv.png')
+                : require('../assets/veg.png')
+            }
+            style={styles.vegDot}
+          />
+          {!!item?.quantity && (
+            <Text style={styles.quantity} numberOfLines={1}>
+              {item.quantity}
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.ratingRow}>
+          {renderStars(item?.product_rating)}
+          <Text style={styles.ratingValue}>
+            ({Number(item?.product_rating || 0).toFixed(1)})
           </Text>
-        )}
+        </View>
+        {discount > 0 && <Text style={styles.offerText}>{discount}% OFF</Text>}
 
         <View style={styles.footer}>
           <View style={styles.priceBox}>
@@ -183,10 +229,36 @@ const styles = StyleSheet.create({
     color: '#222',
     minHeight: 20,
   },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  vegDot: {
+    width: 16,
+    height: 16,
+    marginRight: 6,
+  },
   quantity: {
+    flex: 1,
     fontSize: 11,
     color: '#888',
-    marginTop: 1,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  ratingValue: {
+    fontSize: 10,
+    marginLeft: 3,
+    color: '#666',
+  },
+  offerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3B82F6',
+    marginTop: 2,
   },
   footer: {
     flexDirection: 'row',

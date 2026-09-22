@@ -9,6 +9,7 @@ import {
   TextInput,
   ActivityIndicator,
   SafeAreaView,
+  StatusBar,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -31,6 +32,8 @@ import {
 import ScreenLoader from '../components/ScreenLoader';
 import {AppAlert} from '../components/AppAlert';
 
+const MAP_HEADER_CONTENT_HEIGHT = 56;
+const MAP_SEARCH_HEIGHT = 52;
 const GREEN = '#1fa24a';
 
 // Kakinada city centre - where the map opens before we know the user's
@@ -45,6 +48,12 @@ const DEFAULT_REGION = {
 const AddressScreen = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  // The screen paints edge-to-edge, so the header pads itself down by the
+  // status-bar inset and the search box / suggestions hang off its bottom edge
+  // (they used to sit at fixed offsets, which the header ran over).
+  const mapHeaderHeight = MAP_HEADER_CONTENT_HEIGHT + insets.top;
+  const mapSearchTop = mapHeaderHeight + 12;
+  const mapResultsTop = mapSearchTop + MAP_SEARCH_HEIGHT + 6;
   const mapRef = useRef(null);
   const scrollRef = useRef(null);
   const searchTimer = useRef(null);
@@ -355,6 +364,7 @@ const AddressScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <KeyboardAvoidingView
         style={{flex: 1}}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -426,7 +436,11 @@ const AddressScreen = () => {
                     ]}
                   />
                 </View>
-                <View style={[styles.mapHeader, {top: insets.top + 8}]}>
+                <View
+                  style={[
+                    styles.mapHeader,
+                    {height: mapHeaderHeight, paddingTop: insets.top},
+                  ]}>
                   <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     style={styles.backBtn}>
@@ -436,7 +450,7 @@ const AddressScreen = () => {
                   <View style={styles.headerSpacer} />
                 </View>
 
-                <View style={styles.mapSearch}>
+                <View style={[styles.mapSearch, {top: mapSearchTop}]}>
                   <Ionicons name="search" size={20} color={GREEN} />
                   <TextInput
                     value={searchQuery}
@@ -459,7 +473,7 @@ const AddressScreen = () => {
                 </View>
 
                 {searchResults.length > 0 && (
-                  <View style={styles.mapSearchResults}>
+                  <View style={[styles.mapSearchResults, {top: mapResultsTop}]}>
                     {searchResults.slice(0, 5).map(result => (
                       <TouchableOpacity
                         key={result.place_id}
@@ -509,7 +523,11 @@ const AddressScreen = () => {
             </View>
           ) : (
             <View style={{flex: 1}}>
-              <View style={styles.formHeader}>
+              <View
+                style={[
+                  styles.formHeader,
+                  {height: 54 + insets.top, paddingTop: insets.top},
+                ]}>
                 <TouchableOpacity
                   onPress={() => setShowForm(false)}
                   style={styles.formBackBtn}>
@@ -704,13 +722,13 @@ const styles = StyleSheet.create({
 
   mapHeader:{
     position:'absolute',
+    top:0,
     left:0,
     right:0,
     flexDirection:'row',
     alignItems:'center',
     justifyContent:'center',
     zIndex:3,
-    height:72,
     paddingHorizontal:20,
     backgroundColor:'#fff',
     borderBottomWidth:1,
@@ -737,10 +755,9 @@ const styles = StyleSheet.create({
 
   mapSearch:{
     position:'absolute',
-    top:106,
     left:16,
     right:16,
-    height:52,
+    height:MAP_SEARCH_HEIGHT,
     flexDirection:'row',
     alignItems:'center',
     paddingHorizontal:14,
@@ -767,7 +784,6 @@ const styles = StyleSheet.create({
 
   mapSearchResults:{
     position:'absolute',
-    top:164,
     left:16,
     right:16,
     backgroundColor:'#fff',

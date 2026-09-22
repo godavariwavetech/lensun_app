@@ -16,6 +16,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDispatch, useSelector} from 'react-redux';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {fetchProducts} from '../../redux/productSlice';
+import {fetchSpecialTagItems} from '../../redux/specialTagsSlice';
 import {fetchSubCategories} from '../../redux/subcategorySlice';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import OptimizedImage from '../../components/OptimizedImage';
@@ -37,7 +38,7 @@ import {
   incrementQuantity,
 } from '../../redux/CartSlice';
 import {AppAlert} from '../../components/AppAlert';
-import {isSoldOutProduct} from '../../utils/utils';
+import {isProductDisabled, isSoldOutProduct} from '../../utils/utils';
 import {SoldOutBadge, SoldOutAddButton} from '../../components/SoldOutBadge';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -98,13 +99,71 @@ const ProductsScreen = ({route}) => {
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // getitemslist drops sold-out products server-side, so on this screen they
+  // simply vanished instead of showing the SOLD OUT badge the rest of the app
+  // uses. specialofferproducts still returns them (with category and
+  // sub-category), so merge them back in for the current selection.
+  const specialTagsData = useSelector(state => state?.specialTags?.specialTagsData);
+  const prebookingItems = useSelector(state => state?.prebooking?.items);
+
+  const soldOutProducts = useMemo(() => {
+    // activeCategory starts out equal to the category id and only becomes a
+    // sub-category id once one is chosen.
+    const subFilter =
+      activeCategory != null && String(activeCategory) !== String(categoryId)
+        ? String(activeCategory)
+        : null;
+    const wantedIds = route?.params?.item_id
+      ? new Set(
+          []
+            .concat(route.params.item_id)
+            .flatMap(v => String(v).split(','))
+            .map(v => v.trim()),
+        )
+      : null;
+
+    const pool = [
+      ...Object.values(specialTagsData || {}).flat(),
+      ...(prebookingItems || []),
+    ];
+    const known = new Set((PRODUCTS || []).map(p => String(p?.id)));
+    const extras = [];
+    pool.forEach(item => {
+      const id = String(item?.id);
+      if (
+        !isSoldOutProduct(item) ||
+        isProductDisabled(item) ||
+        known.has(id) ||
+        (categoryId && String(item?.category_id) !== String(categoryId)) ||
+        (subFilter && String(item?.sub_category_id) !== subFilter) ||
+        (wantedIds && !wantedIds.has(id))
+      ) {
+        return;
+      }
+      known.add(id);
+      extras.push(item);
+    });
+    return extras;
+  }, [
+    specialTagsData,
+    prebookingItems,
+    PRODUCTS,
+    categoryId,
+    activeCategory,
+    route?.params?.item_id,
+  ]);
+
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return PRODUCTS;
-    return PRODUCTS.filter(item =>
+    // In-stock products first, sold-out ones at the end
+    const all = soldOutProducts.length
+      ? [...(PRODUCTS || []), ...soldOutProducts]
+      : PRODUCTS;
+    if (!query) return all;
+    return all.filter(item =>
       (item?.item_name || '').toLowerCase().includes(query),
     );
-  }, [PRODUCTS, searchQuery]);
+  }, [PRODUCTS, soldOutProducts, searchQuery]);
 
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
 
@@ -120,12 +179,17 @@ const ProductsScreen = ({route}) => {
         }),
       );
 
+      await dispatch(fetchSpecialTagItems({force: true}));
       await dispatch(fetchWishlist({customer_id: customerId}));
     } catch (error) {
     }
 
     setRefreshing(false);
   };
+
+  useEffect(() => {
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
 
   useEffect(() => {
     if (categoryId) {
@@ -160,6 +224,7 @@ const ProductsScreen = ({route}) => {
               UniqueCode: item.unique_code,
               categoryId: item.category_id,
               subCategoryId: item.sub_category_id,
+              soldOut,
             })
           }>
           <View

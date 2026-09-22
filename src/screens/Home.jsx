@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
   StatusBar,
   TextInput,
@@ -29,8 +28,6 @@ import {getCustomerAddresses} from '../redux/addressSlice';
 import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
 import {
   selectCartItems,
-  incrementQuantity,
-  decrementQuantity,
   clearCart,
 } from '../redux/CartSlice';
 import FastImage from 'react-native-fast-image';
@@ -42,16 +39,19 @@ import LocationService from '../utils/LocationService';
 import {getBulkOrders} from '../redux/bulkOrderSlice';
 import {fetchPrebookingItems} from '../redux/prebookingSlice';
 import PrebookingSection from '../components/PrebookingSection';
+import PrebookingCard from '../components/PrebookingCard';
 import {responsiveHeight} from 'react-native-responsive-dimensions';
 import {AppAlert} from '../components/AppAlert';
 import {isSoldOutProduct} from '../utils/utils';
-import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
-// trendingCard width (130) + marginLeft (5) + marginRight (10)
-const SPECIAL_CARD_WIDTH = 145;
+// PrebookingCard width (150) + marginRight (10), same as the Pre-Booking row
+const SPECIAL_CARD_WIDTH = 160;
+// Side padding of a tag row, matching the section title's marginHorizontal so
+// the first card lines up with the heading instead of touching the screen edge.
+const SPECIAL_ROW_PADDING = SCREEN_WIDTH * 0.04;
 
 // Height of the top banner artwork, measured from below the status bar.
 const BANNER_MEDIA_HEIGHT = Math.round(SCREEN_HEIGHT * 0.28);
@@ -62,143 +62,6 @@ const tagSectionKey = ([sectionTitle]) => sectionTitle;
 const GREEN = '#16a34a';
 const LIGHT_GREEN = '#e7f6ee';
 const GRAY = '#f6f6f6';
-
-/* ⭐ RATING HELPER (NEW) */
-const renderStars = rating => {
-  const stars = [];
-  const value = Number(rating || 0);
-  const fullStars = Math.floor(value);
-  const hasHalfStar = value - fullStars >= 0.5;
-
-  for (let i = 0; i < 5; i++) {
-    if (i < fullStars) {
-      stars.push(<Icon key={i} name="star" size={12} color="#FFC107" />);
-    } else if (i === fullStars && hasHalfStar) {
-      stars.push(<Icon key={i} name="star-half" size={12} color="#FFC107" />);
-    } else {
-      stars.push(
-        <Icon key={i} name="star-outline" size={12} color="#FFC107" />,
-      );
-    }
-  }
-
-  return stars;
-};
-
-/* ================= SPECIAL TAGS PRODUCT CARD (memoized) ================= */
-const SpecialTagsCard = React.memo(
-  ({
-    item,
-    inCartItem,
-    cartEmpty,
-    cartPrebookingStatus,
-    onOpen,
-    onAdd,
-    onClearCartAndAdd,
-  }) => {
-    const dispatch = useDispatch();
-    const soldOut = isSoldOutProduct(item);
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => onOpen(item)}
-        style={styles.trendingCard}>
-        {/* Everything overlaid on the image is clipped to this wrapper, so a
-            badge or the Add button can no longer spill onto the next card. */}
-        <View style={styles.trendingImageWrap}>
-          <FastImage
-            source={{uri: item.item_image}}
-            style={styles.trendingImage}
-            resizeMode={FastImage.resizeMode.cover}
-          />
-          {Number(item.discount_percentage) > 0 && (
-            <View style={styles.discountBadge}>
-              <Text style={styles.discountText}>
-                ↓ {item.discount_percentage}%
-              </Text>
-            </View>
-          )}
-
-          {item?.prebookingstatus == 0 && (
-            <View style={styles.preBooking}>
-              <Text style={styles.preBookingText}>Pre Booking</Text>
-            </View>
-          )}
-
-          {soldOut && <SoldOutBadge />}
-
-          {soldOut ? (
-            <SoldOutAddButton label="Add" style={styles.plusBtn} />
-          ) : !inCartItem ? (
-            <TouchableOpacity
-              style={styles.plusBtn}
-              onPress={e => {
-                e.stopPropagation();
-                if (
-                  cartEmpty ||
-                  cartPrebookingStatus === item?.prebookingstatus
-                ) {
-                  onAdd(item);
-                } else {
-                  onClearCartAndAdd(item);
-                }
-              }}>
-              <Text style={styles.plusText}>Add</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.qtyBox}>
-              <TouchableOpacity
-                onPress={() => dispatch(decrementQuantity(inCartItem))}
-                style={styles.qtyBtnTouchable}>
-                <Text style={styles.qtyBtn}>−</Text>
-              </TouchableOpacity>
-
-              <Text style={styles.qty}>{inCartItem?.quantity}</Text>
-
-              <TouchableOpacity
-                onPress={() => dispatch(incrementQuantity(inCartItem))}
-                style={styles.qtyBtnTouchable}>
-                <Text style={styles.qtyBtn}>+</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.weightRow}>
-          <Image
-            source={
-              item.filter_two == 1
-                ? require('../assets/nv.png')
-                : require('../assets/veg.png')
-            }
-            style={styles.weightDot}
-          />
-
-          <Text style={styles.weightText}>{item.quantity}</Text>
-        </View>
-
-        <Text numberOfLines={1} style={styles.trendingName}>
-          {item.item_name}
-        </Text>
-        <View style={styles.ratingBadge}>
-          {renderStars(item.product_rating)}
-          <Text style={styles.ratingValue}>
-            ({Number(item?.product_rating || 0).toFixed(1)})
-          </Text>
-        </View>
-        <Text style={styles.offerText}>
-          {item.discount_percentage || 0}% OFF
-        </Text>
-
-        <View style={styles.priceRow}>
-          <Text style={styles.productPrice}>₹{item.selling_price}</Text>
-          <Text style={styles.actualPrice}>MRP ₹{item.actual_price}</Text>
-        </View>
-      </TouchableOpacity>
-    );
-  },
-);
 
 /* ================= SPECIAL TAGS SECTION (memoized) ================= */
 const SpecialTagsSection = React.memo(
@@ -241,9 +104,10 @@ const SpecialTagsSection = React.memo(
         keyExtractor={(item, index) =>
           `${item?.unique_code || item?.id}-${index}`
         }
+        contentContainerStyle={{paddingHorizontal: SPECIAL_ROW_PADDING}}
         getItemLayout={(_, index) => ({
           length: SPECIAL_CARD_WIDTH,
-          offset: SPECIAL_CARD_WIDTH * index,
+          offset: SPECIAL_ROW_PADDING + SPECIAL_CARD_WIDTH * index,
           index,
         })}
         initialNumToRender={4}
@@ -251,14 +115,20 @@ const SpecialTagsSection = React.memo(
         windowSize={3}
         removeClippedSubviews
         renderItem={({item}) => (
-          <SpecialTagsCard
+          // Same card as the Pre-Booking row. The badge only marks products
+          // that are actually pre-bookable; the add handler keeps the rule
+          // that pre-booking and regular items can't share a cart.
+          <PrebookingCard
             item={item}
-            inCartItem={cartMap.get(item.id)}
-            cartEmpty={cartEmpty}
-            cartPrebookingStatus={cartPrebookingStatus}
+            cartItem={cartMap.get(item.id)}
+            showBadge={item?.prebookingstatus == 0}
             onOpen={onOpen}
-            onAdd={onAdd}
-            onClearCartAndAdd={onClearCartAndAdd}
+            onAdd={product =>
+              cartEmpty || cartPrebookingStatus === product?.prebookingstatus
+                ? onAdd(product)
+                : onClearCartAndAdd(product)
+            }
+            style={styles.specialCard}
           />
         )}
       />
@@ -546,6 +416,8 @@ const Home = () => {
         UniqueCode: item.unique_code,
         category_id: item.category_id,
         subCategory: item.sub_category_id,
+        // getitemdetails omits sold_out; this row already knows it.
+        soldOut: isSoldOutProduct(item),
       }),
     [navigation],
   );
@@ -1221,12 +1093,11 @@ const styles = StyleSheet.create({
     color: '#FF5900',
     fontWeight: '700',
   },
-  // 130 + marginLeft 5 + marginRight 10 = SPECIAL_CARD_WIDTH, which
+  // 150 (card width) + marginRight 10 = SPECIAL_CARD_WIDTH, which
   // getItemLayout relies on.
-  trendingCard: {
-    width: 130,
+  specialCard: {
+    width: 150,
     marginRight: 10,
-    marginLeft: 5,
   },
 
   // Square image area that clips its overlays (discount, pre-booking, Add).

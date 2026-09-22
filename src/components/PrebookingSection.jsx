@@ -41,16 +41,28 @@ const PrebookingSection = ({categoryId}) => {
     return map;
   }, [cartItems]);
 
+  const openItem = useCallback(
+    item =>
+      navigation.navigate('productDetails', {
+        UniqueCode: item?.unique_code,
+        categoryId: item?.category_id,
+        subCategoryId: item?.sub_category_id,
+        soldOut: isPrebookingSoldOut(item),
+      }),
+    [navigation],
+  );
+
   const renderItem = useCallback(
     ({item}) => (
       <PrebookingCard
         item={item}
         cartItem={cartByCode.get(`${item.unique_code}-${item.id}`)}
         onAdd={addPrebookingItem}
+        onOpen={openItem}
         style={styles.card}
       />
     ),
-    [cartByCode, addPrebookingItem],
+    [cartByCode, addPrebookingItem, openItem],
   );
 
   if (items.length === 0) return null;

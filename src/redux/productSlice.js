@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../utils/api';
+import { filterActiveProducts, logProductStatus } from '../utils/utils';
 
 /* 🔹 FETCH PRODUCTS */
 export const fetchProducts = createAsyncThunk(
@@ -12,7 +13,13 @@ export const fetchProducts = createAsyncThunk(
         item_ids:itemids
       });
 
-      return response.data; // { status: 200, data: [...] }
+      logProductStatus('getitemslist (Products screen)', response.data?.data);
+      // The server already drops turned-off products here, but filter anyway
+      // so every product feed in the app obeys the same rule.
+      return {
+        ...response.data,
+        data: filterActiveProducts(response.data?.data),
+      }; // { status: 200, data: [...] }
     } catch (error) {
       return rejectWithValue(
         error.response?.data || 'Failed to fetch products'

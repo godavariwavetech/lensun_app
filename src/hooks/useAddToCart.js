@@ -4,12 +4,14 @@ import {addToCart, clearCart, isPrebookingCartItem} from '../redux/CartSlice';
 import Toast from 'react-native-toast-message';
 import {selectCartItems} from '../redux/CartSlice';
 import {AppAlert} from '../components/AppAlert';
-import {isSoldOutProduct} from '../utils/utils';
+import {isProductDisabled, isSoldOutProduct} from '../utils/utils';
+import {selectDisabledProductIds} from '../redux/specialTagsSlice';
 
 const useAddToCart = () => {
   const dispatch = useDispatch();
   const cartItems = useSelector(selectCartItems);
   const prebookingItems = useSelector(state => state?.prebooking?.items);
+  const disabledProductIds = useSelector(selectDisabledProductIds);
 
   // Whether a product is a pre-booking product is decided by its presence in
   // the pre-booking catalogue, not by which screen added it. Matching is by id:
@@ -38,7 +40,27 @@ const useAddToCart = () => {
         return;
       }
 
-      // Refuse sold-out products (sold_out: 0 in this API).
+      // Withdrawn from the dashboard (active_status: 1). Not a stock problem,
+      // so it must not read as "Sold Out" - the product is gone for good.
+      // Most add paths (details page, search, reorder) carry no active_status
+      // on the product itself, so also check the ids the dashboard turned off.
+      const turnedOff =
+        isProductDisabled(product) ||
+        [product.id, product.product_id, product.variant_id].some(
+          id => id != null && disabledProductIds.includes(String(id)),
+        );
+      if (turnedOff) {
+        Toast.show({
+          type: 'error',
+          text1: 'Unavailable',
+          text2: `${productName} is no longer available`,
+          position: 'bottom',
+          visibilityTime: 2000,
+        });
+        return;
+      }
+
+      // Out of stock (sold_out: 0 in this API) - expected back later.
       if (isSoldOutProduct(product)) {
         Toast.show({
           type: 'error',
@@ -140,7 +162,7 @@ const useAddToCart = () => {
         });
       }
     },
-    [cartItems, dispatch, prebookingIds],
+    [cartItems, dispatch, prebookingIds, disabledProductIds],
   );
 
   return {handleAddToCart};

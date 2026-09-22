@@ -18,9 +18,6 @@ const OrderPlacedScreen = ({route}) => {
   const orderData=route?.params?.res?.payload
   const orderAddress=route?.params?.res?.meta
 
-  console.log(orderAddress,'***************1')
-  console.log(orderData,'123//')
-
   /* ================= AUTO NAVIGATE ================= */
   useEffect(() => {
     const timer = setTimeout(() => {

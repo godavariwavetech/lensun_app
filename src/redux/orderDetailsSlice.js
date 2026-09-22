@@ -42,7 +42,6 @@ const orderDetailsSlice = createSlice({
       .addCase(fetchOrderDetails.fulfilled, (state, action) => {
         state.loading = false;
         state.items = action.payload;
-        console.log(action.payload,"+++++++++++++++++++++++++")
       })
       .addCase(fetchOrderDetails.rejected, (state, action) => {
         state.loading = false;

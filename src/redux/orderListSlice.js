@@ -5,7 +5,6 @@ import api from '../utils/api';
 export const fetchOrderList = createAsyncThunk(
   'orderList/fetchOrderList',
   async ({customer_id, order_id =0}, {rejectWithValue}) => {
-    console.log({customer_id, order_id },'+++++++++++++++++++++++++++++++++++++++++++')
     try {
       const response = await api.post('/public_app/getorderlist', {
         customer_id,
@@ -44,7 +43,6 @@ const orderListSlice = createSlice({
       .addCase(fetchOrderList.fulfilled, (state, action) => {
         state.loading = false;
         state.orders = action.payload;
-        console.log(action.payload,'------------------------------')
       })
       .addCase(fetchOrderList.rejected, (state, action) => {
         state.loading = false;

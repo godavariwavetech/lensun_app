@@ -9,6 +9,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
+import OptimizedImage from './OptimizedImage';
 import {
   selectCartItems,
   selectCartTotalItems,
@@ -38,13 +39,10 @@ const FloatingCart = ({customeContainerStyle={}}) => {
       {displayImages.length > 0 && (
         <View style={styles.imageContainer}>
           {displayImages.map((item, index) => (
-            <Image
+            <OptimizedImage
               key={item.id}
-              source={
-                item.image
-                  ? {uri: item.image}
-                  : require('../assets/mapplaceholder.png')
-              }
+              uri={item.image}
+              fallback={require('../assets/mapplaceholder.png')}
               style={[
                 styles.productImage,
                 {

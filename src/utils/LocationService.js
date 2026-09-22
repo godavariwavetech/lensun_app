@@ -1,5 +1,6 @@
-import { Platform, PermissionsAndroid, Alert, Linking } from 'react-native';
+import { Platform, PermissionsAndroid, Linking } from 'react-native';
 import Geolocation from 'react-native-geolocation-service';
+import {AppAlert} from '../components/AppAlert';
 
 /**
  * Configuration for location requests
@@ -54,10 +55,14 @@ class LocationService {
       const hasPermission = await this.requestPermission();
       
       if (!hasPermission) {
-        Alert.alert(
-          'Permission Denied',
-          'Location permission is required. Please enable it in settings.',
-          [{ text: 'Open Settings', onPress: () => Linking.openSettings() }, { text: 'Cancel' }]
+        AppAlert.alert(
+          'Location Access Needed',
+          'Please allow location access in Settings so we can show stores near you and deliver to the right address.',
+          [
+            { text: 'Not Now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ],
+          { type: 'warning' }
         );
         return reject(new Error('PERMISSION_DENIED'));
       }
@@ -65,16 +70,35 @@ class LocationService {
       // 2. Attempt 1: High Accuracy
       Geolocation.getCurrentPosition(
         (position) => {
-          console.log('Location success (High Accuracy)');
           resolve(position);
         },
         (error) => {
           console.warn(`High accuracy failed (${error.code}): ${error.message}`);
           
           // 3. Attempt 2: Low Accuracy (Fallback)
-          console.log('Attempting low accuracy fallback...');
           this.getLowAccuracyLocation(resolve, reject);
         },
+        HIGH_ACCURACY_OPTIONS
+      );
+    });
+  }
+
+  /**
+   * Same as getLocation(), but never prompts with an alert when permission is
+   * missing - it just rejects. For background/best-effort callers (e.g. the
+   * "Deliver to" label) that shouldn't nag the user with a popup.
+   */
+  getLocationSilently() {
+    return new Promise(async (resolve, reject) => {
+      const hasPermission = await this.requestPermission();
+
+      if (!hasPermission) {
+        return reject(new Error('PERMISSION_DENIED'));
+      }
+
+      Geolocation.getCurrentPosition(
+        position => resolve(position),
+        () => this.getLowAccuracyLocation(resolve, reject),
         HIGH_ACCURACY_OPTIONS
       );
     });
@@ -86,7 +110,6 @@ class LocationService {
   getLowAccuracyLocation(resolve, reject) {
     Geolocation.getCurrentPosition(
       (position) => {
-        console.log('Location success (Low Accuracy)');
         resolve(position);
       },
       (error) => {

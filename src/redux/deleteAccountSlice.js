@@ -44,8 +44,6 @@ const deleteAccountSlice = createSlice({
       .addCase(deleteAccount.fulfilled, (state, action) => {
         state.loading = false;
         state.data = action.payload;
-
-        console.log('Account deleted successfully:', action.payload);
       })
       .addCase(deleteAccount.rejected, (state, action) => {
         state.loading = false;

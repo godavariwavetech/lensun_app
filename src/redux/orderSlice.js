@@ -6,14 +6,10 @@ export const placeOrder = createAsyncThunk(
   'order/placeOrder',
   async (orderData, {rejectWithValue}) => {
     try {
-      console.log(orderData, "order payload");
-
       const response = await api.post('/public_app/orderplaced', orderData);
 
       return response.data;
     } catch (error) {
-      console.log(">>>>>>>>>>>>>>>>>>>ERROR", error);
-
       return rejectWithValue(
         error.response?.data || {message: 'Order failed'}
       );
@@ -43,16 +39,12 @@ export const cancelOrder = createAsyncThunk(
   'order/cancelOrder',
   async (orderId, {rejectWithValue}) => {
     try {
-      console.log("Cancel Order ID:", orderId);
-
       const response = await api.post('/public_app/updateorderstatus', {
         id: orderId,
       });
 
       return response.data;
     } catch (error) {
-      console.log("Cancel Order Error:", error);
-
       return rejectWithValue(
         error.response?.data || {message: 'Cancel order failed'}
       );

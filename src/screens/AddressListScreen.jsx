@@ -1,4 +1,5 @@
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import React, {useCallback} from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
   StatusBar,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -20,11 +20,13 @@ import {
 } from '../redux/addressSlice';
 
 import SkeletonLoader from '../components/SkeletonLoader';
+import {AppAlert} from '../components/AppAlert';
 
 const GREEN = '#138A36';
 
 const AddressListScreen = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const {addressList, loading, error, selectedAddress} = useSelector(
@@ -62,9 +64,9 @@ const AddressListScreen = () => {
   /* DELETE ADDRESS */
 
   const handleDeleteAddress = (addressId, addressType) => {
-    Alert.alert(
-      'Delete Address',
-      `Are you sure you want to delete this ${addressType} address?`,
+    AppAlert.alert(
+      'Delete Address?',
+      `This ${addressType} address will be removed from your saved addresses.`,
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -79,12 +81,13 @@ const AddressListScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    // No 'top' edge: the navigator already applies the status-bar inset
+    <SafeAreaView style={styles.container} edges={[]}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       {/* HEADER */}
 
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={22} color="#000" />
         </TouchableOpacity>

@@ -38,7 +38,6 @@ const categorySlice = createSlice({
       .addCase(fetchCategories.fulfilled, (state, action) => {
         state.loading = false;
         state.categories = action.payload.data; // IMPORTANT
-      console.log(action.payload,"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}")
 
       })
       .addCase(fetchCategories.rejected, (state, action) => {

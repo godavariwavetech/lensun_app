@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,20 +15,26 @@ import {
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import { useNavigation } from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
+import {SoldOutBadge} from '../components/SoldOutBadge';
+import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
+import OfferTag from '../components/OfferTag';
+import useProductStatus from '../hooks/useProductStatus';
 
 const GREEN = '#138A36';
 
 const Wishlist = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const customer = useSelector(state => state.Auth?.customer);
   const customerId =
     customer?.id || customer?.customer_id;
 
-  const wishlistItems =
-    useSelector(state => state?.wishlist?.wishlistItems) || [];
+  const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
   const wishlistLoading = useSelector(state => state?.wishlist?.fetchLoading);
 
   useEffect(() => {
@@ -37,25 +43,47 @@ const Wishlist = () => {
     }
   }, [customerId]);
 
-  const isEmpty = wishlistItems.length === 0;
+  // Wishlist rows may not carry sold_out / active_status, so the shared hook
+  // resolves both from the feeds that do (matched by product id).
+  const {isSoldOut, isUnavailable} = useProductStatus();
+
+  useEffect(() => {
+    // Freshness-guarded: makes sure the feed is loaded when opened without Home
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
+
+  // Products turned off in the dashboard are hidden, not just disabled.
+  const visibleItems = useMemo(
+    () => (wishlistItems || []).filter(item => !isUnavailable(item)),
+    [wishlistItems, isUnavailable],
+  );
+
+  const isEmpty = visibleItems.length === 0;
 
   // ------------------ PRODUCT CARD ------------------
-  const renderItem = ({ item }) => (
+  const renderItem = ({ item }) => {
+    const soldOut = isSoldOut(item);
+    return (
     <TouchableOpacity
       onPress={() =>
         navigation.navigate('productDetails', {
           UniqueCode: item.unique_code,
           categoryId: item.category_id,
           subCategoryId: item.sub_category_id,
+          soldOut,
         })
       }
       style={styles.card}
     >
       <View style={styles.imageWrapper}>
-        <Image
-          source={{ uri: item.item_image }}
+        <OptimizedImage
+          uri={item.item_image}
           style={styles.image}
         />
+
+        <OfferTag item={item} />
+
+        {soldOut && <SoldOutBadge />}
 
         {/* Remove Wishlist */}
         <TouchableOpacity
@@ -126,7 +154,8 @@ const Wishlist = () => {
         </View>
       </View>
     </TouchableOpacity>
-  );
+    );
+  };
 
   // ------------------ MAIN RETURN ------------------
 
@@ -138,7 +167,7 @@ const Wishlist = () => {
       />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
         >
@@ -186,7 +215,7 @@ const Wishlist = () => {
         </View>
       ) : (
         <FlatList
-          data={wishlistItems}
+          data={visibleItems}
           renderItem={renderItem}
           keyExtractor={(item, index) =>
             index.toString()
@@ -201,6 +230,10 @@ const Wishlist = () => {
             paddingBottom: 20,
           }}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
         />
       )}
     </View>
@@ -226,7 +259,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderColor: '#eee',
-    paddingTop:45
   },
 
   headerTitle: {

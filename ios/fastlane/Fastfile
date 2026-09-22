@@ -31,29 +31,11 @@ platform :ios do
       match(type: "appstore", api_key: @api_key, readonly: false)
     end
 
-    # Always ship a version strictly ahead of anything App Store Connect
-    # already knows about (TestFlight or live), rather than trying to reuse
-    # one and just bump the build number: the app's current live App Store
-    # version can have its TestFlight track closed for new submissions, and
-    # Apple rejects re-submitting the same CFBundleShortVersionString as an
-    # already-approved version anyway. Every beta run gets a fresh patch
-    # version with build number 1.
-    current_version = get_version_number(xcodeproj: "lensun.xcodeproj", target: "lensun")
-
-    latest_build_number = latest_testflight_build_number(
-      api_key: @api_key,
-      app_identifier: "com.lensun.user",
-    )
-    latest_version = lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
-
-    baseline_version = [Gem::Version.new(latest_version), Gem::Version.new(current_version)].max.to_s
-    version_parts = baseline_version.split(".").map(&:to_i)
-    version_parts[-1] += 1
-    next_version = version_parts.join(".")
-
-    UI.message("Latest known version: #{latest_version} (build #{latest_build_number}); project version: #{current_version}; shipping #{next_version} (build 1)")
-
-    increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: next_version)
+    # Hardcoded for now: 1.0.2 is already Apple's live, approved App Store
+    # version (its TestFlight track is closed), so the next usable version
+    # is 1.0.3. Revisit deriving this dynamically from App Store Connect
+    # once the pipeline is confirmed working end to end.
+    increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: "1.0.3")
     increment_build_number(xcodeproj: "lensun.xcodeproj", build_number: "1")
 
     # The project still has automatic signing enabled (no ProvisioningStyle

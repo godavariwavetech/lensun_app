@@ -1,6 +1,9 @@
 name: iOS Release
 
 on:
+  push:
+    branches:
+      - ios-deployment
   workflow_dispatch:
     inputs:
       lane:
@@ -60,4 +63,4 @@ jobs:
           APP_STORE_CONNECT_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_KEY_CONTENT }}
         run: |
           export MATCH_GIT_BASIC_AUTHORIZATION=$(echo -n "x-access-token:${{ github.token }}" | base64)
-          bundle exec fastlane ios ${{ github.event.inputs.lane }}
+          bundle exec fastlane ios ${{ github.event.inputs.lane || 'beta' }}

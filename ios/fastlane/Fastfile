@@ -24,7 +24,12 @@ platform :ios do
 
   desc "Build and upload a new build to TestFlight"
   lane :beta do
-    match(type: "appstore", api_key: @api_key, readonly: true)
+    begin
+      match(type: "appstore", api_key: @api_key, readonly: true)
+    rescue => e
+      UI.message("No existing certs found on the certs branch, generating new ones: #{e.message}")
+      match(type: "appstore", api_key: @api_key, readonly: false)
+    end
 
     increment_build_number(
       xcodeproj: "lensun.xcodeproj",

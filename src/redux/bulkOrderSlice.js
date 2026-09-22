@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../utils/api';
+import { filterActiveProducts } from '../utils/utils';
 
 export const getBulkOrders = createAsyncThunk(
   'bulk/getBulkOrders',
@@ -12,7 +13,7 @@ export const getBulkOrders = createAsyncThunk(
         bulk_order: 1,
       });
 
-      return response.data.data;
+      return filterActiveProducts(response.data?.data);
     } catch (error) {
       return rejectWithValue(error.response?.data || 'Something went wrong');
     }

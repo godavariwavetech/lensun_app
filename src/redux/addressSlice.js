@@ -77,6 +77,14 @@ const addressSlice = createSlice({
     selectAddress: (state, action) => {
       state.selectedAddress = action.payload;
     },
+
+    // Wipe the persisted selection (e.g. on logout) so the next user doesn't
+    // inherit the previous account's delivery address.
+    clearSelectedAddress: (state) => {
+      state.selectedAddress = null;
+      state.addressList = [];
+      state.address = null;
+    },
   },
 
   extraReducers: (builder) => {
@@ -90,8 +98,16 @@ const addressSlice = createSlice({
       .addCase(postCustomerAddress.fulfilled, (state, action) => {
         state.loading = false;
 
+        // The API sometimes replies with just a status/id rather than the full
+        // row, so merge the response over the payload we sent. That way the
+        // newly added address is immediately usable as the selection.
+        const responseAddress = action.payload?.data || action.payload;
         const savedAddress =
-          action.payload?.data || action.payload;
+          responseAddress &&
+          typeof responseAddress === 'object' &&
+          !Array.isArray(responseAddress)
+            ? { ...action.meta.arg, ...responseAddress }
+            : { ...action.meta.arg };
 
         if (savedAddress) {
           state.address = savedAddress;
@@ -124,16 +140,37 @@ const addressSlice = createSlice({
 
         state.addressList = action.payload?.data || [];
 
-        // 🔥 VERY IMPORTANT FIX
-        // Do NOT override selected address if already selected
+        // Keep whatever the user picked (it survives restarts via redux-persist),
+        // but refresh it from the server copy so edits show up. Only fall back to
+        // the default/first address when nothing is selected, or when the
+        // selected one no longer exists on the server.
+        const selected = state.selectedAddress;
+        const stillExists = selected
+          ? state.addressList.find(
+              (addr) => String(addr.id) === String(selected.id)
+            ) ||
+            // A just-added address may not have come back with a real id yet,
+            // so fall back to matching on the address itself.
+            state.addressList.find(
+              (addr) =>
+                !!selected.full_address &&
+                addr.full_address === selected.full_address &&
+                String(addr.customer_mobile_number) ===
+                  String(selected.customer_mobile_number)
+            )
+          : null;
 
-        if (!state.selectedAddress && state.addressList.length > 0) {
+        if (stillExists) {
+          state.selectedAddress = stillExists;
+        } else if (state.addressList.length > 0) {
           const defaultAddress = state.addressList.find(
             (addr) => addr.is_default
           );
 
           state.selectedAddress =
             defaultAddress || state.addressList[0];
+        } else {
+          state.selectedAddress = null;
         }
       })
       .addCase(getCustomerAddresses.rejected, (state, action) => {
@@ -178,7 +215,7 @@ const addressSlice = createSlice({
   },
 });
 
-export const { selectAddress, clearAddressState } =
+export const { selectAddress, clearAddressState, clearSelectedAddress } =
   addressSlice.actions;
 
 export default addressSlice.reducer;

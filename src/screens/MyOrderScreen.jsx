@@ -1,4 +1,5 @@
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import React, {useEffect} from 'react';
 import {
   View,
@@ -14,14 +15,14 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {fetchOrderList} from '../redux/orderListSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import OptimizedImage from '../components/OptimizedImage';
 
 const GREEN = '#008314';
 
 const MyOrderScreen = () => {
   const dispatch = useDispatch();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
 
   const customerId = useSelector(state => state?.Auth?.customer?.customer_id);
 
@@ -43,11 +44,14 @@ const MyOrderScreen = () => {
     dispatch(fetchOrderList({customer_id: customerId}));
   }, [customerId]);
 
-  const renderItem = ({item}) => (
+  const renderItem = ({item}) => {
+    const isPreBooking = item?.order_type == 0;
+
+    return (
     <View style={styles.card}>
       {/* TOP ROW */}
       <View style={styles.topRow}>
-        <Image source={{uri: item.order_image}} style={styles.image} />
+        <OptimizedImage uri={item.order_image} style={styles.image} />
 
         <View style={styles.topRight}>
           {/* ORDER ID + OTP ROW */}
@@ -66,18 +70,34 @@ const MyOrderScreen = () => {
           </View>
 
           {/* STATUS */}
-          <View
-            style={[
-              styles.statusContainer,
-              item.order_status_name == 'Rejected' && styles.statusRejected,
-            ]}>
-            <Ionicons
-              name="checkmark-circle"
-              size={14}
-              color="#fff"
-              style={{marginRight: 4}}
-            />
-            <Text style={styles.statusText}>{item.order_status_name}</Text>
+          <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'}}>
+            <View
+              style={[
+                styles.statusContainer,
+                item.order_status_name == 'Rejected' && styles.statusRejected,
+              ]}>
+              <Ionicons
+                name="checkmark-circle"
+                size={14}
+                color="#fff"
+                style={{marginRight: 4}}
+              />
+              <Text style={styles.statusText}>{item.order_status_name}</Text>
+            </View>
+
+            <View
+              style={[
+                styles.orderTypeBadge,
+                isPreBooking && styles.orderTypeBadgePreBooking,
+              ]}>
+              <Text
+                style={[
+                  styles.orderTypeText,
+                  isPreBooking && styles.orderTypeTextPreBooking,
+                ]}>
+                {isPreBooking ? 'Pre-Booking' : 'Normal Order'}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -95,6 +115,21 @@ const MyOrderScreen = () => {
         </View>
       </View>
 
+      {/* PRE-BOOKING SLOT INFO */}
+      {isPreBooking && (item?.slot_date || item?.slot_timings) && (
+        <View style={styles.infoRow}>
+          <View>
+            <Text style={styles.infoLabel}>Delivery Slot Date</Text>
+            <Text style={styles.infoValue}>{item?.slot_date || '-'}</Text>
+          </View>
+
+          <View style={{alignItems: 'flex-end'}}>
+            <Text style={styles.infoLabel}>Delivery Slot Time</Text>
+            <Text style={styles.infoValue}>{item?.slot_timings || '-'}</Text>
+          </View>
+        </View>
+      )}
+
       {/* VIEW DETAILS BUTTON */}
       <TouchableOpacity
         style={styles.button}
@@ -108,7 +143,8 @@ const MyOrderScreen = () => {
         <Ionicons name="chevron-forward" size={16} color="#1fa24a" />
       </TouchableOpacity>
     </View>
-  );
+    );
+  };
 
   return (
     <View style={{flex: 1, backgroundColor: GREEN}}>
@@ -136,6 +172,10 @@ const MyOrderScreen = () => {
             keyExtractor={(item, index) => index.toString()}
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={5}
+            maxToRenderPerBatch={5}
+            updateCellsBatchingPeriod={40}
+            windowSize={7}
           />
         )}
       </View>
@@ -149,6 +189,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: GREEN,
     paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -253,6 +294,30 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontWeight: '600',
+  },
+
+  orderTypeBadge: {
+    backgroundColor: '#e5e7eb',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    marginLeft: 8,
+  },
+
+  orderTypeBadgePreBooking: {
+    backgroundColor: '#B91C1C',
+  },
+
+  orderTypeText: {
+    color: '#374151',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+
+  orderTypeTextPreBooking: {
+    color: '#fff',
   },
 
   infoRow: {

@@ -29,6 +29,8 @@ import SavedListScreen from '../screens/SavedListScreen';
 import SupportScreen from '../screens/Support';
 import Page2 from '../screens/Page2';
 import DeliveryTracking from '../screens/deliveryTracking';
+import Notifications from '../screens/Notifications';
+import PreBooking from '../screens/PreBooking';
 
 const Stack = createNativeStackNavigator();
 
@@ -45,12 +47,23 @@ const MainNavigation = () => {
           initialRouteName="Splash"
           screenOptions={{
             headerShown: false,
+            // Screens paint edge-to-edge (Android 15+ enforces it at
+            // targetSdk 36) and each header pads ITSELF down by the status-bar
+            // inset. Padding the whole screen here instead left a white band
+            // above coloured headers.
             contentStyle: {backgroundColor: '#FFFFFF'},
             animation: 'slide_from_right', // default animation
+            // Screens you've navigated away from stay mounted, so without this
+            // every Redux update re-rendered Home (and every other background
+            // screen) behind whatever you were looking at.
+            freezeOnBlur: true,
           }}>
 
           {/* Splash */}
-          <Stack.Screen name="Splash" component={Splash} />
+          <Stack.Screen
+            name="Splash"
+            component={Splash}
+          />
 
           {/* Auth */}
           <Stack.Screen name="Login" component={LoginScreen} />
@@ -63,8 +76,14 @@ const MainNavigation = () => {
           <Stack.Screen name="Search" component={Search} />
 
           {/* Pages */}
-          <Stack.Screen name="Page" component={Page} />
-          <Stack.Screen name="Page2" component={Page2} />
+          <Stack.Screen
+            name="Page"
+            component={Page}
+          />
+          <Stack.Screen
+            name="Page2"
+            component={Page2}
+          />
 
           {/* Categories */}
           <Stack.Screen name="SubCategories" component={SubCategories} />
@@ -86,14 +105,20 @@ const MainNavigation = () => {
           <Stack.Screen name="Myorders" component={MyOrderScreen} />
           <Stack.Screen name="OrderDetails" component={OrderDetails} />
           <Stack.Screen name="orderPlaced" component={OrderPlacedScreen} />
-          <Stack.Screen name="tracking" component={DeliveryTracking} />
+          <Stack.Screen
+            name="tracking"
+            component={DeliveryTracking}
+          />
 
           {/* Cart */}
           <Stack.Screen name="CartScreen" component={CartScreen} />
           <Stack.Screen name="CouponScreen" component={CouponScreen} />
 
           {/* Address */}
-          <Stack.Screen name="Address" component={AddressScreen} />
+          <Stack.Screen
+            name="Address"
+            component={AddressScreen}
+          />
           <Stack.Screen name="AddressList" component={AddressListScreen} />
 
           {/* Profile */}
@@ -101,6 +126,8 @@ const MainNavigation = () => {
           <Stack.Screen name="WishList" component={Wishlist} />
           <Stack.Screen name="savedList" component={SavedListScreen} />
           <Stack.Screen name="support" component={SupportScreen} />
+          <Stack.Screen name="Notifications" component={Notifications} />
+          <Stack.Screen name="PreBooking" component={PreBooking} />
 
           {/* Bulk */}
           <Stack.Screen name="Category" component={BulkOrders} />

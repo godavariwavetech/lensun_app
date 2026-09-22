@@ -11,25 +11,22 @@ import {
 import {useDispatch, useSelector} from 'react-redux';
 import {requestLoginOtp, customerLogin} from '../redux/reducers/auth';
 import {CommonActions} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import ScreenLoader from '../components/ScreenLoader';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Otp = ({navigation, route}) => {
   const mobile = route?.params?.mobile;
-  const redirectTo = route?.params?.redirectTo || 'HomeScreen';
   const [otpValue, setOtpValue] = useState(String(route?.params?.otpValue));
-  console.log(otpValue,">>>>>>>>>>value")
 
   const [otp, setOtp] = useState(['', '', '', '']);
-  console.log(otp,'???????????????????????')
 
   const [timer, setTimer] = useState(30);
-  const insets = useSafeAreaInsets();
 
   const inputs = useRef([]);
 
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
   const authLoading = useSelector(state => state.Auth?.loading);
 
   /* TIMER */
@@ -49,14 +46,13 @@ const Otp = ({navigation, route}) => {
     const serverOtp = String(otpValue).trim();
 
     if (enteredOtp.length == 4) {
-      console.log(enteredOtp,serverOtp)
       if (enteredOtp == serverOtp) {
         dispatch(customerLogin({mobile, locationId: 1}));
 
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{name: redirectTo}],
+            routes: [{name: 'HomeScreen'}],
           }),
         );
       } else {
@@ -110,7 +106,7 @@ const Otp = ({navigation, route}) => {
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* HEADER */}
-      <View style={[styles.header, { marginTop: Math.max(insets.top, 20) }]}>
+      <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-back" size={24} />
         </TouchableOpacity>

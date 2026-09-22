@@ -5,16 +5,16 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  Alert,
   TextInput,
   StatusBar,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {fetchCoupons, applyCoupon} from '../redux/CouponSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import Icon from 'react-native-vector-icons/Ionicons';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {AppAlert} from '../components/AppAlert';
 
 const CouponScreen = ({route, navigation}) => {
   const dispatch = useDispatch();
@@ -23,11 +23,10 @@ const CouponScreen = ({route, navigation}) => {
 
   const {coupons, loading} = useSelector(state => state.coupon);
   const [couponCode, setCouponCode] = useState('');
-  console.log(customerId, location_id, '????????', coupons);
 
   useEffect(() => {
     if (location_id) {
-      dispatch(fetchCoupons({location_id, customerId}));
+      dispatch(fetchCoupons({location_id, customer_id: customerId}));
     }
   }, [location_id]);
 
@@ -36,8 +35,11 @@ const CouponScreen = ({route, navigation}) => {
       dispatch(applyCoupon(coupon));
       navigation.goBack();
     } else {
-      Alert.alert(
-        `Minimum order should be ₹${coupon?.coupon_max_price_limit} to claim this offer`,
+      AppAlert.alert(
+        'Minimum Order Not Reached',
+        `This coupon works on orders of ₹${coupon?.coupon_max_price_limit} or more. Add a few more items to use it.`,
+        undefined,
+        {type: 'warning'},
       );
     }
   };
@@ -66,7 +68,12 @@ const CouponScreen = ({route, navigation}) => {
   // {===========secret coupon============}
   const handleManualApply = () => {
     if (!couponCode.trim()) {
-      Alert.alert('Please enter coupon code');
+      AppAlert.alert(
+        'Enter a Coupon Code',
+        'Please type a coupon code to apply.',
+        undefined,
+        {type: 'warning'},
+      );
       return;
     }
 
@@ -75,13 +82,21 @@ const CouponScreen = ({route, navigation}) => {
     );
 
     if (!foundCoupon) {
-      Alert.alert('Invalid Coupon');
+      AppAlert.alert(
+        'Invalid Coupon',
+        "This coupon code isn't valid. Please check the code and try again.",
+        undefined,
+        {type: 'error'},
+      );
       return;
     }
 
     if (grandTotal < foundCoupon.coupon_max_price_limit) {
-      Alert.alert(
-        `Minimum order should be ₹${foundCoupon.coupon_max_price_limit} to claim this offer`,
+      AppAlert.alert(
+        'Minimum Order Not Reached',
+        `This coupon works on orders of ₹${foundCoupon.coupon_max_price_limit} or more. Add a few more items to use it.`,
+        undefined,
+        {type: 'warning'},
       );
       return;
     }

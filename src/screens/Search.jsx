@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,29 +7,44 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Ionicons';
 import { searchAllItems } from '../redux/searchSlice';
+import { fetchSpecialTagItems } from '../redux/specialTagsSlice';
+import useProductStatus from '../hooks/useProductStatus';
+import {SoldOutBadge} from '../components/SoldOutBadge';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import FloatingCart from '../components/FloatingCart';
 import useAddToCart from '../hooks/useAddToCart';
 import { useNavigation } from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { clearCart, decrementQuantity, incrementQuantity } from '../redux/CartSlice';
+import {AppAlert} from '../components/AppAlert';
 
 const Search = () => {
   const dispatch = useDispatch();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-
+  const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
 
-  const { results, loading } = useSelector(state => state.search);
+  const {results, loading} = useSelector(state => state.search);
+  const {isSoldOut, isUnavailable} = useProductStatus();
+
+  // search_allitems still lists products turned off in the dashboard, and its
+  // rows carry no status field (only a unique_code), so the shared hook decides
+  // by code: turned-off products are dropped, sold-out ones get a badge.
+  const visibleResults = useMemo(
+    () => (results || []).filter(item => !isUnavailable(item)),
+    [results, isUnavailable],
+  );
+
+  // Freshness-guarded; makes sure the turned-off list is loaded
+  useEffect(() => {
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
     const {items: cartItems} = useSelector(state => state.cart);
-    console.log(results,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>data")
-  
 
   const [searchText, setSearchText] = useState('');
 
@@ -49,7 +64,6 @@ const Search = () => {
 
   const renderItem = ({ item }) => {
     const isVeg = item.filter_one?.toLowerCase().includes('veg');
-    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
 
 
     return (
@@ -63,10 +77,13 @@ const Search = () => {
             subCategoryId: item.sub_category_id,
           });
         }}>
-        <Image
-          source={{ uri: item.search_image }}
-          style={styles.image}
-        />
+        <View style={styles.imageBox}>
+          <OptimizedImage
+            uri={item.search_image}
+            style={[styles.image, {marginRight: 0}]}
+          />
+          {isSoldOut(item) && <SoldOutBadge compact />}
+        </View>
 
         <View style={styles.info}>
           <Text style={styles.itemName} numberOfLines={1}>
@@ -128,16 +145,16 @@ const Search = () => {
                                   ...item,
                                 });
                               } else {
-                                Alert.alert(
-                                  'Replace Cart Items',
-                                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                                AppAlert.alert(
+                                  'Replace Cart Items?',
+                                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                                   [
                                     {
                                       text: 'Keep Cart',
                                       style: 'cancel',
                                     },
                                     {
-                                      text: 'clear Cart',
+                                      text: 'Clear & Add',
                                       onPress: () => {
                                         dispatch(clearCart());
                                         handleAddToCart(
@@ -188,19 +205,27 @@ const Search = () => {
 
   return (
     <View style={styles.container}>
-      {/* HEADER */}
-      <View style={[styles.header, {paddingTop: insets.top}]}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Icon name="arrow-back" size={24} color="#333" />
+      {/* SEARCH BAR */}
+      <View style={[styles.searchRow, {paddingTop: insets.top}]}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+          onPress={() =>
+            navigation.canGoBack()
+              ? navigation.goBack()
+              : navigation.navigate('Home')
+          }>
+          <Icon name="arrow-back" size={22} color="#222" />
         </TouchableOpacity>
+
         <View style={styles.searchBox}>
           <TextInput
             placeholder="Search food, grocery, items..."
             placeholderTextColor="#999"
             value={searchText}
             onChangeText={setSearchText}
-            style={styles.searchInput}
             autoFocus
+            style={styles.searchInput}
           />
         </View>
       </View>
@@ -210,11 +235,15 @@ const Search = () => {
         <SkeletonLoader type="searchItem" count={5} />
       ) : (
         <FlatList
-          data={results}
+          data={visibleResults}
           keyExtractor={(_, index) => index.toString()}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 14 }}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          initialNumToRender={8}
+          maxToRenderPerBatch={10}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
           ListEmptyComponent={
             <Text style={styles.emptyText}>
               No results found
@@ -233,25 +262,22 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F6FA',
+    padding: 14,
   },
 
-  header: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingBottom: 12,
-    backgroundColor: '#F5F6FA',
-    gap: 10,
+    marginBottom: 12,
   },
 
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
     alignItems: 'center',
-    elevation: 2,
+    justifyContent: 'center',
+    marginRight: 8,
   },
 
   searchBox: {
@@ -273,7 +299,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
     marginBottom: 14,
-    marginHorizontal: 14,
     elevation: 3,
   },
 
@@ -282,6 +307,13 @@ const styles = StyleSheet.create({
     height: 70,
     borderRadius: 12,
     marginRight: 12,
+  },
+  imageBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 12,
+    marginRight: 12,
+    overflow: 'hidden',
   },
 
   info: {

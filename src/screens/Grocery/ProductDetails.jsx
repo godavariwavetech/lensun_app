@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,20 @@ import {
   TouchableOpacity,
   StatusBar,
   FlatList,
-  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
-import {fetchProductDetails} from '../../redux/ProductDetailsSlice';
-import {Dimensions} from 'react-native';
+import {
+  clearProductDetails,
+  fetchProductDetails,
+} from '../../redux/ProductDetailsSlice';
+import {Dimensions, Platform} from 'react-native';
 import {Picker} from '@react-native-picker/picker';
 import FloatingCart from '../../components/FloatingCart';
 import useAddToCart from '../../hooks/useAddToCart';
 import SkeletonLoader from '../../components/SkeletonLoader';
+import OptimizedImage from '../../components/OptimizedImage';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   addToWishlist,
@@ -31,6 +34,14 @@ import {
   incrementQuantity,
   selectCartItems,
 } from '../../redux/CartSlice';
+import {AppAlert} from '../../components/AppAlert';
+import {isSoldOutProduct} from '../../utils/utils';
+import OfferTag from '../../components/OfferTag';
+import {
+  fetchSpecialTagItems,
+  selectDisabledProductIds,
+} from '../../redux/specialTagsSlice';
+import {SoldOutBadge} from '../../components/SoldOutBadge';
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 /* ================= NUTRITION KEYS ================= */
@@ -82,6 +93,14 @@ const ProductDetails = ({route}) => {
 
   const products = useSelector(state => state.products.products);
 
+  const disabledProductIds = useSelector(selectDisabledProductIds);
+
+  // Feeds that still carry sold_out, unlike getitemslist/getitemdetails.
+  const prebookingItems = useSelector(state => state?.prebooking?.items);
+  const specialTagsData = useSelector(
+    state => state?.specialTags?.specialTagsData,
+  );
+
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
@@ -92,11 +111,24 @@ const ProductDetails = ({route}) => {
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
   const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
   const cartItems = useSelector(selectCartItems);
+
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
   const isWishlisted = !!filterItem;
 
   /* ================= FETCH ================= */
   useEffect(() => {
+    // The store still holds the previously viewed product; drop it so the
+    // screen shows the skeleton until this product arrives, instead of
+    // flashing the old one first.
+    dispatch(clearProductDetails());
     dispatch(fetchProductDetails(route?.params?.UniqueCode));
+    // Freshness-guarded: makes sure the turned-off product list is loaded even
+    // when this screen is reached without passing through Home.
+    dispatch(fetchSpecialTagItems());
   }, [route?.params]);
 
   /* ================= DEFAULT VARIANT ================= */
@@ -144,7 +176,59 @@ const ProductDetails = ({route}) => {
     ? selectedVariant?.quantity
     : Details?.weight || Details?.quantity || '1';
 
-  if (productDetailsLoading && !Details) {
+  // getitemdetails returns neither sold_out nor active_status (both come back
+  // null), so the flag has to come from elsewhere:
+  //   1. the card that opened this screen already knew it - it is passed
+  //      through as a route param;
+  //   2. failing that, look the product up in the feeds that DO carry the flag.
+  // `products` alone is not enough: getitemslist drops sold-out rows
+  // server-side, so the very products we are looking for are never in it.
+  // Matching is by id first - unique_code is NOT unique (one code can cover
+  // two separate products, only one of which is sold out).
+  const soldOut = useMemo(() => {
+    // The param can only ADD a sold-out state, never suppress one: some feeds
+    // (wishlist, search) omit sold_out entirely and would otherwise pass a
+    // meaningless `false` that masks what the lookup below knows.
+    if (route?.params?.soldOut === true) {
+      return true;
+    }
+    if (isSoldOutProduct(Details) || isSoldOutProduct(selectedVariant)) {
+      return true;
+    }
+    const pool = [
+      ...(products || []),
+      ...(prebookingItems || []),
+      ...Object.values(specialTagsData || {}).flat(),
+    ];
+    const id = String(Details?.id ?? '');
+    const code = String(Details?.unique_code ?? '');
+    const match =
+      pool.find(p => String(p?.id) === id) ||
+      pool.find(p => String(p?.unique_code) === code);
+    return isSoldOutProduct(match);
+  }, [
+    route?.params?.soldOut,
+    Details,
+    selectedVariant,
+    products,
+    prebookingItems,
+    specialTagsData,
+  ]);
+
+  // Turned off in the dashboard. getitemdetails still serves such a product
+  // (and search still lists it) without any status field, so it is matched by
+  // id against the list the special-offer feed reports.
+  const unavailable = [Details?.id, ...(Details?.variants || []).map(v => v?.id)]
+    .filter(id => id != null)
+    .some(id => disabledProductIds.includes(String(id)));
+
+  // The very first render happens before the effect above has cleared the
+  // store, so also treat a product that isn't the requested one as not loaded.
+  const isStaleDetails =
+    !!Details &&
+    String(Details.unique_code) !== String(route?.params?.UniqueCode);
+
+  if ((productDetailsLoading && !Details) || isStaleDetails) {
     return (
       <View style={styles.container}>
         <SkeletonLoader type="productDetail" />
@@ -165,8 +249,6 @@ const ProductDetails = ({route}) => {
     dispatch(fetchWishlist({customer_id: customerId}));
   };
 
-  console.log(cartItems, '>>>>>>>>>>>CART ITES', Details);
-
   const existingCartItem = cartItems.find(
     item =>
       item.unique_code === Details?.unique_code &&
@@ -185,9 +267,12 @@ const ProductDetails = ({route}) => {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item, index) => index.toString()}
+          initialNumToRender={1}
+          maxToRenderPerBatch={2}
+          windowSize={3}
           renderItem={({item}) => (
             <View style={{width}}>
-              <Image source={{uri: item}} style={styles.image} />
+              <OptimizedImage uri={item} style={styles.image} />
             </View>
           )}
         />
@@ -213,6 +298,8 @@ const ProductDetails = ({route}) => {
             />
           ))}
         </View>
+
+        {soldOut && <SoldOutBadge />}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -460,9 +547,7 @@ const ProductDetails = ({route}) => {
                   .filter(p => p.unique_code !== Details?.unique_code)
                   .slice(0, 10)
                   .map(i => {
-                    const isInCart = cartItems.filter(
-                      cartItem => cartItem.id === i.id,
-                    );
+                    const cartItemForId = cartItemMap.get(i.id);
                     return (
                       <TouchableOpacity
                         key={i.unique_code}
@@ -476,18 +561,23 @@ const ProductDetails = ({route}) => {
                         }>
                         <View style={styles.trendingCard}>
                           {/* DISCOUNT BADGE */}
-                          <View style={styles.discountBadge}>
-                            <Text style={styles.discountText}>
-                              ↓ {i.discount_percentage || 0}%
-                            </Text>
-                          </View>
+                          <OfferTag
+                            item={i}
+                            style={{
+                              top: 12,
+                              left: 1.5,
+                              paddingHorizontal: 10,
+                              paddingVertical: 4,
+                              borderTopLeftRadius: 8,
+                            }}
+                          />
 
                           {/* PRODUCT IMAGE */}
-                          <Image
-                            source={{uri: i.item_image}}
+                          <OptimizedImage
+                            uri={i.item_image}
                             style={styles.trendingImage}
                           />
-                          {i?.prebookingstatus == 1 && (
+                          {i?.prebookingstatus == 0 && (
                             <View style={styles.preBooking}>
                               <Text style={styles.preBookingText}>
                                 Pre Booking
@@ -503,7 +593,7 @@ const ProductDetails = ({route}) => {
                           </View>}
 
                           {/* ADD BUTTON */}
-                          {isInCart?.length === 0 ? (
+                          {!cartItemForId ? (
                             <TouchableOpacity
                               style={styles.plusBtn}
                               onPress={e => {
@@ -511,7 +601,7 @@ const ProductDetails = ({route}) => {
                                 if (
                                   cartItems.length === 0 ||
                                   cartItems[0].prebookingstatus ===
-                                    i?.prebookingstatus
+                                    (i?.prebookingstatus == 0 ? 1 : 0)
                                 ) {
                                   handleAddToCart({
                                     ...i,
@@ -519,16 +609,19 @@ const ProductDetails = ({route}) => {
                                     name: i.item_name,
                                     image: i.item_image,
                                     price: i.selling_price,
+                                    // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                                    // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                                    prebookingstatus: i?.prebookingstatus == 0 ? 1 : 0,
                                   });
                                 } else {
-                                  Alert.alert(
-                                    'Replace Cart Items',
-                                    'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                                  AppAlert.alert(
+                                    'Replace Cart Items?',
+                                    'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
 
                                     [
                                       {text: 'Keep Cart', style: 'cancel'},
                                       {
-                                        text: 'Clear Cart',
+                                        text: 'Clear & Add',
                                         onPress: () => {
                                           dispatch(clearCart());
                                           handleAddToCart({
@@ -537,6 +630,8 @@ const ProductDetails = ({route}) => {
                                             name: i.item_name,
                                             image: i.item_image,
                                             price: i.selling_price,
+                                            prebookingstatus:
+                                              i?.prebookingstatus == 0 ? 1 : 0,
                                           });
                                         },
                                       },
@@ -571,7 +666,7 @@ const ProductDetails = ({route}) => {
                               </TouchableOpacity>
 
                               <Text style={styles.qty}>
-                                {isInCart[0]?.quantity}
+                                {cartItemForId?.quantity}
                               </Text>
 
                               <TouchableOpacity
@@ -630,7 +725,19 @@ const ProductDetails = ({route}) => {
           <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-        {existingCartItem ? (
+        {unavailable ? (
+          <View pointerEvents="none" style={[styles.cartBtn, styles.cartBtnDisabled]}>
+            <Text style={[styles.cartText, styles.cartTextDisabled]}>
+              Unavailable
+            </Text>
+          </View>
+        ) : soldOut ? (
+          <View pointerEvents="none" style={[styles.cartBtn, styles.cartBtnDisabled]}>
+            <Text style={[styles.cartText, styles.cartTextDisabled]}>
+              Sold Out
+            </Text>
+          </View>
+        ) : existingCartItem ? (
           <View style={styles.qtyContainer}>
             <TouchableOpacity
               style={styles.qtyBtn}
@@ -666,7 +773,8 @@ const ProductDetails = ({route}) => {
             onPress={() => {
               if (
                 cartItems.length === 0 ||
-                cartItems[0].prebookingstatus === Details?.prebookingstatus
+                cartItems[0].prebookingstatus ===
+                  (Details?.prebookingstatus == 0 ? 1 : 0)
               ) {
                 handleAddToCart({
                   ...selectedVariant,
@@ -675,16 +783,18 @@ const ProductDetails = ({route}) => {
                   variant_id: selectedVariant.id,
                   item_name: Details.item_name,
                   image: Details.images?.[0],
-                  prebookingstatus: Details.prebookingstatus,
+                  // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                  // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                  prebookingstatus: Details?.prebookingstatus == 0 ? 1 : 0,
                 });
               } else {
-                Alert.alert(
-                  'Replace Cart Items',
-                  'Pre-booking and regular products must be ordered separately.\n\nAdding this item will clear your current cart.?',
+                AppAlert.alert(
+                  'Replace Cart Items?',
+                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                   [
                     {text: 'Keep Cart', style: 'cancel'},
                     {
-                      text: 'Clear Cart',
+                      text: 'Clear & Add',
                       onPress: () => {
                         dispatch(clearCart());
                         handleAddToCart({
@@ -694,7 +804,8 @@ const ProductDetails = ({route}) => {
                           variant_id: selectedVariant.id,
                           item_name: Details.item_name,
                           image: Details.images?.[0],
-                          prebookingstatus: Details.prebookingstatus,
+                          prebookingstatus:
+                            Details?.prebookingstatus == 0 ? 1 : 0,
                         });
                       },
                     },
@@ -1107,6 +1218,11 @@ const styles = StyleSheet.create({
     justifyContent:'center',alignItems:'center'
   },
    cartText: {color: '#fff',fontSize:17, fontWeight: '700'},
+
+   cartBtnDisabled: {
+    backgroundColor: '#CFCFCF',
+  },
+   cartTextDisabled: {color: '#A0A0A0'},
 
 
   qtyContainer: {

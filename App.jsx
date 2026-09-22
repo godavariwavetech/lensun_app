@@ -34,9 +34,11 @@ import SavedListScreen from './src/screens/SavedListScreen';
 import VersionCheck from 'react-native-version-check';
 import { Linking } from 'react-native';
 import CustomModal from './src/components/CustomModal';
+import {AppAlertHost} from './src/components/AppAlert';
 import SupportScreen from './src/screens/Support';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MainNavigation from './src/navigation/MainNavigation';
+import { fetchFCMToken } from './src/services/NotificationsService';
 
 
 const Stack = createNativeStackNavigator();
@@ -68,6 +70,7 @@ const checkForUpdate = async () => {
     }
   };
   useEffect(()  => {
+    fetchFCMToken()
   const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         checkForUpdate();
@@ -160,6 +163,7 @@ const checkForUpdate = async () => {
               onConfirm={handleUpdate}
               cancelText=''
             />
+      <AppAlertHost />
 
             </View>
     </Provider>

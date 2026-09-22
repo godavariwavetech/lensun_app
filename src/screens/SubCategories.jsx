@@ -23,9 +23,8 @@ const SUBCATEGORIES = [
 ];
 
 const SubCategories = () => {
-  const navigation = useNavigation();
+    const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-
 
   const renderItem = ({item}) => (
     <TouchableOpacity
@@ -46,7 +45,7 @@ const SubCategories = () => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
-      <Text style={[styles.header, {marginTop: insets.top || 16}]}>Rice, Atta & Grains</Text>
+      <Text style={[styles.header, {paddingTop: insets.top}]}>Rice, Atta & Grains</Text>
       <FlatList
         data={SUBCATEGORIES}
         keyExtractor={item => item.id.toString()}
@@ -67,6 +66,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     paddingHorizontal: 12,
+    paddingTop: 16,
   },
 
   header: {

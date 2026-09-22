@@ -4,10 +4,12 @@ import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
-// Themed skeleton colors: soft gray base + smooth shimmer
-const SKELETON_BG = '#E8ECF0';
-const SKELETON_HIGHLIGHT = '#F2F5F8';
-const SKELETON_SPEED = 1000;
+// Themed skeleton colors: light neutral base with a brighter, faster sweep.
+// The old pair was dark and low-contrast, which made the shimmer read as a
+// grey block sitting there rather than something actively loading.
+const SKELETON_BG = '#EDF1F5';
+const SKELETON_HIGHLIGHT = '#FAFCFE';
+const SKELETON_SPEED = 850;
 
 const skeletonProps = {
   backgroundColor: SKELETON_BG,
@@ -242,16 +244,39 @@ const SkeletonLoader = ({type = 'productCard', count = 3, style}) => {
         );
 
       case 'categoryGrid':
+        // One SkeletonPlaceholder around the whole screen, so a single shimmer
+        // sweeps across everything instead of every card flashing on its own.
+        // Shapes mirror HomeScreen's real layout (header, search box, and the
+        // 48%-wide / 250-tall category cards) so nothing jumps when data lands.
         return (
           <View style={[styles.categoryGridContainer, style]}>
-            {Array.from({length: count}).map((_, index) => (
-              <SkeletonPlaceholder key={index} borderRadius={20} {...skeletonProps}>
-                <View style={styles.categoryGridCard}>
-                  <View style={styles.categoryGridImage} />
-                  <View style={styles.categoryGridTitle} />
+            <SkeletonPlaceholder borderRadius={8} {...skeletonProps}>
+              <View>
+                {/* Header: address lines + logo */}
+                <View style={styles.categoryGridHeader}>
+                  <View>
+                    <View style={styles.categoryGridDeliverTo} />
+                    <View style={styles.categoryGridAddress} />
+                  </View>
+                  <View style={styles.categoryGridLogo} />
                 </View>
-              </SkeletonPlaceholder>
-            ))}
+
+                {/* Search box */}
+                <View style={styles.categoryGridSearch} />
+
+                {/* Category cards */}
+                <View style={styles.categoryGridRow}>
+                  {Array.from({length: count}).map((_, index) => (
+                    <View key={index} style={styles.categoryGridCard}>
+                      <View style={styles.categoryGridBanner} />
+                      <View style={styles.categoryGridTitle} />
+                      <View style={styles.categoryGridSubtitle} />
+                      <View style={styles.categoryGridImage} />
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </SkeletonPlaceholder>
           </View>
         );
 
@@ -1521,32 +1546,76 @@ const styles = StyleSheet.create({
   },
 
   // Category Grid – match HomeScreen 47%, card height 160
+  // HomeScreen already applies its own horizontal padding, so this container
+  // adds none - the old padding made the cards narrower than the real ones and
+  // the grid visibly jumped when the categories arrived.
   categoryGridContainer: {
+    flex: 1,
+  },
+  categoryGridHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  categoryGridDeliverTo: {
+    width: 120,
+    height: 13,
+    borderRadius: 7,
+  },
+  categoryGridAddress: {
+    width: 180,
+    height: 11,
+    borderRadius: 6,
+    marginTop: 6,
+  },
+  categoryGridLogo: {
+    width: 90,
+    height: 40,
+    borderRadius: 8,
+  },
+  categoryGridSearch: {
+    height: 50,
+    borderRadius: 14,
+    marginBottom: 20,
+  },
+  categoryGridRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    padding: 12,
   },
+  // Matches HomeScreen's card: 48% wide, 250 tall, 22 radius, 18 bottom gap
   categoryGridCard: {
-    width: '47%',
-    height: 160,
-    backgroundColor: '#fff',
-    marginBottom: 16,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
+    width: '48%',
+    height: 250,
+    marginBottom: 18,
   },
-  categoryGridImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    marginBottom: 10,
+  categoryGridBanner: {
+    width: '100%',
+    height: 120,
+    borderRadius: 22,
   },
   categoryGridTitle: {
-    width: 70,
+    width: '70%',
     height: 14,
     borderRadius: 7,
+    marginTop: 12,
+    marginLeft: 4,
+  },
+  categoryGridSubtitle: {
+    width: '45%',
+    height: 10,
+    borderRadius: 5,
+    marginTop: 6,
+    marginLeft: 4,
+  },
+  categoryGridImage: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    marginRight: 4,
   },
 
   // Cart – match CartScreen image (SCREEN_WIDTH * 0.18) and rowBox

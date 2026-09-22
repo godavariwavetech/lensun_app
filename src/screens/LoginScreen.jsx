@@ -143,7 +143,7 @@ const LoginScreen = ({route}) => {
 
               <TouchableOpacity
                 onPress={() =>
-                  Linking.openURL('https://lensun.in/terms')
+                  Linking.openURL('https://lensun.in/terms-of-use')
                 }>
                 <Text style={styles.terms}>
                   By continuing, you agree to our{' '}

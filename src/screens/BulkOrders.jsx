@@ -1,4 +1,4 @@
-import React, {useState, useMemo} from 'react';
+import React, {useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -9,20 +9,20 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
-  Alert,
   Dimensions,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
+import OptimizedImage from '../components/OptimizedImage';
 import {
   addToWishlist,
   deleteWishlistItem,
   fetchWishlist,
 } from '../redux/wishlistSlice';
 import {useNavigation} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   clearCart,
   decrementQuantity,
@@ -30,6 +30,12 @@ import {
   selectCartItems,
 } from '../redux/CartSlice';
 import FloatingCart from '../components/FloatingCart';
+import {AppAlert} from '../components/AppAlert';
+import {isProductDisabled, isSoldOutProduct} from '../utils/utils';
+import OfferTag from '../components/OfferTag';
+import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
+import useProductStatus from '../hooks/useProductStatus';
+import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -38,9 +44,9 @@ const LIGHT_GRAY = '#F3F4F6';
 
 const BulkOrders = () => {
   const [selectedCategory, setSelectedCategory] = useState(0);
-  const insets = useSafeAreaInsets();
 
   const BulkProducts = useSelector(state => state?.bulk);
+  const insets = useSafeAreaInsets();
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
@@ -52,6 +58,19 @@ const BulkOrders = () => {
   const {handleAddToCart} = useAddToCart();
 
   const cartItems = useSelector(selectCartItems);
+  const {isUnavailable} = useProductStatus();
+
+  useEffect(() => {
+    // Freshness-guarded: supplies the sold-out bulk items and turned-off list
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
+  const specialTagsData = useSelector(state => state?.specialTags?.specialTagsData);
+
+  const cartItemMap = useMemo(() => {
+    const map = new Map();
+    cartItems.forEach(item => map.set(item.id, item));
+    return map;
+  }, [cartItems]);
   /* =========================
      UNIQUE CATEGORIES
   ========================== */
@@ -80,6 +99,34 @@ const BulkOrders = () => {
  const filteredProducts = useMemo(() => {
   let products = BulkProducts?.bulkItems || [];
 
+  // getitemslist drops sold-out products server-side, so sold-out bulk items
+  // never arrived and vanished instead of showing SOLD OUT. The special-offer
+  // feed still lists them; merge in the ones that belong to the same group as
+  // the loaded list, at the end. The group is read from the list itself rather
+  // than assumed: this endpoint currently returns the bulk_order 0 rows for
+  // either value of its bulk_order parameter.
+  const known = new Set(products.map(p => String(p?.id)));
+  const feedGroup = products.length ? Number(products[0]?.bulk_order) : null;
+  const soldOutBulk = Object.values(specialTagsData || {})
+    .flat()
+    .filter(item => {
+      const id = String(item?.id);
+      if (
+        feedGroup === null ||
+        Number(item?.bulk_order) !== feedGroup ||
+        !isSoldOutProduct(item) ||
+        isProductDisabled(item) ||
+        known.has(id)
+      ) {
+        return false;
+      }
+      known.add(id);
+      return true;
+    });
+  products = [...products, ...soldOutBulk].filter(
+    item => !isUnavailable(item),
+  );
+
   // Category filter
   if (selectedCategory !== 0) {
     products = products.filter(
@@ -97,7 +144,7 @@ const BulkOrders = () => {
   }
 
   return products;
-}, [selectedCategory, searchQuery, BulkProducts?.bulkItems]);
+}, [selectedCategory, searchQuery, BulkProducts?.bulkItems, specialTagsData, isUnavailable]);
 
   /* =========================
      RENDER PRODUCT CARD
@@ -106,19 +153,30 @@ const BulkOrders = () => {
   const renderItem = ({item}) => {
     const filterItem = wishlistItems?.find(wish => wish.id == item.id);
     const isWishlisted = !!filterItem;
-    const isInCart = cartItems.filter(cartItem => cartItem.id === item.id);
-    
+    const cartItemForId = cartItemMap.get(item.id);
+    const soldOut = isSoldOutProduct(item);
+    const openDetails = () =>
+      navigation.navigate('productDetails', {
+        UniqueCode: item?.unique_code,
+        categoryId: item?.category_id,
+        subCategoryId: item?.sub_category_id,
+        soldOut,
+      });
     return (
       <View style={styles.card}>
-        <TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.9} onPress={openDetails}>
           <View style={styles.imageWrapper}>
-            <Image source={{uri: item?.item_image}} style={styles.image} />
+            <OptimizedImage uri={item?.item_image} style={styles.image} />
 
-            {item?.prebookingstatus == 1 && (
+            <OfferTag item={item} />
+
+            {item?.prebookingstatus == 0 && (
               <View style={styles.preBooking}>
                 <Text style={styles.preBookingText}>Pre Booking</Text>
               </View>
             )}
+
+            {soldOut && <SoldOutBadge />}
 
             <TouchableOpacity
               onPress={async () => {
@@ -143,7 +201,26 @@ const BulkOrders = () => {
               />
             </TouchableOpacity>
 
-            {isInCart?.length === 0 ? (
+            {/* <TouchableOpacity
+              onPress={e => {
+                e.stopPropagation();
+                handleAddToCart({
+                  ...item,
+                  id: item.id,
+                  name: item.item_name,
+                  image: item.item_image,
+                  price: item.selling_price,
+                  selling_price: item.selling_price,
+                  actual_price: item.actual_price,
+                });
+              }}
+              style={styles.addButton}>
+              <Text style={styles.addText}>ADD</Text>
+            </TouchableOpacity> */}
+
+            {soldOut ? (
+              <SoldOutAddButton label="ADD" style={styles.addButton} />
+            ) : !cartItemForId ? (
               <TouchableOpacity
                 style={styles.addButton}
                 onPress={e => {
@@ -160,13 +237,13 @@ const BulkOrders = () => {
                       price: item.selling_price,
                     });
                   } else {
-                    Alert.alert(
-                      'Failed',
-                      'Do you want to clear the cart and add this item?',
+                    AppAlert.alert(
+                      'Replace Cart Items?',
+                      'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
                       [
-                        {text: 'Cancel', style: 'cancel'},
+                        {text: 'Keep Cart', style: 'cancel'},
                         {
-                          text: 'Clear Cart',
+                          text: 'Clear & Add',
                           onPress: () => {
                             dispatch(clearCart());
                             handleAddToCart({
@@ -182,6 +259,21 @@ const BulkOrders = () => {
                     );
                   }
                 }}
+
+                //                   onPress={e => {
+                //                         if (
+                //   cartItems.length === 0 ||
+                //   cartItems[0].prebookingstatus === item?.prebookingstatus
+                // ){}
+                //                     e.stopPropagation();
+                //                     handleAddToCart({
+                //                       ...item,
+                //                       id: item.id,
+                //                       name: item.item_name,
+                //                       image: item.item_image,
+                //                       price: item.selling_price,
+                //                     });
+                //                   }}
               >
                 <Text style={styles.plusText}>ADD</Text>
               </TouchableOpacity>
@@ -193,7 +285,7 @@ const BulkOrders = () => {
                   <Text style={styles.qtyBtn}>−</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.qty}>{isInCart[0]?.quantity}</Text>
+                <Text style={styles.qty}>{cartItemForId?.quantity}</Text>
 
                 <TouchableOpacity
                   onPress={() => dispatch(incrementQuantity(item))}
@@ -205,7 +297,10 @@ const BulkOrders = () => {
           </View>
         </TouchableOpacity>
 
+        <TouchableOpacity activeOpacity={0.9} onPress={openDetails}>
         <View style={styles.weightRow}>
+          {/* <View style={styles.vegIndicator} /> */}
+
           <View style={styles.weightRow}>
             <Image
               source={
@@ -216,6 +311,8 @@ const BulkOrders = () => {
               style={styles.weightDot}
             />
             <Text style={styles.weight}>{item?.quantity}</Text>
+
+            {/* <Text style={styles.weightText}>{item.quantity}</Text> */}
           </View>
         </View>
 
@@ -231,6 +328,7 @@ const BulkOrders = () => {
           <Text style={styles.price}>₹{item?.selling_price}</Text>
           <Text style={styles.mrp}>MRP ₹{item?.actual_price}</Text>
         </View>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -299,6 +397,10 @@ const BulkOrders = () => {
           numColumns={2}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={40}
+          windowSize={7}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Icon name="basket-outline" size={60} color="#D1D5DB" />
@@ -453,7 +555,7 @@ const styles = StyleSheet.create({
 
   addText: {color: '#000', fontWeight: '600'},
 
-  weightRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 10},
+  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8, gap: 10},
 
   weightDot: {
     width: 18,
@@ -506,35 +608,45 @@ const styles = StyleSheet.create({
   qtyBox: {
     backgroundColor: GREEN,
     borderRadius: 12,
-    flexDirection: 'row',
+    flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
     alignItems: 'center',
     justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.23,
+    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
     height: 30,
-    minWidth: 90,
-    paddingHorizontal: 4,
+    minWidth: 90, // Layout fix: Minimum width
+    paddingHorizontal: 4, // Layout fix: Add padding
     position: 'absolute',
     bottom: 0,
     right: 0,
+    // top: -25,
+    // left: 150,
   },
 
   qtyBtnTouchable: {
     padding: 4,
-    minWidth: SCREEN_WIDTH * 0.08,
+    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
+    flex: 1, // Layout fix: Equal distribution
   },
   qtyBtn: {
     color: '#fff',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
     fontWeight: '700',
     lineHeight: 18,
   },
   qty: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14),
-    minWidth: SCREEN_WIDTH * 0.06,
+    fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
+    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
     textAlign: 'center',
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 8,
   },
 });

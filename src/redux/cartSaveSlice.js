@@ -64,7 +64,6 @@ export const removeCartItem = createAsyncThunk(
         '/public_app/removecartitem',
         { id }
       );
-      console.log(">>>>>>>>>>>>>>>>>>>M<M<M<M<M<M<",response)
       return { data: response.data, id }; // return id for local removal
     } catch (error) {
       return rejectWithValue(
@@ -125,7 +124,6 @@ const cartSaveSlice = createSlice({
         state.loading = false;
         state.success = true;
         state.response = action.payload;
-        console.log(action.payload,">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>saved cart <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<")
       })
       .addCase(saveCart.rejected, (state, action) => {
         state.loading = false;
@@ -140,7 +138,6 @@ const cartSaveSlice = createSlice({
       })
       .addCase(getSavedCart.fulfilled, (state, action) => {
         state.fetchLoading = false;
-        console.log(action.payload,">>>>>>>>>>>>>>>>>>>SAVEDDD")
         state.savedCartData = action.payload;
       })
       .addCase(getSavedCart.rejected, (state, action) => {

@@ -117,6 +117,12 @@ const cartSlice = createSlice({
       state.items = state.items.filter(i => !codes.has(i.unique_code));
     },
 
+    // Replaces the whole cart with a reconciled list (see syncCartWithCatalogue
+    // in cartSync.js). Quantities are preserved by the caller.
+    setCartItems: (state, action) => {
+      state.items = Array.isArray(action.payload) ? action.payload : [];
+    },
+
     clearCart: state => {
       state.items = [];
     },
@@ -135,6 +141,7 @@ export const {
   decrementQuantity,
   removeFromCart,
   removeCartItemsByUniqueCode,
+  setCartItems,
   clearCart,
   loadCart,
 } = cartSlice.actions;

@@ -2,7 +2,11 @@ import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
 import api from '../utils/api';
 import {removeCartItemsByUniqueCode} from './CartSlice';
 import {AppAlert} from '../components/AppAlert';
-import {isSoldOutProduct} from '../utils/utils';
+import {
+  filterActiveProducts,
+  isProductDisabled,
+  isSoldOutProduct,
+} from '../utils/utils';
 
 // sold_out: 0 = sold out in this API (matches the web store), so sold-out
 // items are the ones with sold_out === 0.
@@ -19,19 +23,26 @@ export const fetchPrebookingItems = createAsyncThunk(
   async (_, {rejectWithValue, dispatch, getState}) => {
     try {
       const response = await api.post('/public_app/getprebookingitems', {});
-      const items = response?.data?.data || [];
-      // Sold-out items can't be ordered: drop them from the cart if present
-      const soldOutCodes = new Set(
-        items.filter(isPrebookingSoldOut).map(item => item.unique_code),
+      const allItems = response?.data?.data || [];
+
+      // Two distinct states, both making an item unorderable:
+      //   sold_out === 0      temporarily out of stock; stays visible, badged
+      //   active_status === 1 withdrawn from the dashboard; hidden outright
+      // The cart is cleaned against the UNFILTERED list, otherwise an item
+      // that is both would be filtered out here and left sitting in the cart.
+      const unorderableCodes = new Set(
+        allItems
+          .filter(item => isPrebookingSoldOut(item) || isProductDisabled(item))
+          .map(item => item.unique_code),
       );
       const removed = (getState()?.cart?.items || []).filter(cartItem =>
-        soldOutCodes.has(cartItem.unique_code),
+        unorderableCodes.has(cartItem.unique_code),
       );
       if (removed.length) {
-        dispatch(removeCartItemsByUniqueCode([...soldOutCodes]));
+        dispatch(removeCartItemsByUniqueCode([...unorderableCodes]));
         const names = [...new Set(removed.map(i => i.name || i.item_name))];
         AppAlert.alert(
-          'Some Items Are Sold Out',
+          'Some Items Are Unavailable',
           `${names.join(', ')} ${
             names.length === 1 ? 'is' : 'are'
           } no longer available and ${
@@ -42,7 +53,9 @@ export const fetchPrebookingItems = createAsyncThunk(
         );
       }
 
-      return items;
+      // Sold-out items are kept so the list can badge them; only the
+      // turned-off ones are dropped.
+      return filterActiveProducts(allItems);
     } catch (error) {
       return rejectWithValue(error.response?.data || error.message);
     }

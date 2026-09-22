@@ -1,4 +1,4 @@
-import React, {useState, useMemo} from 'react';
+import React, {useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -31,7 +31,10 @@ import {
 } from '../redux/CartSlice';
 import FloatingCart from '../components/FloatingCart';
 import {AppAlert} from '../components/AppAlert';
-import {isSoldOutProduct} from '../utils/utils';
+import {isProductDisabled, isSoldOutProduct} from '../utils/utils';
+import OfferTag from '../components/OfferTag';
+import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
+import useProductStatus from '../hooks/useProductStatus';
 import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -55,6 +58,13 @@ const BulkOrders = () => {
   const {handleAddToCart} = useAddToCart();
 
   const cartItems = useSelector(selectCartItems);
+  const {isUnavailable} = useProductStatus();
+
+  useEffect(() => {
+    // Freshness-guarded: supplies the sold-out bulk items and turned-off list
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
+  const specialTagsData = useSelector(state => state?.specialTags?.specialTagsData);
 
   const cartItemMap = useMemo(() => {
     const map = new Map();
@@ -89,6 +99,34 @@ const BulkOrders = () => {
  const filteredProducts = useMemo(() => {
   let products = BulkProducts?.bulkItems || [];
 
+  // getitemslist drops sold-out products server-side, so sold-out bulk items
+  // never arrived and vanished instead of showing SOLD OUT. The special-offer
+  // feed still lists them; merge in the ones that belong to the same group as
+  // the loaded list, at the end. The group is read from the list itself rather
+  // than assumed: this endpoint currently returns the bulk_order 0 rows for
+  // either value of its bulk_order parameter.
+  const known = new Set(products.map(p => String(p?.id)));
+  const feedGroup = products.length ? Number(products[0]?.bulk_order) : null;
+  const soldOutBulk = Object.values(specialTagsData || {})
+    .flat()
+    .filter(item => {
+      const id = String(item?.id);
+      if (
+        feedGroup === null ||
+        Number(item?.bulk_order) !== feedGroup ||
+        !isSoldOutProduct(item) ||
+        isProductDisabled(item) ||
+        known.has(id)
+      ) {
+        return false;
+      }
+      known.add(id);
+      return true;
+    });
+  products = [...products, ...soldOutBulk].filter(
+    item => !isUnavailable(item),
+  );
+
   // Category filter
   if (selectedCategory !== 0) {
     products = products.filter(
@@ -106,7 +144,7 @@ const BulkOrders = () => {
   }
 
   return products;
-}, [selectedCategory, searchQuery, BulkProducts?.bulkItems]);
+}, [selectedCategory, searchQuery, BulkProducts?.bulkItems, specialTagsData, isUnavailable]);
 
   /* =========================
      RENDER PRODUCT CARD
@@ -117,11 +155,20 @@ const BulkOrders = () => {
     const isWishlisted = !!filterItem;
     const cartItemForId = cartItemMap.get(item.id);
     const soldOut = isSoldOutProduct(item);
+    const openDetails = () =>
+      navigation.navigate('productDetails', {
+        UniqueCode: item?.unique_code,
+        categoryId: item?.category_id,
+        subCategoryId: item?.sub_category_id,
+        soldOut,
+      });
     return (
       <View style={styles.card}>
-        <TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.9} onPress={openDetails}>
           <View style={styles.imageWrapper}>
             <OptimizedImage uri={item?.item_image} style={styles.image} />
+
+            <OfferTag item={item} />
 
             {item?.prebookingstatus == 0 && (
               <View style={styles.preBooking}>
@@ -250,6 +297,7 @@ const BulkOrders = () => {
           </View>
         </TouchableOpacity>
 
+        <TouchableOpacity activeOpacity={0.9} onPress={openDetails}>
         <View style={styles.weightRow}>
           {/* <View style={styles.vegIndicator} /> */}
 
@@ -280,6 +328,7 @@ const BulkOrders = () => {
           <Text style={styles.price}>₹{item?.selling_price}</Text>
           <Text style={styles.mrp}>MRP ₹{item?.actual_price}</Text>
         </View>
+        </TouchableOpacity>
       </View>
     );
   };

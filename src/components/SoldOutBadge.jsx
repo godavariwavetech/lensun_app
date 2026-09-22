@@ -5,12 +5,12 @@ import {View, Text, StyleSheet} from 'react-native';
  * "SOLD OUT" ribbon overlaid on a product image. Pass `style` to tweak
  * positioning for a specific layout; the default fills its parent.
  */
-export const SoldOutBadge = ({compact = false, style}) => (
+export const SoldOutBadge = ({compact = false, style, label = 'SOLD OUT'}) => (
   <View
     pointerEvents="none"
     style={[StyleSheet.absoluteFill, styles.overlay, style]}>
     <Text style={[styles.label, compact && styles.labelCompact]}>
-      SOLD OUT
+      {label}
     </Text>
   </View>
 );
@@ -44,8 +44,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   labelCompact: {
-    fontSize: 9,
-    paddingHorizontal: 8,
+    fontSize: 8,
+    letterSpacing: 0.2,
+    paddingHorizontal: 5,
     paddingVertical: 3,
   },
   addBtn: {

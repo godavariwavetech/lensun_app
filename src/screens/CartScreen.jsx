@@ -42,6 +42,9 @@ import {getProfile} from '../redux/profileSlice';
 import {getChargesInfo, getChargesData} from '../redux/chargesSlice';
 import {fetchWarehouseDetails} from '../redux/warehouseSlice';
 import {fetchPrebookingItems} from '../redux/prebookingSlice';
+import {syncCartWithCatalogue} from '../redux/cartSync';
+import useProductStatus from '../hooks/useProductStatus';
+import {SoldOutBadge} from '../components/SoldOutBadge';
 import {AppAlert} from '../components/AppAlert';
 
 // Responsive layout helper - Layout fix
@@ -99,6 +102,7 @@ const CartScreen = ({route}) => {
 
   /* ================= CART ================= */
   const cartItems = useSelector(selectCartItems);
+  const {isSoldOut, isUnavailable} = useProductStatus();
   const totalItems = useSelector(selectCartTotalItems);
   const totalAmount = useSelector(selectCartTotalAmount);
 
@@ -217,7 +221,17 @@ const CartScreen = ({route}) => {
     if (!latitude || !longitude || Number(latitude) === 0 || Number(longitude) === 0) {
       return;
     }
-    dispatch(fetchWarehouseDetails({latitude, longitude}));
+    let stale = false;
+    setAreaServiceable(null);
+    dispatch(fetchWarehouseDetails({latitude, longitude})).then(result => {
+      // Only a completed lookup says anything; a network error stays unknown.
+      if (!stale && fetchWarehouseDetails.fulfilled.match(result)) {
+        setAreaServiceable(!!result.payload?.[0]?.id);
+      }
+    });
+    return () => {
+      stale = true;
+    };
   }, [selectedAddress?.customer_latitude, selectedAddress?.customer_longitude, dispatch]);
 
   /* ================= ORDER ================= */
@@ -353,7 +367,10 @@ const CartScreen = ({route}) => {
 
   /* ================= SERVICEABILITY ================= */
   const [notServiceableVisible, setNotServiceableVisible] = useState(false);
+  // null = unknown (not checked yet / lookup failed), false = no warehouse here
+  const [areaServiceable, setAreaServiceable] = useState(null);
   const [checkingServiceability, setCheckingServiceability] = useState(false);
+  const [validatingCart, setValidatingCart] = useState(false);
 
   /* ================= HANDLE ADDRESS SELECTION ================= */
   const handleAddress = () => {
@@ -472,6 +489,39 @@ const CartScreen = ({route}) => {
       0,
     );
 
+    // Serviceability comes first, before the slot check: an address with no
+    // warehouse has no delivery slots either, so checking slots first trapped
+    // the user on "Choose a Delivery Slot" with nothing to choose.
+    // Re-check the warehouse for the selected address right
+    // now (not the possibly stale store value). The API returns an empty list
+    // when no warehouse serves that location.
+    let orderWarehouse = warehouse;
+    const addressLat = Number(selectedAddress?.customer_latitude);
+    const addressLng = Number(selectedAddress?.customer_longitude);
+    if (addressLat && addressLng) {
+      setCheckingServiceability(true);
+      const warehouseResult = await dispatch(
+        fetchWarehouseDetails({latitude: addressLat, longitude: addressLng}),
+      );
+      setCheckingServiceability(false);
+
+      if (fetchWarehouseDetails.rejected.match(warehouseResult)) {
+        AppAlert.alert(
+          "Couldn't Check Delivery Area",
+          "We couldn't confirm delivery to this address right now. Please check your internet connection and try again.",
+          undefined,
+          {type: 'error'},
+        );
+        return;
+      }
+      orderWarehouse = warehouseResult.payload?.[0];
+    }
+
+    if (!orderWarehouse?.id) {
+      setNotServiceableVisible(true);
+      return;
+    }
+
     if (showDeliverySlots && !selectedSlot) {
       AppAlert.alert(
         'Choose a Delivery Slot',
@@ -481,6 +531,25 @@ const CartScreen = ({route}) => {
       );
       return;
     }
+    // Cart lines are a persisted snapshot from when the item was added, so
+    // check them against the live catalogue now, at the moment of ordering.
+    // If anything was repriced or removed the totals on screen are wrong, so
+    // stop here (the sync already told the user what changed) and let them
+    // review the updated cart instead of ordering at the old figures.
+    setValidatingCart(true);
+    let syncResult;
+    try {
+      syncResult = await dispatch(syncCartWithCatalogue());
+    } finally {
+      setValidatingCart(false);
+    }
+    if (
+      syncResult?.payload?.removed?.length ||
+      syncResult?.payload?.repriced
+    ) {
+      return;
+    }
+
     const tipAmount =
       selectedTip === 'Other'
         ? Number(customTip || 0)
@@ -520,35 +589,6 @@ const CartScreen = ({route}) => {
       return;
     }
 
-    // Serviceability: re-check the warehouse for the selected address right
-    // now (not the possibly stale store value). The API returns an empty list
-    // when no warehouse serves that location.
-    let orderWarehouse = warehouse;
-    const addressLat = Number(selectedAddress?.customer_latitude);
-    const addressLng = Number(selectedAddress?.customer_longitude);
-    if (addressLat && addressLng) {
-      setCheckingServiceability(true);
-      const warehouseResult = await dispatch(
-        fetchWarehouseDetails({latitude: addressLat, longitude: addressLng}),
-      );
-      setCheckingServiceability(false);
-
-      if (fetchWarehouseDetails.rejected.match(warehouseResult)) {
-        AppAlert.alert(
-          "Couldn't Check Delivery Area",
-          "We couldn't confirm delivery to this address right now. Please check your internet connection and try again.",
-          undefined,
-          {type: 'error'},
-        );
-        return;
-      }
-      orderWarehouse = warehouseResult.payload?.[0];
-    }
-
-    if (!orderWarehouse?.id) {
-      setNotServiceableVisible(true);
-      return;
-    }
     // Calculate amounts
     const actualTotalAmount = cartItems?.reduce((sum, item) => {
       const actualPrice = Number(item?.actual_price || item?.mrp || item?.price);
@@ -679,7 +719,7 @@ const CartScreen = ({route}) => {
       const options = {
         description: 'LenSun',
         image:
-          'https://cabrastey.com/dev/Cab-Rastey/public/assets/images/logo.png',
+          '',
         currency: res?.payload?.paymentinfo?.orderId?.currency || 'INR',
         key: res?.payload?.paymentinfo?.payment_key_id,
         amount: res?.payload?.paymentinfo?.orderId?.amount,
@@ -783,11 +823,20 @@ const CartScreen = ({route}) => {
   const renderItem = useCallback(
     ({item}) => (
       <View style={styles.card}>
-<OptimizedImage
-          uri={item.image}
-          fallback={require('../assets/mapplaceholder.png')}
-          style={styles.image}
-        />
+        {/* Status is shown here so it is visible before Place Order, which
+            removes these lines when it re-checks the catalogue. */}
+        <View style={styles.imageBox}>
+          <OptimizedImage
+            uri={item.image}
+            fallback={require('../assets/mapplaceholder.png')}
+            style={styles.image}
+          />
+          {isUnavailable(item) ? (
+            <SoldOutBadge compact label="UNAVAILABLE" />
+          ) : isSoldOut(item) ? (
+            <SoldOutBadge compact />
+          ) : null}
+        </View>
 
         <View style={styles.details}>
           <View style={styles.detailsTop}>
@@ -824,7 +873,7 @@ const CartScreen = ({route}) => {
       </View>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cartItems],
+    [cartItems, isSoldOut, isUnavailable],
   );
 
   // Screen header. The navigator applies the status-bar inset to every screen,
@@ -979,7 +1028,28 @@ const CartScreen = ({route}) => {
               <Text style={styles.slotTitle}>Select Delivery Slot</Text>
             </View>
 
+            {areaServiceable === false && (
+              <View style={styles.slotNotServed}>
+                <Ionicons name="location-outline" size={20} color="#B45309" />
+                <View style={styles.slotNotServedText}>
+                  <Text style={styles.slotNotServedTitle}>
+                    We're not serving this location yet
+                  </Text>
+                  <Text style={styles.slotNotServedBody}>
+                    Delivery slots aren't available for the selected address.
+                    Choose an address inside our delivery area to book a slot.
+                  </Text>
+                  <TouchableOpacity onPress={handleAddress}>
+                    <Text style={styles.slotNotServedLink}>
+                      Choose another address
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
             {/* 7 DAYS ONLY */}
+            {areaServiceable !== false && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -1017,8 +1087,10 @@ const CartScreen = ({route}) => {
                 );
               })}
             </ScrollView>
+            )}
 
             {/* COMMON SLOT TIMINGS */}
+            {areaServiceable !== false && (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -1046,6 +1118,7 @@ const CartScreen = ({route}) => {
                 );
               })}
             </ScrollView>
+            )}
 
             <Text style={styles.slotNote}>
               {isPrebookOrder
@@ -1582,7 +1655,7 @@ const CartScreen = ({route}) => {
         <TouchableOpacity
           onPress={() => handlePlaceOrder()}
           style={styles.placeOrderBtn}
-          disabled={orderLoading || checkingServiceability}>
+          disabled={orderLoading || checkingServiceability || validatingCart}>
           <View style={styles.totalContainer}>
             <Text style={styles.totalAmount}>
               ₹{Number(overallTotalAmount || 0).toFixed(2)}
@@ -1592,7 +1665,7 @@ const CartScreen = ({route}) => {
 
           <View style={styles.placeRow}>
             <Text style={styles.placeOrderText}>
-              {checkingServiceability
+              {checkingServiceability || validatingCart
                 ? 'Checking...'
                 : orderLoading
                 ? 'Placing...'
@@ -1938,6 +2011,37 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
 
+  slotNotServed: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#FFF7E6',
+    borderWidth: 1,
+    borderColor: '#F5D9A6',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  slotNotServedText: {
+    flex: 1,
+  },
+  slotNotServedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  slotNotServedBody: {
+    fontSize: 12,
+    color: '#7C5A1F',
+    marginTop: 3,
+    lineHeight: 17,
+  },
+  slotNotServedLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: GREEN,
+    marginTop: 8,
+  },
   slotNote: {
     fontSize: 12,
     color: '#777',
@@ -1979,6 +2083,12 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH * 0.18,
     height: SCREEN_WIDTH * 0.18,
     borderRadius: 12,
+  },
+  imageBox: {
+    width: SCREEN_WIDTH * 0.18,
+    height: SCREEN_WIDTH * 0.18,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
 
   details: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,9 @@ import {
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { searchAllItems } from '../redux/searchSlice';
+import { fetchSpecialTagItems } from '../redux/specialTagsSlice';
+import useProductStatus from '../hooks/useProductStatus';
+import {SoldOutBadge} from '../components/SoldOutBadge';
 import SkeletonLoader from '../components/SkeletonLoader';
 import OptimizedImage from '../components/OptimizedImage';
 import FloatingCart from '../components/FloatingCart';
@@ -27,6 +30,20 @@ const Search = () => {
   const {handleAddToCart} = useAddToCart();
 
   const {results, loading} = useSelector(state => state.search);
+  const {isSoldOut, isUnavailable} = useProductStatus();
+
+  // search_allitems still lists products turned off in the dashboard, and its
+  // rows carry no status field (only a unique_code), so the shared hook decides
+  // by code: turned-off products are dropped, sold-out ones get a badge.
+  const visibleResults = useMemo(
+    () => (results || []).filter(item => !isUnavailable(item)),
+    [results, isUnavailable],
+  );
+
+  // Freshness-guarded; makes sure the turned-off list is loaded
+  useEffect(() => {
+    dispatch(fetchSpecialTagItems());
+  }, [dispatch]);
     const {items: cartItems} = useSelector(state => state.cart);
 
   const [searchText, setSearchText] = useState('');
@@ -60,10 +77,13 @@ const Search = () => {
             subCategoryId: item.sub_category_id,
           });
         }}>
-        <OptimizedImage
-          uri={item.search_image}
-          style={styles.image}
-        />
+        <View style={styles.imageBox}>
+          <OptimizedImage
+            uri={item.search_image}
+            style={[styles.image, {marginRight: 0}]}
+          />
+          {isSoldOut(item) && <SoldOutBadge compact />}
+        </View>
 
         <View style={styles.info}>
           <Text style={styles.itemName} numberOfLines={1}>
@@ -214,7 +234,7 @@ const Search = () => {
         <SkeletonLoader type="searchItem" count={5} />
       ) : (
         <FlatList
-          data={results}
+          data={visibleResults}
           keyExtractor={(_, index) => index.toString()}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
@@ -286,6 +306,13 @@ const styles = StyleSheet.create({
     height: 70,
     borderRadius: 12,
     marginRight: 12,
+  },
+  imageBox: {
+    width: 70,
+    height: 70,
+    borderRadius: 12,
+    marginRight: 12,
+    overflow: 'hidden',
   },
 
   info: {

@@ -12,7 +12,10 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
-import {fetchProductDetails} from '../../redux/ProductDetailsSlice';
+import {
+  clearProductDetails,
+  fetchProductDetails,
+} from '../../redux/ProductDetailsSlice';
 import {Dimensions, Platform} from 'react-native';
 import {Picker} from '@react-native-picker/picker';
 import FloatingCart from '../../components/FloatingCart';
@@ -33,6 +36,11 @@ import {
 } from '../../redux/CartSlice';
 import {AppAlert} from '../../components/AppAlert';
 import {isSoldOutProduct} from '../../utils/utils';
+import OfferTag from '../../components/OfferTag';
+import {
+  fetchSpecialTagItems,
+  selectDisabledProductIds,
+} from '../../redux/specialTagsSlice';
 import {SoldOutBadge} from '../../components/SoldOutBadge';
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -85,6 +93,14 @@ const ProductDetails = ({route}) => {
 
   const products = useSelector(state => state.products.products);
 
+  const disabledProductIds = useSelector(selectDisabledProductIds);
+
+  // Feeds that still carry sold_out, unlike getitemslist/getitemdetails.
+  const prebookingItems = useSelector(state => state?.prebooking?.items);
+  const specialTagsData = useSelector(
+    state => state?.specialTags?.specialTagsData,
+  );
+
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
@@ -105,7 +121,14 @@ const ProductDetails = ({route}) => {
 
   /* ================= FETCH ================= */
   useEffect(() => {
+    // The store still holds the previously viewed product; drop it so the
+    // screen shows the skeleton until this product arrives, instead of
+    // flashing the old one first.
+    dispatch(clearProductDetails());
     dispatch(fetchProductDetails(route?.params?.UniqueCode));
+    // Freshness-guarded: makes sure the turned-off product list is loaded even
+    // when this screen is reached without passing through Home.
+    dispatch(fetchSpecialTagItems());
   }, [route?.params]);
 
   /* ================= DEFAULT VARIANT ================= */
@@ -153,19 +176,59 @@ const ProductDetails = ({route}) => {
     ? selectedVariant?.quantity
     : Details?.weight || Details?.quantity || '1';
 
-  // getitemdetails doesn't return sold_out, so fall back to the matching item
-  // from the category list (which does carry the flag).
+  // getitemdetails returns neither sold_out nor active_status (both come back
+  // null), so the flag has to come from elsewhere:
+  //   1. the card that opened this screen already knew it - it is passed
+  //      through as a route param;
+  //   2. failing that, look the product up in the feeds that DO carry the flag.
+  // `products` alone is not enough: getitemslist drops sold-out rows
+  // server-side, so the very products we are looking for are never in it.
+  // Matching is by id first - unique_code is NOT unique (one code can cover
+  // two separate products, only one of which is sold out).
   const soldOut = useMemo(() => {
+    // The param can only ADD a sold-out state, never suppress one: some feeds
+    // (wishlist, search) omit sold_out entirely and would otherwise pass a
+    // meaningless `false` that masks what the lookup below knows.
+    if (route?.params?.soldOut === true) {
+      return true;
+    }
     if (isSoldOutProduct(Details) || isSoldOutProduct(selectedVariant)) {
       return true;
     }
-    const fromList = (products || []).find(
-      p => String(p?.unique_code) === String(Details?.unique_code),
-    );
-    return isSoldOutProduct(fromList);
-  }, [Details, selectedVariant, products]);
+    const pool = [
+      ...(products || []),
+      ...(prebookingItems || []),
+      ...Object.values(specialTagsData || {}).flat(),
+    ];
+    const id = String(Details?.id ?? '');
+    const code = String(Details?.unique_code ?? '');
+    const match =
+      pool.find(p => String(p?.id) === id) ||
+      pool.find(p => String(p?.unique_code) === code);
+    return isSoldOutProduct(match);
+  }, [
+    route?.params?.soldOut,
+    Details,
+    selectedVariant,
+    products,
+    prebookingItems,
+    specialTagsData,
+  ]);
 
-  if (productDetailsLoading && !Details) {
+  // Turned off in the dashboard. getitemdetails still serves such a product
+  // (and search still lists it) without any status field, so it is matched by
+  // id against the list the special-offer feed reports.
+  const unavailable = [Details?.id, ...(Details?.variants || []).map(v => v?.id)]
+    .filter(id => id != null)
+    .some(id => disabledProductIds.includes(String(id)));
+
+  // The very first render happens before the effect above has cleared the
+  // store, so also treat a product that isn't the requested one as not loaded.
+  const isStaleDetails =
+    !!Details &&
+    String(Details.unique_code) !== String(route?.params?.UniqueCode);
+
+  if ((productDetailsLoading && !Details) || isStaleDetails) {
     return (
       <View style={styles.container}>
         <SkeletonLoader type="productDetail" />
@@ -495,11 +558,16 @@ const ProductDetails = ({route}) => {
                         }>
                         <View style={styles.trendingCard}>
                           {/* DISCOUNT BADGE */}
-                          <View style={styles.discountBadge}>
-                            <Text style={styles.discountText}>
-                              ↓ {i.discount_percentage || 0}%
-                            </Text>
-                          </View>
+                          <OfferTag
+                            item={i}
+                            style={{
+                              top: 12,
+                              left: 1.5,
+                              paddingHorizontal: 10,
+                              paddingVertical: 4,
+                              borderTopLeftRadius: 8,
+                            }}
+                          />
 
                           {/* PRODUCT IMAGE */}
                           <OptimizedImage
@@ -654,7 +722,13 @@ const ProductDetails = ({route}) => {
           <Text style={styles.bottomMrp}>MRP ₹{actualPrice} (incl. taxes)</Text>
         </View>
 
-        {soldOut ? (
+        {unavailable ? (
+          <View pointerEvents="none" style={[styles.cartBtn, styles.cartBtnDisabled]}>
+            <Text style={[styles.cartText, styles.cartTextDisabled]}>
+              Unavailable
+            </Text>
+          </View>
+        ) : soldOut ? (
           <View pointerEvents="none" style={[styles.cartBtn, styles.cartBtnDisabled]}>
             <Text style={[styles.cartText, styles.cartTextDisabled]}>
               Sold Out

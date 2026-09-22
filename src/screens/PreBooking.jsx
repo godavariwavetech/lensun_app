@@ -21,7 +21,7 @@ import PrebookingCard, {
 import {sortPrebookingItems} from '../components/PrebookingSection';
 import FloatingCart from '../components/FloatingCart';
 import {selectCartItems} from '../redux/CartSlice';
-import {fetchPrebookingItems} from '../redux/prebookingSlice';
+import {fetchPrebookingItems, isPrebookingSoldOut} from '../redux/prebookingSlice';
 
 const {width: SCREEN_WIDTH} = Dimensions.get('window');
 const GREEN = '#16a34a';
@@ -67,16 +67,28 @@ const PreBooking = ({route}) => {
     return map;
   }, [cartItems]);
 
+  const openItem = useCallback(
+    item =>
+      navigation.navigate('productDetails', {
+        UniqueCode: item?.unique_code,
+        categoryId: item?.category_id,
+        subCategoryId: item?.sub_category_id,
+        soldOut: isPrebookingSoldOut(item),
+      }),
+    [navigation],
+  );
+
   const renderItem = useCallback(
     ({item}) => (
       <PrebookingCard
         item={item}
         cartItem={cartByCode.get(`${item.unique_code}-${item.id}`)}
         onAdd={addPrebookingItem}
+        onOpen={openItem}
         style={styles.card}
       />
     ),
-    [cartByCode, addPrebookingItem],
+    [cartByCode, addPrebookingItem, openItem],
   );
 
   const chips = [{id: null, category_name: 'All'}, ...categories];

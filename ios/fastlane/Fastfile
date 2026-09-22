@@ -31,9 +31,18 @@ platform :ios do
       match(type: "appstore", api_key: @api_key, readonly: false)
     end
 
+    # Query App Store Connect for the actual latest build number rather than
+    # deriving one locally (e.g. from the CI run number) — this app already
+    # has builds uploaded from outside this pipeline, so a locally-guessed
+    # number can collide with one that's already there.
+    latest_build_number = latest_testflight_build_number(
+      api_key: @api_key,
+      app_identifier: "com.lensun.user",
+    )
+
     increment_build_number(
       xcodeproj: "lensun.xcodeproj",
-      build_number: ENV["GITHUB_RUN_NUMBER"] || Time.now.to_i.to_s,
+      build_number: (latest_build_number + 1).to_s,
     )
 
     # The project still has automatic signing enabled (no ProvisioningStyle

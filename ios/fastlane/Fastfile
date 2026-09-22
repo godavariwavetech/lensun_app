@@ -31,18 +31,31 @@ platform :ios do
       match(type: "appstore", api_key: @api_key, readonly: false)
     end
 
-    # Query App Store Connect for the actual latest build number rather than
-    # deriving one locally (e.g. from the CI run number) — this app already
-    # has builds uploaded from outside this pipeline, so a locally-guessed
-    # number can collide with one that's already there.
+    # Align version/build numbers with what's actually on App Store Connect
+    # rather than trusting the project file — this app already has builds
+    # uploaded from outside this pipeline (e.g. an older MARKETING_VERSION
+    # left over from a previous branch), so a locally-guessed number can
+    # collide with one that's already there.
+    current_version = get_version_number(xcodeproj: "lensun.xcodeproj", target: "lensun")
+
     latest_build_number = latest_testflight_build_number(
       api_key: @api_key,
       app_identifier: "com.lensun.user",
     )
+    latest_version = lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
+
+    if Gem::Version.new(current_version) > Gem::Version.new(latest_version)
+      # Project was deliberately bumped to a new marketing version ahead of
+      # anything on App Store Connect — start that version's build count at 1.
+      next_build_number = 1
+    else
+      increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: latest_version)
+      next_build_number = latest_build_number + 1
+    end
 
     increment_build_number(
       xcodeproj: "lensun.xcodeproj",
-      build_number: (latest_build_number + 1).to_s,
+      build_number: next_build_number.to_s,
     )
 
     # The project still has automatic signing enabled (no ProvisioningStyle

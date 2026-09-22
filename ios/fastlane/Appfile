@@ -1,0 +1,7 @@
+app_identifier("com.lensun.user")
+team_id("3387GM7U6B") # Apple Developer Team ID
+
+# Apple ID is only used as a fallback for actions that don't support
+# App Store Connect API key auth. CI authenticates via api_key instead
+# (see Fastfile), so this can stay unset in CI.
+apple_id(ENV["APPLE_ID"]) if ENV["APPLE_ID"]

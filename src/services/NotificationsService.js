@@ -99,7 +99,6 @@ const DUMMY_FCM_TOKEN = 'dummy-fcm-token-placeholder';
 
 export const fetchFCMToken = async (retries = 3, delayMs = 1000) => {
 
-  return "Testtoken"
   // Ensure notification permission is granted (required on iOS)
   await requestNotificationPermission();
 

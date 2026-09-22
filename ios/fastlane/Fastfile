@@ -31,11 +31,13 @@ platform :ios do
       match(type: "appstore", api_key: @api_key, readonly: false)
     end
 
-    # Align version/build numbers with what's actually on App Store Connect
-    # rather than trusting the project file — this app already has builds
-    # uploaded from outside this pipeline (e.g. an older MARKETING_VERSION
-    # left over from a previous branch), so a locally-guessed number can
-    # collide with one that's already there.
+    # Always ship a version strictly ahead of anything App Store Connect
+    # already knows about (TestFlight or live), rather than trying to reuse
+    # one and just bump the build number: the app's current live App Store
+    # version can have its TestFlight track closed for new submissions, and
+    # Apple rejects re-submitting the same CFBundleShortVersionString as an
+    # already-approved version anyway. Every beta run gets a fresh patch
+    # version with build number 1.
     current_version = get_version_number(xcodeproj: "lensun.xcodeproj", target: "lensun")
 
     latest_build_number = latest_testflight_build_number(
@@ -44,19 +46,15 @@ platform :ios do
     )
     latest_version = lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
 
-    if Gem::Version.new(current_version) > Gem::Version.new(latest_version)
-      # Project was deliberately bumped to a new marketing version ahead of
-      # anything on App Store Connect — start that version's build count at 1.
-      next_build_number = 1
-    else
-      increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: latest_version)
-      next_build_number = latest_build_number + 1
-    end
+    baseline_version = [Gem::Version.new(latest_version), Gem::Version.new(current_version)].max.to_s
+    version_parts = baseline_version.split(".").map(&:to_i)
+    version_parts[-1] += 1
+    next_version = version_parts.join(".")
 
-    increment_build_number(
-      xcodeproj: "lensun.xcodeproj",
-      build_number: next_build_number.to_s,
-    )
+    UI.message("Latest known version: #{latest_version} (build #{latest_build_number}); project version: #{current_version}; shipping #{next_version} (build 1)")
+
+    increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: next_version)
+    increment_build_number(xcodeproj: "lensun.xcodeproj", build_number: "1")
 
     # The project still has automatic signing enabled (no ProvisioningStyle
     # set), which ignores match's profile entirely. Switch the Release

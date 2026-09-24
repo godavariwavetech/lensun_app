@@ -5,14 +5,32 @@ import { filterActiveProducts, logProductStatus } from '../utils/utils';
 /* 🔹 FETCH PRODUCTS */
 export const fetchProducts = createAsyncThunk(
   'products/fetchProducts',
-  async ({ categoryId, subCategoryId,itemids="" }, { rejectWithValue }) => {
+  async ({ categoryId, subCategoryId, itemids="" }, { rejectWithValue }) => {
     try {
-      const response = await api.post('/public_app/getitemslist', {
+      // If itemids is 'NaN', null, undefined, or empty, send empty string
+      // String 'NaN' should become empty string
+      let validItemIds = "";
+      if (itemids && itemids !== 'NaN' && itemids !== null && itemids !== undefined) {
+        // Check if it's a valid number string
+        if (!isNaN(Number(itemids)) && String(itemids).trim() !== '') {
+          validItemIds = itemids;
+        }
+      }
+      
+      const payload = {
         category_id: categoryId,
         sub_category_id: subCategoryId,
-        item_ids:itemids
-      });
+        item_ids: validItemIds
+      };
+      
+      console.log('[fetchProducts] Received itemids:', itemids);
+      console.log('[fetchProducts] Sending valid itemids:', validItemIds);
+      console.log('[fetchProducts] API call - Payload being sent:', JSON.stringify(payload, null, 2));
+      
+      const response = await api.post('/public_app/getitemslist', payload);
 
+      console.log('[fetchProducts] API response - Products count:', response.data?.data?.length);
+      
       logProductStatus('getitemslist (Products screen)', response.data?.data);
       // The server already drops turned-off products here, but filter anyway
       // so every product feed in the app obeys the same rule.
@@ -21,6 +39,7 @@ export const fetchProducts = createAsyncThunk(
         data: filterActiveProducts(response.data?.data),
       }; // { status: 200, data: [...] }
     } catch (error) {
+      console.log('[fetchProducts] API error:', error.response?.data || error.message);
       return rejectWithValue(
         error.response?.data || 'Failed to fetch products'
       );

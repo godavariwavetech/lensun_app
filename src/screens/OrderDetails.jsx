@@ -522,7 +522,7 @@ const OrderDetails = ({route}) => {
 
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Item Total</Text>
-            <Text style={styles.billValue}>₹{orderData?.total_amount}</Text>
+            <Text style={styles.billValue}>₹{Number(orderData?.total_amount).toFixed(2)}</Text>
           </View>
 
           {/* <View style={styles.billRow}>
@@ -535,7 +535,7 @@ const OrderDetails = ({route}) => {
           <View style={styles.savingBox}>
             <Text style={styles.savingText}>Total Savings</Text>
             <Text style={styles.savingAmount}>
-              ₹{orderData?.total_saving_amount}
+              ₹{Number(orderData?.total_saving_amount).toFixed(2)}
             </Text>
           </View>
 
@@ -543,7 +543,7 @@ const OrderDetails = ({route}) => {
 
           <View style={styles.billRow}>
             <Text style={styles.grandLabel}>Grand Total</Text>
-            <Text style={styles.grandValue}>₹{orderData?.grand_total}</Text>
+            <Text style={styles.grandValue}>₹{Number(orderData?.grand_total).toFixed(2)}</Text>
           </View>
 
           <View style={styles.paymentRow}>
@@ -576,7 +576,10 @@ const OrderDetails = ({route}) => {
                           AppAlert.alert(
                             'Order Cancelled',
                             'Your order has been cancelled successfully.',
-                            undefined,
+                            [{
+                              text: 'View Orders',
+                              onPress: () => navigation.navigate('Myorders'),
+                            }],
                             {type: 'success'},
                           );
                         } else if (response?.payload?.status === 300) {

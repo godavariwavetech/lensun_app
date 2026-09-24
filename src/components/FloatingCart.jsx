@@ -17,6 +17,11 @@ import {
 } from '../redux/CartSlice';
 import { responsiveWidth } from 'react-native-responsive-dimensions';
 
+import {
+  widthPercentageToDP as wp,
+  heightPercentageToDP as hp,
+} from 'react-native-responsive-screen';
+
 const FloatingCart = ({customeContainerStyle={}}) => {
   const navigation = useNavigation();
   const cartItems = useSelector(selectCartItems);
@@ -92,14 +97,13 @@ const styles = StyleSheet.create({
   cartBar: {
     position: 'absolute',
     bottom: 10,
-    left:responsiveWidth(25),
-    // left: 60,
-    // right: 40,
+    left: 60,
+    right: 10,
 
     backgroundColor: '#16a34a',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 30,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 50,
 
     flexDirection: 'row',
     alignItems: 'center',
@@ -111,22 +115,24 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
     zIndex: 1000,
-    width: '55%',
+    minHeight: 50,
+    width: '75%'
   
   },
 
   imageContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 16,
+    marginRight: 8,
+    flexShrink: 1,
   },
 
   productImage: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 3,
-    borderColor: '#000',
+    width: 50,
+    height: 50,
+    borderRadius: 50,
+    borderWidth: 1.5,
+    borderColor: '#ffffffff',
     backgroundColor: '#333',
   },
 
@@ -146,6 +152,7 @@ const styles = StyleSheet.create({
   cartInfo: {
     flex: 1,
     marginLeft: 8,
+    minWidth: 0,
   },
 
   cartItemText: {
@@ -168,6 +175,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: -22,
+    marginLeft: 8,
+    flexShrink: 0,
   },
 });

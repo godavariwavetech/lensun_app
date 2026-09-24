@@ -158,7 +158,7 @@ const HomeScreen = () => {
   if (categoriesLoading && (!MainCategories || MainCategories.length === 0)) {
     return (
       <View style={styles.container}>
-        <StatusBar backgroundColor={'transparent'} translucent />
+        <StatusBar backgroundColor={'transparent'} barStyle="dark-content" translucent />
         {/* The skeleton draws the header and search box itself, so their real
             styling (the red search border) doesn't flash before data loads. */}
         <SkeletonLoader type="categoryGrid" count={6} />
@@ -170,7 +170,7 @@ const HomeScreen = () => {
     <ImageBackground
       source={require('../assets/Splash.png')}
       style={styles.container}>
-    <StatusBar backgroundColor={'transparent'} translucent />
+    <StatusBar backgroundColor={'transparent'} barStyle="dark-content" translucent />
         
       {/* HEADER */}
       <View style={[styles.header, {paddingTop: insets.top}]}>

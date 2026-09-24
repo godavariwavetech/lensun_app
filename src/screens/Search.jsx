@@ -22,12 +22,15 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { clearCart, decrementQuantity, incrementQuantity } from '../redux/CartSlice';
 import {AppAlert} from '../components/AppAlert';
+import {capitalizeFirstLetter} from '../utils/text';
+import useRemoveFromCart from '../hooks/useRemoveFromCart';
 
 const Search = () => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
+  const {handleDecrementQuantity} = useRemoveFromCart();
 
   const {results, loading} = useSelector(state => state.search);
   const {isSoldOut, isUnavailable} = useProductStatus();
@@ -87,7 +90,7 @@ const Search = () => {
 
         <View style={styles.info}>
           <Text style={styles.itemName} numberOfLines={1}>
-            {item.item_name}
+            {capitalizeFirstLetter(item.item_name)}
           </Text>
 
           <Text style={styles.categoryText}>
@@ -145,39 +148,20 @@ const Search = () => {
                                   ...item,
                                 });
                               } else {
-                                AppAlert.alert(
-                                  'Replace Cart Items?',
-                                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-                                  [
-                                    {
-                                      text: 'Keep Cart',
-                                      style: 'cancel',
-                                    },
-                                    {
-                                      text: 'Clear & Add',
-                                      onPress: () => {
-                                        dispatch(clearCart());
-                                        handleAddToCart(
-                                          {
-                                            id: item.id,
-                                            name: item.item_name,
-                                            image: item.item_image,
-                                            price: item.selling_price,
-                                            selling_price: item.selling_price,
-                                            actual_price: item.actual_price,
-                                            category_id: item.category_id,
-                                            sub_category_id: item.sub_category_id,
-                                            weight: item.weight,
-                                            quantity: item.quantity,
-                                            variants: item.variants,
-                                            ...item,
-                                          },
-                                          true,
-                                        ); // Pass true to indicate cart should be cleared
-                                      },
-                                    },
-                                  ],
-                                );
+                                handleAddToCart({
+                                  id: item.id,
+                                  name: item.item_name,
+                                  image: item.item_image,
+                                  price: item.selling_price,
+                                  selling_price: item.selling_price,
+                                  actual_price: item.actual_price,
+                                  category_id: item.category_id,
+                                  sub_category_id: item.sub_category_id,
+                                  weight: item.weight,
+                                  quantity: item.quantity,
+                                  variants: item.variants,
+                                  ...item,
+                                });
                               }
                             }}>
                             <Text style={styles.addText}>ADD</Text>
@@ -185,7 +169,7 @@ const Search = () => {
                         ) : (
                           <View style={styles.qtyBox}>
                             <TouchableOpacity
-                              onPress={() => dispatch(decrementQuantity(item))}
+                              onPress={() => handleDecrementQuantity(item)}
                               style={styles.qtyBtnTouchable}>
                               <Text style={styles.qtyBtn}>−</Text>
                             </TouchableOpacity>

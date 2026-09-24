@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   StatusBar,
   RefreshControl,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useSelector} from 'react-redux';
@@ -75,6 +76,7 @@ const Notifications = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [searchText, setSearchText] = useState('');
 
   const loadNotifications = useCallback(async () => {
     if (!customerId) {
@@ -104,6 +106,19 @@ const Notifications = () => {
     setRefreshing(false);
   };
 
+  // Filter notifications based on search text
+  const filteredNotifications = useMemo(() => {
+    if (!searchText.trim()) {
+      return notifications;
+    }
+    const query = searchText.toLowerCase();
+    return notifications.filter(item =>
+      (item?.notification_title?.toLowerCase().includes(query) ||
+      item?.notification_description?.toLowerCase().includes(query) ||
+      item?.item_name?.toLowerCase().includes(query))
+    );
+  }, [notifications, searchText]);
+
   const renderItem = useCallback(
     ({item}) => <NotificationCard item={item} />,
     [],
@@ -115,7 +130,7 @@ const Notifications = () => {
 
       {/* HEADER */}
       {/* The navigator applies the status-bar inset, so this is plain spacing */}
-      <View style={[styles.header, {paddingTop: insets.top}]}>
+      <View style={[styles.header, ]}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
@@ -125,17 +140,34 @@ const Notifications = () => {
         <View style={{width: 22}} />
       </View>
 
+      {/* SEARCH BAR */}
+      <View style={styles.searchContainer}>
+        <Icon name="search-outline" size={18} color="#999" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search notifications..."
+          placeholderTextColor="#999"
+          value={searchText}
+          onChangeText={setSearchText}
+        />
+        {searchText.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchText('')}>
+            <Icon name="close-circle" size={18} color="#999" />
+          </TouchableOpacity>
+        )}
+      </View>
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={ORANGE} />
         </View>
       ) : (
         <FlatList
-          data={notifications}
+          data={filteredNotifications}
           keyExtractor={(item, index) => `${item?.id ?? 'n'}-${index}`}
           renderItem={renderItem}
           contentContainerStyle={
-            notifications.length === 0 ? styles.emptyList : styles.list
+            filteredNotifications.length === 0 ? styles.emptyList : styles.list
           }
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -149,16 +181,17 @@ const Notifications = () => {
           ListEmptyComponent={
             <View style={styles.center}>
               <Icon
-                name={error ? 'cloud-offline-outline' : 'notifications-off-outline'}
+                name={error ? 'cloud-offline-outline' : searchText ? 'search-outline' : 'notifications-off-outline'}
                 size={72}
                 color="#ccc"
               />
               <Text style={styles.emptyTitle}>
-                {error || 'No notifications yet'}
+                {error || (searchText ? 'No results found' : 'No notifications yet')}
               </Text>
               <Text style={styles.emptySubText}>
                 {error
                   ? 'Pull down to try again.'
+                  : searchText ? 'Try a different search term.'
                   : "We'll let you know about offers and order updates here."}
               </Text>
             </View>
@@ -189,11 +222,37 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 4,
     shadowOffset: {width: 0, height: 2},
+    paddingTop: '15%'
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#000',
+  },
+
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 12,
+    marginVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    shadowOffset: {width: 0, height: 1},
+  },
+
+  searchInput: {
+    flex: 1,
+    marginHorizontal: 10,
+    fontSize: 14,
+    color: '#222',
   },
 
   list: {

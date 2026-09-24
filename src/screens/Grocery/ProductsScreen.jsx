@@ -40,6 +40,8 @@ import {
 import {AppAlert} from '../../components/AppAlert';
 import {isProductDisabled, isSoldOutProduct} from '../../utils/utils';
 import {SoldOutBadge, SoldOutAddButton} from '../../components/SoldOutBadge';
+import {capitalizeFirstLetter} from '../../utils/text';
+import useRemoveFromCart from '../../hooks/useRemoveFromCart';
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -76,6 +78,7 @@ const ProductsScreen = ({route}) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
+  const {handleDecrementQuantity} = useRemoveFromCart();
   const customer = useSelector(state => state.Auth?.customer);
   const customerId = customer?.id || customer?.customer_id;
 
@@ -171,16 +174,16 @@ const ProductsScreen = ({route}) => {
     setRefreshing(true);
 
     try {
-      await dispatch(
+      dispatch(
         fetchProducts({
           categoryId,
-          subCategoryId: activeCategory,
+          subCategoryId: activeCategory || '',
           itemids: route?.params?.item_id,
         }),
       );
 
-      await dispatch(fetchSpecialTagItems({force: true}));
-      await dispatch(fetchWishlist({customer_id: customerId}));
+      dispatch(fetchSpecialTagItems({force: true}));
+      dispatch(fetchWishlist({customer_id: customerId}));
     } catch (error) {
     }
 
@@ -192,15 +195,33 @@ const ProductsScreen = ({route}) => {
   }, [dispatch]);
 
   useEffect(() => {
+    console.log('[ProductsScreen] Route params received:', {
+      category_id: route?.params?.category_id,
+      item_id: route?.params?.item_id,
+      subCategory: route?.params?.subCategory,
+      all_params: route?.params,
+    });
+    
     if (categoryId) {
       dispatch(fetchSubCategories(categoryId));
     }
 
+    const subCatId = subCategoryId || '';
+    const itemIds = route?.params?.item_id;
+    
+    console.log('[ProductsScreen] Calling fetchProducts with:', {
+      categoryId,
+      subCategoryId: subCatId,
+      itemids: itemIds,
+    });
+    
+    console.log('[ProductsScreen] Banner click?', !itemIds ? 'YES - no item_ids, showing all category products' : `NO - filtered by item_ids: ${itemIds}`);
+
     dispatch(
       fetchProducts({
         categoryId,
-        subCategoryId,
-        itemids: route?.params?.item_id,
+        subCategoryId: subCatId,
+        itemids: itemIds,
       }),
     );
     if (subCategoryId) setActiveCategory(subCategoryId);
@@ -318,41 +339,22 @@ const ProductsScreen = ({route}) => {
                         prebookingstatus: item?.prebookingstatus == 0 ? 1 : 0,
                       });
                     } else {
-                      AppAlert.alert(
-                        'Replace Cart Items?',
-                        'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-                        [
-                          {
-                            text: 'Keep Cart',
-                            style: 'cancel',
-                          },
-                          {
-                            text: 'Clear & Add',
-                            onPress: () => {
-                              dispatch(clearCart());
-                              handleAddToCart(
-                                {
-                                  id: item.id,
-                                  name: item.item_name,
-                                  image: item.item_image,
-                                  price: item.selling_price,
-                                  selling_price: item.selling_price,
-                                  actual_price: item.actual_price,
-                                  category_id: item.category_id,
-                                  sub_category_id: item.sub_category_id,
-                                  weight: item.weight,
-                                  quantity: item.quantity,
-                                  variants: item.variants,
-                                  ...item,
-                                  prebookingstatus:
-                                    item?.prebookingstatus == 0 ? 1 : 0,
-                                },
-                                true,
-                              ); // Pass true to indicate cart should be cleared
-                            },
-                          },
-                        ],
-                      );
+                      handleAddToCart({
+                        id: item.id,
+                        name: item.item_name,
+                        image: item.item_image,
+                        price: item.selling_price,
+                        selling_price: item.selling_price,
+                        actual_price: item.actual_price,
+                        category_id: item.category_id,
+                        sub_category_id: item.sub_category_id,
+                        weight: item.weight,
+                        quantity: item.quantity,
+                        variants: item.variants,
+                        ...item,
+                        prebookingstatus:
+                          item?.prebookingstatus == 0 ? 1 : 0,
+                      });
                     }
                   }}>
                   <Text style={styles.addText}>ADD</Text>
@@ -360,7 +362,7 @@ const ProductsScreen = ({route}) => {
               ) : (
                 <View style={styles.qtyBox}>
                   <TouchableOpacity
-                    onPress={() => dispatch(decrementQuantity(item))}
+                    onPress={() => handleDecrementQuantity(item)}
                     style={styles.qtyBtnTouchable}>
                     <Text style={styles.qtyBtn}>−</Text>
                   </TouchableOpacity>
@@ -400,7 +402,7 @@ const ProductsScreen = ({route}) => {
 
           {/* NAME */}
           <Text numberOfLines={2} style={styles.productName}>
-            {item.item_name}
+            {capitalizeFirstLetter(item.item_name)}
           </Text>
 
           {/* ⭐ RATING (FIXED) */}

@@ -46,6 +46,7 @@ import {syncCartWithCatalogue} from '../redux/cartSync';
 import useProductStatus from '../hooks/useProductStatus';
 import {SoldOutBadge} from '../components/SoldOutBadge';
 import {AppAlert} from '../components/AppAlert';
+import useRemoveFromCart from '../hooks/useRemoveFromCart';
 
 // Responsive layout helper - Layout fix
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -72,6 +73,7 @@ const CartScreen = ({route}) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
+  const {handleDecrementQuantity} = useRemoveFromCart();
   const selectCoupon = useSelector(state => state.coupon.selectedCoupon);
   /* ================= charges ================= */
   const {chargesInfo, chargesData, loading} = useSelector(state => state.charges);
@@ -190,13 +192,23 @@ const CartScreen = ({route}) => {
     selectedAddress?.customer_mobile_number || '',
   );
   const profileUser = useSelector(state => state.profile?.user);
+  
+  // Debug: Log profile user data
+  useEffect(() => {
+    console.log('[CartScreen] profileUser:', profileUser);
+    console.log('[CartScreen] profileUser.customer_mobile_number:', profileUser?.customer_mobile_number);
+  }, [profileUser]);
 
   // Update customer info when address or customer changes
   useEffect(() => {
+    console.log('[CartScreen] selectedAddress:', selectedAddress);
+    console.log('[CartScreen] selectedAddress.customer_mobile_number:', selectedAddress?.customer_mobile_number);
+    
     if (selectedAddress?.customer_name && !customerName) {
       setCustomerName(selectedAddress.customer_name);
     }
     if (selectedAddress?.customer_mobile_number && !customerPhone) {
+      console.log('[CartScreen] Setting customerPhone from address:', selectedAddress.customer_mobile_number);
       setCustomerPhone(selectedAddress.customer_mobile_number);
     }
     if (customer?.name && !customerName) {
@@ -727,11 +739,18 @@ const CartScreen = ({route}) => {
         name: 'LenSun',
         prefill: {
           email: profileUser?.customer_email || '',
-          contact: profileUser?.customer_mobile_number || '',
-          name: customerName || '',
+          contact: customerPhone || profileUser?.customer_mobile_number || '',
+          name: customerName || profileUser?.customer_name || '',
         },
         theme: {color: '#FFA500'},
       };
+
+      console.log('[CartScreen] Razorpay options being sent:');
+      console.log('[CartScreen] - customerPhone:', customerPhone);
+      console.log('[CartScreen] - profileUser.customer_mobile_number:', profileUser?.customer_mobile_number);
+      console.log('[CartScreen] - final contact value:', options.prefill.contact);
+      console.log('[CartScreen] - customerName:', customerName);
+      console.log('[CartScreen] - final name value:', options.prefill.name);
 
       RazorpayCheckout.open(options)
         .then(async data => {
@@ -850,14 +869,14 @@ const CartScreen = ({route}) => {
             <View style={styles.priceRow}>
               {item.actual_price &&
                 Number(item.actual_price) > Number(item.price) && (
-                  <Text style={styles.mrp}>₹{item.actual_price}</Text>
+                  <Text style={styles.mrp}>₹{Number(item.actual_price).toFixed(2)}</Text>
                 )}
-              <Text style={styles.price}>₹{item.price}</Text>
+              <Text style={styles.price}>₹{Number(item.price).toFixed(2)}</Text>
             </View>
 
             <View style={styles.qtyBox}>
               <TouchableOpacity
-                onPress={() => dispatch(decrementQuantity(item))}
+                onPress={() => handleDecrementQuantity(item)}
                 style={styles.qtyBtnTouchable}>
                 <Text style={styles.qtyBtn}>−</Text>
               </TouchableOpacity>
@@ -1329,7 +1348,7 @@ const CartScreen = ({route}) => {
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Delivery Fee</Text>
             <Text style={styles.billPrice}>
-              {baseDeliveryFee > 0 ? `₹${baseDeliveryFee}` : 'FREE'}
+              {baseDeliveryFee > 0 ? `₹${Number(baseDeliveryFee).toFixed(2)}` : 'FREE'}
             </Text>
           </View>
 
@@ -1338,7 +1357,7 @@ const CartScreen = ({route}) => {
               <Text style={styles.billLabel}>
                 Extra Distance Charge (beyond {minKm} km)
               </Text>
-              <Text style={styles.billPrice}>₹{extraDistanceCharge}</Text>
+              <Text style={styles.billPrice}>₹{Number(extraDistanceCharge).toFixed(2)}</Text>
             </View>
           )}
 
@@ -1353,7 +1372,7 @@ const CartScreen = ({route}) => {
           {/* Your Price */}
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Your Price</Text>
-            <Text style={styles.billPrice}>{YourTotal}</Text>
+            <Text style={styles.billPrice}>₹{Number(YourTotal).toFixed(2)}</Text>
           </View>
 
           {/* Tip */}
@@ -1487,7 +1506,7 @@ const CartScreen = ({route}) => {
                 {surchargeAmount > 0 && (
                   <View style={styles.billRow}>
                     <Text>Surcharge</Text>
-                    <Text>₹{surchargeAmount}</Text>
+                    <Text>₹{Number(surchargeAmount).toFixed(2)}</Text>
                   </View>
                 )}
 
@@ -1501,25 +1520,25 @@ const CartScreen = ({route}) => {
                 {tipAmount > 0 && (
                   <View style={styles.billRow}>
                     <Text>Tip</Text>
-                    <Text>₹{tipAmount}</Text>
+                    <Text>₹{Number(tipAmount).toFixed(2)}</Text>
                   </View>
                 )}
 
                 {donationFee > 0 && (
                   <View style={styles.billRow}>
                     <Text>Donation</Text>
-                    <Text>₹{donationFee}</Text>
+                    <Text>₹{Number(donationFee).toFixed(2)}</Text>
                   </View>
                 )}
 
-                <View style={styles.billDivider} />
+                {/* <View style={styles.billDivider} />
 
                 <View style={styles.billRow}>
                   <Text style={{fontWeight: '700'}}>Grand Total</Text>
                   <Text style={{fontWeight: '700'}}>
                     ₹{Number(overallTotalAmount).toFixed(2)}
                   </Text>
-                </View>
+                </View> */}
               </View>
             </View>
           </Modal>

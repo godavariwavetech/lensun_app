@@ -17,6 +17,12 @@ import {fetchOrderList} from '../redux/orderListSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import OptimizedImage from '../components/OptimizedImage';
 
+import { 
+  widthPercentageToDP as wp, 
+  heightPercentageToDP as hp 
+} from 'react-native-responsive-screen';
+
+
 const GREEN = '#008314';
 
 const MyOrderScreen = () => {
@@ -111,7 +117,7 @@ const MyOrderScreen = () => {
 
         <View style={{alignItems: 'flex-end'}}>
           <Text style={styles.infoLabel}>Total Amount</Text>
-          <Text style={styles.infoValue}>₹{item.grand_total}/-</Text>
+          <Text style={styles.infoValue}>₹{Number(item.grand_total).toFixed(2)}</Text>
         </View>
       </View>
 
@@ -166,6 +172,19 @@ const MyOrderScreen = () => {
       <View style={styles.body}>
         {ordersLoading && (!ORDERS || ORDERS.length === 0) ? (
           <SkeletonLoader type="myOrderCard" count={4} />
+        ) : ORDERS.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="bag-outline" size={80} color="#ccc" />
+            <Text style={styles.emptyTitle}>No Orders Yet</Text>
+            <Text style={styles.emptySubtitle}>
+              You haven't placed any orders yet. Start shopping now and enjoy fresh groceries!
+            </Text>
+            <TouchableOpacity
+              style={styles.shopButton}
+              onPress={() => navigation.navigate('HomeScreen')}>
+              <Text style={styles.shopButtonText}>Shop Now</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <FlatList
             data={ORDERS}
@@ -189,7 +208,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: GREEN,
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: hp('2%'),
     paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -210,14 +229,18 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     backgroundColor: '#f1f1f1',
-    padding: 14,
+    // padding: 14,
+    paddingHorizontal: wp('3%'),
+    paddingVertical: hp('1.6%'),
   },
 
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 14,
-    marginBottom: 14,
+    // padding: 14,
+    paddingHorizontal: wp('4%'),
+    paddingVertical: hp('2%'),
+    marginBottom: hp('1.6%'),
     borderWidth: 1,
     borderColor: '#e5e5e5',
   },
@@ -259,8 +282,11 @@ const styles = StyleSheet.create({
   otpSideBox: {
     backgroundColor: '#e8f8ec',
     borderRadius: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    // paddingVertical: 4,
+    // paddingHorizontal: 10,
+
+    paddingHorizontal: wp('2%'),
+    paddingVertical: hp('0.6%'),
     alignItems: 'center',
   },
 
@@ -279,11 +305,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#1fa24a',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: wp('2%'),
+    paddingVertical: hp('0.6%'),
     borderRadius: 20,
     alignSelf: 'flex-start',
-    marginTop: 6,
+    marginTop: hp('0.6%'),
   },
 
   statusRejected: {
@@ -292,18 +318,18 @@ const styles = StyleSheet.create({
 
   statusText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: wp('2.5%'),
     fontWeight: '600',
   },
 
   orderTypeBadge: {
     backgroundColor: '#e5e7eb',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: wp('2%'),
+    paddingVertical: hp('0.6%'),
     borderRadius: 20,
     alignSelf: 'flex-start',
-    marginTop: 6,
-    marginLeft: 8,
+    marginTop: hp('0.%6'),
+    marginLeft: wp('2%'),
   },
 
   orderTypeBadgePreBooking: {
@@ -312,7 +338,7 @@ const styles = StyleSheet.create({
 
   orderTypeText: {
     color: '#374151',
-    fontSize: 11,
+    fontSize: wp('2.5%'),
     fontWeight: '600',
   },
 
@@ -351,5 +377,43 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginRight: 6,
     color: '#000',
+  },
+
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 30,
+  },
+
+  emptyTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginTop: 20,
+    textAlign: 'center',
+  },
+
+  emptySubtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 12,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+
+  shopButton: {
+    backgroundColor: GREEN,
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    borderRadius: 25,
+    marginTop: 28,
+    alignItems: 'center',
+  },
+
+  shopButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

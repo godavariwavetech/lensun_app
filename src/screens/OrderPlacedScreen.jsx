@@ -54,7 +54,7 @@ const OrderPlacedScreen = ({route}) => {
         <View style={styles.savingBox}>
           <Ionicons name="pricetag" size={18} color={GREEN} />
           <Text style={styles.savingText}>
-            ₹{orderAddress?.arg?.total_saving_amount} saved from this order
+            ₹{Number(orderAddress?.arg?.total_saving_amount).toFixed(2)} saved from this order
           </Text>
         </View>
       </View>

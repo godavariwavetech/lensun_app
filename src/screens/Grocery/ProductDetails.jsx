@@ -12,6 +12,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
 import {
   clearProductDetails,
   fetchProductDetails,
@@ -42,7 +43,11 @@ import {
   selectDisabledProductIds,
 } from '../../redux/specialTagsSlice';
 import {SoldOutBadge} from '../../components/SoldOutBadge';
+import useRemoveFromCart from '../../hooks/useRemoveFromCart';
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
+
+import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
+
 
 /* ================= NUTRITION KEYS ================= */
 const nutritionKeys = [
@@ -107,6 +112,7 @@ const ProductDetails = ({route}) => {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
+  const {handleDecrementQuantity} = useRemoveFromCart();
 
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
   const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
@@ -241,11 +247,27 @@ const ProductDetails = ({route}) => {
       customer_id: customerId,
       item_id: Details?.id,
     };
-    await dispatch(
-      isWishlisted
-        ? deleteWishlistItem(wishPayload)
-        : addToWishlist(wishPayload),
-    );
+    
+    if (isWishlisted) {
+      await dispatch(deleteWishlistItem(wishPayload));
+      Toast.show({
+        type: 'info',
+        text1: 'Removed from Wishlist',
+        text2: `${Details?.item_name} removed from wishlist`,
+        position: 'bottom',
+        visibilityTime: 2000,
+      });
+    } else {
+      await dispatch(addToWishlist(wishPayload));
+      Toast.show({
+        type: 'success',
+        text1: 'Added to Wishlist',
+        text2: `${Details?.item_name} added to wishlist`,
+        position: 'bottom',
+        visibilityTime: 2000,
+      });
+    }
+    
     dispatch(fetchWishlist({customer_id: customerId}));
   };
 
@@ -281,7 +303,7 @@ const ProductDetails = ({route}) => {
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleWish}>
+          <TouchableOpacity onPress={handleWish} style={{backgroundColor: '#fff', borderRadius: wp('20%'), paddingHorizontal: wp('1%'), paddingVertical: wp('1%')}}>
             <Icon
               name={isWishlisted ? 'heart' : 'heart-outline'}
               size={28}
@@ -598,46 +620,16 @@ const ProductDetails = ({route}) => {
                               style={styles.plusBtn}
                               onPress={e => {
                                 e.stopPropagation();
-                                if (
-                                  cartItems.length === 0 ||
-                                  cartItems[0].prebookingstatus ===
-                                    (i?.prebookingstatus == 0 ? 1 : 0)
-                                ) {
-                                  handleAddToCart({
-                                    ...i,
-                                    id: i.id,
-                                    name: i.item_name,
-                                    image: i.item_image,
-                                    price: i.selling_price,
-                                    // Grocery items use prebookingstatus 1 = pre-booking, opposite
-                                    // of the Bulk/cart convention (0 = pre-booking) — normalize here.
-                                    prebookingstatus: i?.prebookingstatus == 0 ? 1 : 0,
-                                  });
-                                } else {
-                                  AppAlert.alert(
-                                    'Replace Cart Items?',
-                                    'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-
-                                    [
-                                      {text: 'Keep Cart', style: 'cancel'},
-                                      {
-                                        text: 'Clear & Add',
-                                        onPress: () => {
-                                          dispatch(clearCart());
-                                          handleAddToCart({
-                                            ...i,
-                                            id: i.id,
-                                            name: i.item_name,
-                                            image: i.item_image,
-                                            price: i.selling_price,
-                                            prebookingstatus:
-                                              i?.prebookingstatus == 0 ? 1 : 0,
-                                          });
-                                        },
-                                      },
-                                    ],
-                                  );
-                                }
+                                handleAddToCart({
+                                  ...i,
+                                  id: i.id,
+                                  name: i.item_name,
+                                  image: i.item_image,
+                                  price: i.selling_price,
+                                  // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                                  // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                                  is_prebooking: i?.prebookingstatus == 0,
+                                });
                               }}
 
                               //                   onPress={e => {
@@ -660,7 +652,7 @@ const ProductDetails = ({route}) => {
                           ) : (
                             <View style={styles.qtyBox}>
                               <TouchableOpacity
-                                onPress={() => dispatch(decrementQuantity(i))}
+                                onPress={() => handleDecrementQuantity(i)}
                                 style={styles.qtyBtnTouchable}>
                                 <Text style={styles.qtyBtn}>−</Text>
                               </TouchableOpacity>
@@ -742,12 +734,11 @@ const ProductDetails = ({route}) => {
             <TouchableOpacity
               style={styles.qtyBtn}
               onPress={() =>
-                dispatch(
-                  decrementQuantity({
-                    ...selectedVariant,
-                    unique_code: Details?.unique_code,
-                  }),
-                )
+                handleDecrementQuantity({
+                  ...selectedVariant,
+                  unique_code: Details?.unique_code,
+                  name: Details?.item_name,
+                })
               }>
               <Text style={styles.qtyText}>-</Text>
             </TouchableOpacity>
@@ -771,47 +762,17 @@ const ProductDetails = ({route}) => {
           <TouchableOpacity
             style={styles.cartBtn}
             onPress={() => {
-              if (
-                cartItems.length === 0 ||
-                cartItems[0].prebookingstatus ===
-                  (Details?.prebookingstatus == 0 ? 1 : 0)
-              ) {
-                handleAddToCart({
-                  ...selectedVariant,
-                  unique_code: Details.unique_code,
-                  product_id: Details.id,
-                  variant_id: selectedVariant.id,
-                  item_name: Details.item_name,
-                  image: Details.images?.[0],
-                  // Grocery items use prebookingstatus 1 = pre-booking, opposite
-                  // of the Bulk/cart convention (0 = pre-booking) — normalize here.
-                  prebookingstatus: Details?.prebookingstatus == 0 ? 1 : 0,
-                });
-              } else {
-                AppAlert.alert(
-                  'Replace Cart Items?',
-                  'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-                  [
-                    {text: 'Keep Cart', style: 'cancel'},
-                    {
-                      text: 'Clear & Add',
-                      onPress: () => {
-                        dispatch(clearCart());
-                        handleAddToCart({
-                          ...selectedVariant,
-                          unique_code: Details.unique_code,
-                          product_id: Details.id,
-                          variant_id: selectedVariant.id,
-                          item_name: Details.item_name,
-                          image: Details.images?.[0],
-                          prebookingstatus:
-                            Details?.prebookingstatus == 0 ? 1 : 0,
-                        });
-                      },
-                    },
-                  ],
-                );
-              }
+              handleAddToCart({
+                ...selectedVariant,
+                unique_code: Details.unique_code,
+                product_id: Details.id,
+                variant_id: selectedVariant.id,
+                item_name: Details.item_name,
+                image: Details.images?.[0],
+                // Grocery items use prebookingstatus 1 = pre-booking, opposite
+                // of the Bulk/cart convention (0 = pre-booking) — normalize here.
+                is_prebooking: Details?.prebookingstatus == 0,
+              });
             }}>
             <Text style={styles.cartText}>Add to cart</Text>
           </TouchableOpacity>
@@ -832,7 +793,7 @@ const styles = StyleSheet.create({
 
   topIcons: {
     position: 'absolute',
-    top: 50,
+    top: hp('3%'),
     left: 16,
     right: 16,
     flexDirection: 'row',

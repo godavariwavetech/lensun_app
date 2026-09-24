@@ -22,6 +22,7 @@ import {SoldOutBadge} from '../components/SoldOutBadge';
 import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
 import OfferTag from '../components/OfferTag';
 import useProductStatus from '../hooks/useProductStatus';
+import {capitalizeFirstLetter} from '../utils/text';
 
 const GREEN = '#138A36';
 
@@ -127,7 +128,7 @@ const Wishlist = () => {
           style={styles.title}
           numberOfLines={2}
         >
-          {item.item_name}
+          {capitalizeFirstLetter(item.item_name)}
         </Text>
 
         <View style={styles.ratingRow}>

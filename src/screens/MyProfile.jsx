@@ -9,6 +9,7 @@ import {
   ScrollView,
   ActivityIndicator,
   RefreshControl,
+  StatusBar,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -263,6 +264,7 @@ const ProfileScreen = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.container}>
+          <StatusBar barStyle="dark-content" backgroundColor="#F4F4F4" />
           <ScrollView
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -333,8 +335,8 @@ const ProfileScreen = () => {
             <View style={styles.fieldContainer}>
               <Text style={styles.label}>DATE OF BIRTH</Text>
 
-              <View style={styles.inputBox}>
-                <Ionicons name="calendar-outline" size={20} color="#999" />
+              <View style={styles.inputBox1}>
+                {/* <Ionicons name="calendar-outline" size={20} color="#999" /> */}
 
                 <TextInput
                   style={styles.input}
@@ -363,7 +365,8 @@ const ProfileScreen = () => {
                 />
 
                 <TouchableOpacity onPress={() => setShowCalendar(true)}>
-                  <Ionicons name="chevron-down" size={20} color="#999" />
+                  {/* <Ionicons name="chevron-down" size={20} color="#999" /> */}
+                  <Ionicons name="calendar-outline" size={20} color="#999" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -487,6 +490,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 12,
     paddingHorizontal: 14,
+    height: 52,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+
+  inputBox1: {
+     flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 0,
+    paddingRight: 14,
     height: 52,
     borderWidth: 1,
     borderColor: '#E0E0E0',

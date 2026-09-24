@@ -131,6 +131,9 @@ const profileSlice = createSlice({
       .addCase(getProfile.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload;
+        console.log('[profileSlice] Profile loaded successfully');
+        console.log('[profileSlice] customer_mobile_number:', action.payload?.customer_mobile_number);
+        console.log('[profileSlice] Full profile data:', action.payload);
       })
       .addCase(getProfile.rejected, (state, action) => {
         state.loading = false;

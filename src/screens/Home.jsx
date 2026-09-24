@@ -12,6 +12,7 @@ import {
   FlatList,
   InteractionManager,
   BackHandler,
+  ActivityIndicator,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
@@ -43,6 +44,7 @@ import PrebookingCard from '../components/PrebookingCard';
 import {responsiveHeight} from 'react-native-responsive-dimensions';
 import {AppAlert} from '../components/AppAlert';
 import {isSoldOutProduct} from '../utils/utils';
+import {capitalizeFirstLetter} from '../utils/text';
 
 // Responsive layout helper
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
@@ -82,7 +84,7 @@ const SpecialTagsSection = React.memo(
           alignItems: 'center',
           marginBottom: 10,
         }}>
-        <Text style={styles.sectionTitle}>{name}</Text>
+        <Text style={styles.sectionTitle}>{capitalizeFirstLetter(name)}</Text>
 
         <View
           style={{
@@ -184,14 +186,16 @@ const BannerCarousel = React.memo(({banners, onPressBanner}) => {
             style={{width: SCREEN_WIDTH, paddingHorizontal: 16}}>
             <TouchableOpacity
               activeOpacity={0.9}
-              onPress={() => onPressBanner(item)}>
+              onPress={() => onPressBanner(item)}
+              style={{borderRadius: 12, overflow: 'hidden'}}>
               <FastImage
                 source={{uri: item?.banner_image}}
-                resizeMode={FastImage.resizeMode.contain}
+                resizeMode={FastImage.resizeMode.cover}
                 style={{
                   width: SCREEN_WIDTH - 32,
-                  height: SCREEN_HEIGHT * 0.25,
+                  height: 180,
                   borderRadius: 12,
+                  marginTop: 20,
                 }}
               />
             </TouchableOpacity>
@@ -231,6 +235,7 @@ const Home = () => {
   // );
   const [refreshing, setRefreshing] = useState(false);
   const [colour, setcolour] = useState('red');
+  const [isFirstLoad, setIsFirstLoad] = useState(true);
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const {handleAddToCart} = useAddToCart();
@@ -281,6 +286,13 @@ const Home = () => {
     );
     return () => task.cancel();
   }, []);
+
+  // Hide loader when data is ready
+  useEffect(() => {
+    if (!specialTagsLoading && tagsReady) {
+      setIsFirstLoad(false);
+    }
+  }, [specialTagsLoading, tagsReady]);
 
   // Android back from the Home tab must return to the category picker, not
   // exit the app. Depending on how the user got here the tabs can be the only
@@ -360,12 +372,24 @@ const Home = () => {
 
   const openBanner = useCallback(
     item => {
-      if (item?.product_assign == 1 && item?.item_id && item?.item_id != 0) {
+      console.log('[Home] ===== BANNER CLICKED =====');
+      console.log('[Home] Banner full data:', JSON.stringify(item, null, 2));
+      console.log('[Home] product_assign:', item?.product_assign);
+      console.log('[Home] category_id:', item?.category_id);
+      console.log('[Home] item_id:', item?.item_id);
+      console.log('[Home] ===== END BANNER DATA =====');
+      
+      // Navigate if category_id exists (show ALL category products, not filtered by item_id)
+      if (item?.category_id) {
+        console.log('[Home] ✅ Navigating to products for category:', item?.category_id);
+        console.log('[Home] 📌 NOT sending item_id - showing all category products');
         navigation.navigate('products', {
-          item_id: item?.item_id,
+          // Don't send item_id when clicking banner - show all category products
+          // item_id filtering is only for sub-category clicks
           category_id: item?.category_id,
-          ...item,
         });
+      } else {
+        console.log('[Home] ❌ Not navigating - category_id missing');
       }
     },
     [navigation],
@@ -448,28 +472,15 @@ const Home = () => {
 
   const clearCartAndAddProduct = useCallback(
     item => {
-      AppAlert.alert(
-        'Replace Cart Items?',
-        'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-        [
-          {text: 'Keep Cart', style: 'cancel'},
-          {
-            text: 'Clear & Add',
-            onPress: () => {
-              dispatch(clearCart());
-              handleAddToCartRef.current({
-                ...item,
-                id: item.id,
-                name: item.item_name,
-                image: item.item_image,
-                price: item.selling_price,
-              });
-            },
-          },
-        ],
-      );
+      handleAddToCartRef.current({
+        ...item,
+        id: item.id,
+        name: item.item_name,
+        image: item.item_image,
+        price: item.selling_price,
+      });
     },
-    [dispatch],
+    [],
   );
 
   useEffect(() => {
@@ -590,11 +601,10 @@ const Home = () => {
                   activeOpacity={0.9}
                   style={StyleSheet.absoluteFill}
                   onPress={() => {
-                    if (topBanner?.product_assign == 1) {
+                    if (topBanner?.category_id) {
                       navigation.navigate('products', {
-                        item_id: topBanner?.item_id,
+                        // Don't send item_id - show all category products
                         category_id: topBanner?.category_id,
-                        ...topBanner,
                       });
                     }
                   }}>
@@ -689,6 +699,8 @@ const Home = () => {
               justifyContent: 'center',
               marginTop: 10,
               alignSelf: 'center',
+              borderWidth: 1,
+                borderColor: '#ff590049'
             }}>
             <View
               style={{
@@ -798,6 +810,9 @@ const Home = () => {
     ],
   );
 
+  // Show loader if tags data is still loading and haven't rendered yet
+  const shouldShowLoader = specialTagsLoading && !tagsVisible;
+
   return (
     <View style={styles.container}>
       <StatusBar
@@ -805,61 +820,54 @@ const Home = () => {
         translucent
         barStyle="dark-content"
       />
-      {/* // style={[styles.container, {background: MainCategories?.color_code}]}> */}
-      {/* <StatusBar barStyle="light-content" backgroundColor="#A8651E" /> */}
-      {/* A vertical FlatList instead of a ScrollView: the 30+ special-tag rows
-          are virtualized, so only the rows near the viewport are mounted. */}
-      <FlatList
-        data={tagsVisible ? tagSections : EMPTY_SECTIONS}
-        keyExtractor={tagSectionKey}
-        renderItem={renderTagSection}
-        extraData={cartItemMap}
-        initialNumToRender={1}
-        maxToRenderPerBatch={2}
-        windowSize={5}
-        // Detach off-screen rows from the native view hierarchy: with 30+
-        // sections each holding a horizontal list, keeping them all attached is
-        // what makes scrolling and gestures feel heavy.
-        removeClippedSubviews
-        updateCellsBatchingPeriod={60}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingBottom: responsiveHeight(7)}}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={['#FF5900']} // Android spinner color
-            tintColor="#FF5900" // iOS spinner color
+      
+      {shouldShowLoader ? (
+        // Show loader while data is loading
+        <View style={styles.loaderContainer}>
+          <ActivityIndicator size="large" color="#FF5900" />
+          <Text style={styles.loaderText}>Loading products...</Text>
+        </View>
+      ) : (
+        // Show content once data is loaded
+        <>
+          {/* A vertical FlatList instead of a ScrollView: the 30+ special-tag rows
+              are virtualized, so only the rows near the viewport are mounted. */}
+          <FlatList
+            data={tagsVisible ? tagSections : EMPTY_SECTIONS}
+            keyExtractor={tagSectionKey}
+            renderItem={renderTagSection}
+            extraData={cartItemMap}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            windowSize={5}
+            // Detach off-screen rows from the native view hierarchy: with 30+
+            // sections each holding a horizontal list, keeping them all attached is
+            // what makes scrolling and gestures feel heavy.
+            removeClippedSubviews
+            updateCellsBatchingPeriod={60}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{paddingBottom: responsiveHeight(7)}}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={['#FF5900']} // Android spinner color
+                tintColor="#FF5900" // iOS spinner color
+              />
+            }
+            ListFooterComponent={
+              tagsVisible ? null : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <SkeletonLoader type="productCard" count={3} />
+                </ScrollView>
+              )
+            }
+            ListHeaderComponent={listHeader}
           />
-        }
-        ListFooterComponent={
-          tagsVisible ? null : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <SkeletonLoader type="productCard" count={3} />
-            </ScrollView>
-          )
-        }
-        ListHeaderComponent={listHeader}
-      />
-      {/* 🔶 Floating Cart */}
 
-      {/* ── HEADER overlaid on top of the banner, floats above scroll ── */}
-      <View style={[styles.header, {paddingTop: insets.top}]} pointerEvents="box-none">
-        <TouchableOpacity onPress={() => navigation.navigate('AddressList')}>
-          <Text style={styles.deliverText}>
-            Deliver to{' '}
-            <Text style={{fontWeight: '700'}}>
-              {reduxSelectedAddress?.address_type}
-            </Text>{' '}
-            ▼
-          </Text>
-          <Text numberOfLines={1} style={styles.address}>
-            {reduxSelectedAddress?.full_address}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <FloatingCart />
+          <FloatingCart />
+        </>
+      )}
     </View>
   );
 };
@@ -868,18 +876,30 @@ export default Home;
 const styles = StyleSheet.create({
   container: {flex: 1},
 
-  /* Absolutely positioned header — floats over the banner.
-     Background is transparent so the banner shows through behind the status bar.
-     Content starts at insets.top. */
-  header: {
+  loaderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+
+  loaderOverlay: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 10,
-    paddingHorizontal: SCREEN_WIDTH * 0.04,
-    paddingBottom: 10,
-    backgroundColor: 'transparent',
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+
+  loaderText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
+    fontWeight: '600',
   },
 
   banner: {
@@ -917,16 +937,17 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 2},
   },
   deliverText: {
-    color: '#0b0b0b',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16),
+    color: '#ffffffff',
+    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Responsive font size with max cap
   },
   deliverName: {
     fontWeight: '700',
   },
   address: {
-    color: '#141212',
+    color: '#e0e0e0ff',
     fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
     marginTop: 2,
+    maxWidth: '70%'
   },
 
   tabs: {

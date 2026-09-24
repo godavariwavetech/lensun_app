@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
+import Toast from 'react-native-toast-message';
 import useAddToCart from '../hooks/useAddToCart';
 import SkeletonLoader from '../components/SkeletonLoader';
 import OptimizedImage from '../components/OptimizedImage';
@@ -36,6 +37,13 @@ import OfferTag from '../components/OfferTag';
 import {fetchSpecialTagItems} from '../redux/specialTagsSlice';
 import useProductStatus from '../hooks/useProductStatus';
 import {SoldOutBadge, SoldOutAddButton} from '../components/SoldOutBadge';
+import useRemoveFromCart from '../hooks/useRemoveFromCart';
+
+import { 
+  widthPercentageToDP as wp, 
+  heightPercentageToDP as hp 
+} from 'react-native-responsive-screen';
+
 
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -56,6 +64,7 @@ const BulkOrders = () => {
 
   const dispatch = useDispatch();
   const {handleAddToCart} = useAddToCart();
+  const {handleDecrementQuantity} = useRemoveFromCart();
 
   const cartItems = useSelector(selectCartItems);
   const {isUnavailable} = useProductStatus();
@@ -185,119 +194,46 @@ const BulkOrders = () => {
                   customer_id: customerId,
                 };
 
-                await dispatch(
-                  isWishlisted
-                    ? deleteWishlistItem(WishPayload)
-                    : addToWishlist(WishPayload),
-                );
+                if (isWishlisted) {
+                  await dispatch(deleteWishlistItem(WishPayload));
+                  Toast.show({
+                    type: 'info',
+                    text1: 'Removed from Wishlist',
+                    text2: `${item?.item_name} removed from wishlist`,
+                    position: 'bottom',
+                    visibilityTime: 2000,
+                  });
+                } else {
+                  await dispatch(addToWishlist(WishPayload));
+                  Toast.show({
+                    type: 'success',
+                    text1: 'Added to Wishlist',
+                    text2: `${item?.item_name} added to wishlist`,
+                    position: 'bottom',
+                    visibilityTime: 2000,
+                  });
+                }
 
                 dispatch(fetchWishlist({customer_id: customerId}));
               }}
               style={styles.heartBtn}>
               <Icon
                 name={isWishlisted ? 'heart' : 'heart-outline'}
-                size={18}
+                size={22}
                 color="#fa0c0c"
               />
             </TouchableOpacity>
 
-            {/* <TouchableOpacity
-              onPress={e => {
-                e.stopPropagation();
-                handleAddToCart({
-                  ...item,
-                  id: item.id,
-                  name: item.item_name,
-                  image: item.item_image,
-                  price: item.selling_price,
-                  selling_price: item.selling_price,
-                  actual_price: item.actual_price,
-                });
-              }}
-              style={styles.addButton}>
-              <Text style={styles.addText}>ADD</Text>
-            </TouchableOpacity> */}
-
-            {soldOut ? (
-              <SoldOutAddButton label="ADD" style={styles.addButton} />
-            ) : !cartItemForId ? (
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={e => {
-                  e.stopPropagation();
-                  if (
-                    cartItems.length === 0 ||
-                    cartItems[0].prebookingstatus === item?.prebookingstatus
-                  ) {
-                    handleAddToCart({
-                      ...item,
-                      id: item.id,
-                      name: item.item_name,
-                      image: item.item_image,
-                      price: item.selling_price,
-                    });
-                  } else {
-                    AppAlert.alert(
-                      'Replace Cart Items?',
-                      'Pre-booking items and regular items have to be ordered separately. Adding this item will remove the items currently in your cart.',
-                      [
-                        {text: 'Keep Cart', style: 'cancel'},
-                        {
-                          text: 'Clear & Add',
-                          onPress: () => {
-                            dispatch(clearCart());
-                            handleAddToCart({
-                              ...item,
-                              id: item.id,
-                              name: item.item_name,
-                              image: item.item_image,
-                              price: item.selling_price,
-                            });
-                          },
-                        },
-                      ],
-                    );
-                  }
-                }}
-
-                //                   onPress={e => {
-                //                         if (
-                //   cartItems.length === 0 ||
-                //   cartItems[0].prebookingstatus === item?.prebookingstatus
-                // ){}
-                //                     e.stopPropagation();
-                //                     handleAddToCart({
-                //                       ...item,
-                //                       id: item.id,
-                //                       name: item.item_name,
-                //                       image: item.item_image,
-                //                       price: item.selling_price,
-                //                     });
-                //                   }}
-              >
-                <Text style={styles.plusText}>ADD</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={styles.qtyBox}>
-                <TouchableOpacity
-                  onPress={() => dispatch(decrementQuantity(item))}
-                  style={styles.qtyBtnTouchable}>
-                  <Text style={styles.qtyBtn}>−</Text>
-                </TouchableOpacity>
-
-                <Text style={styles.qty}>{cartItemForId?.quantity}</Text>
-
-                <TouchableOpacity
-                  onPress={() => dispatch(incrementQuantity(item))}
-                  style={styles.qtyBtnTouchable}>
-                  <Text style={styles.qtyBtn}>+</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+        
           </View>
         </TouchableOpacity>
 
         <TouchableOpacity activeOpacity={0.9} onPress={openDetails}>
+
+        <Text style={styles.name} numberOfLines={2}>
+          {item?.item_name}
+        </Text>
+
         <View style={styles.weightRow}>
           {/* <View style={styles.vegIndicator} /> */}
 
@@ -320,14 +256,65 @@ const BulkOrders = () => {
           <Text style={styles.brand}>{item.item_brand}</Text>
         )}
 
-        <Text style={styles.name} numberOfLines={2}>
+        {/* <Text style={styles.name} numberOfLines={2}>
           {item?.item_name}
-        </Text>
+        </Text> */}
 
         <View style={styles.priceRow}>
           <Text style={styles.price}>₹{item?.selling_price}</Text>
-          <Text style={styles.mrp}>MRP ₹{item?.actual_price}</Text>
+          <Text style={styles.mrp}> ₹{item?.actual_price}</Text>
         </View>
+
+
+        {soldOut ? (
+              <SoldOutAddButton label="ADD" style={styles.addButton} />
+            ) : !cartItemForId ? (
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={e => {
+                  e.stopPropagation();
+                  if (
+                    cartItems.length === 0 ||
+                    cartItems[0].prebookingstatus === item?.prebookingstatus
+                  ) {
+                    handleAddToCart({
+                      ...item,
+                      id: item.id,
+                      name: item.item_name,
+                      image: item.item_image,
+                      price: item.selling_price,
+                    });
+                  } else {
+                    handleAddToCart({
+                      ...item,
+                      id: item.id,
+                      name: item.item_name,
+                      image: item.item_image,
+                      price: item.selling_price,
+                    });
+                  }
+                }}
+              >
+                <Text style={styles.plusText}>ADD</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.qtyBox}>
+                <TouchableOpacity
+                  onPress={() => handleDecrementQuantity(cartItemForId)}
+                  style={styles.qtyBtnTouchable}>
+                  <Text style={styles.qtyBtn}>−</Text>
+                </TouchableOpacity>
+
+                <Text style={styles.qty}>{cartItemForId?.quantity}</Text>
+
+                <TouchableOpacity
+                  onPress={() => dispatch(incrementQuantity(cartItemForId))}
+                  style={styles.qtyBtnTouchable}>
+                  <Text style={styles.qtyBtn}>+</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
         </TouchableOpacity>
       </View>
     );
@@ -344,19 +331,25 @@ const BulkOrders = () => {
       {/* Header */}
       <View style={[styles.headerContainer, {paddingTop: insets.top || 10}]}>
         <View style={styles.headerTop}>
+          <TouchableOpacity 
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}>
+            {/* <Icon name="arrow-back" size={24} color="#000" /> */}
+            <Image source={require('../assets/back.png')} style={styles.backBtn} />
+          </TouchableOpacity>
           <Text style={styles.title}>Bulk Orders</Text>
-
-          <View style={styles.searchBox}>
-            <Icon name="search-outline" size={18} color="#9CA3AF" />
-            <TextInput
-              placeholder="Search"
-              placeholderTextColor="#9CA3AF"
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={text => setSearchQuery(text)}
-            />
-          </View>
         </View>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Icon name="search-outline" size={18} color="#9CA3AF" />
+        <TextInput
+          placeholder="Search"
+          placeholderTextColor="#9CA3AF"
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={text => setSearchQuery(text)}
+        />
       </View>
 
       {/* Categories Section */}
@@ -421,49 +414,57 @@ export default BulkOrders;
 ========================= */
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: '#fff'},
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+
   headerContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  header: {
-    marginVertical: 10,
-    marginTop: 20,
-    paddingHorizontal: 12,
-  },
-  backBtn: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    paddingHorizontal: wp('3%'),
+    paddingTop: hp('7%'),
+    paddingBottom: hp('0.9%'),
     backgroundColor: '#fff',
+    marginBottom: hp('2%'),
+    borderBottomLeftRadius: 10,
+    borderBottomRightRadius: 10,
+    borderWidth: 1,
+    borderColor: '#f0f0f0ff'
+  },
+
+  headerTop : {
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: wp('4%'),
+    // justifyContent: 'center'
+  },
+
+  backBtn: {
+    padding: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 5,
+    height: wp('5%'),
+    width: wp('5%')
   },
 
   title: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: '600',
-    marginBottom: 10,
+    // marginBottom: 10,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: LIGHT_GRAY,
-    borderRadius: 25,
+    backgroundColor: '#fff',
+    borderRadius: 10,
     paddingHorizontal: 12,
-    height: 38,
-    width: SCREEN_WIDTH * 0.42,
+    paddingVertical: wp('0.5%'),
+    // height: 38,
+    width: wp('94%'),
+    borderWidth: 1,
+    borderColor: '#e6e6e6ff',
+    marginLeft: wp('2%'),
+    marginBottom: hp('1.4%'),
   },
 
   searchInput: {
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
   categoryButton: {
     paddingVertical: 10,
     paddingHorizontal: 20,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#ffffffff',
     borderRadius: 25,
     marginRight: 12,
     borderWidth: 1,
@@ -514,36 +515,59 @@ const styles = StyleSheet.create({
 
   /* Product Card */
 
-  card: {flex: 1, margin: 10},
+  card: {
+    flex: 1, 
+    margin: 10,
+    // borderBottomWidth: 2,
+    // borderBottomColor: '#ecececff'
+    backgroundColor: '#ffffffff',
+    borderRadius: 10,
+  },
 
-  imageWrapper: {position: 'relative'},
+  imageWrapper: {
+    position: 'relative',
+    overflow: 'visible',
+  },
 
-  image: {width: '100%', height: 150, borderRadius: 12},
+  image: {
+    width: '100%', 
+    height: 150, 
+    borderRadius: 12
+  },
 
   preBooking: {
     position: 'absolute',
     backgroundColor: '#B91C1C',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderTopLeftRadius: 8,
-    borderBottomRightRadius: 8,
+    // borderTopLeftRadius: 8,
+    // borderBottomLeftRadius: 8,
+
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    top: 0,
+    right: 0,
+    zIndex: 100,
   },
 
-  preBookingText: {color: '#fff', fontSize: 12},
+  preBookingText: {
+    color: '#fff', 
+    fontSize: 12
+  },
 
   heartBtn: {
     position: 'absolute',
-    top: 8,
+    top: hp('11.5%'),
     right: 8,
     backgroundColor: '#fff',
-    padding: 6,
-    borderRadius: 20,
+    padding: 4,
+    borderRadius: 40,
     elevation: 3,
   },
 
   addButton: {
     position: 'absolute',
-    bottom: 8,
+    bottom: hp('1.4%'),
     right: 8,
     borderWidth: 1.5,
     borderColor: GREEN,
@@ -555,7 +579,13 @@ const styles = StyleSheet.create({
 
   addText: {color: '#000', fontWeight: '600'},
 
-  weightRow: {flexDirection: 'row', alignItems: 'row', marginTop: 8, gap: 10},
+  weightRow: {
+    flexDirection: 'row', 
+    alignItems: 'row', 
+    marginTop: hp('0.4%'), 
+    gap: 10,
+    marginLeft: wp('1%')
+  },
 
   weightDot: {
     width: 18,
@@ -582,9 +612,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  name: {marginTop: 6, fontWeight: '500'},
+  name: {
+    marginTop: 6, 
+    fontWeight: '500',
+    marginLeft: wp('2%')
+  },
 
-  priceRow: {flexDirection: 'row', alignItems: 'center', marginTop: 6},
+  priceRow: {
+    flexDirection: 'column', 
+    // alignItems: 'center', 
+    marginTop: 6,
+    marginLeft: wp('2%'),
+    marginBottom: hp('1.6%')
+  },
 
   price: {fontSize: 16, fontWeight: '700', marginRight: 6},
 
@@ -607,39 +647,44 @@ const styles = StyleSheet.create({
 
   qtyBox: {
     backgroundColor: GREEN,
-    borderRadius: 12,
+    borderRadius: 8,
     flexDirection: 'row', // Layout fix: Use flexbox instead of absolute
     alignItems: 'center',
     justifyContent: 'center',
-    width: SCREEN_WIDTH * 0.23, // Layout fix: Responsive width
-    height: 30,
-    minWidth: 90, // Layout fix: Minimum width
-    paddingHorizontal: 4, // Layout fix: Add padding
+    paddingVertical: hp('0.3%'),
+    paddingHorizontal: wp('1%'),
+    // width: wp('20%'),
     position: 'absolute',
-    bottom: 0,
-    right: 0,
-    // top: -25,
-    // left: 150,
+    bottom: hp('1.4%'),
+    right: 8,
   },
 
   qtyBtnTouchable: {
-    padding: 4,
-    minWidth: SCREEN_WIDTH * 0.08, // Layout fix: Responsive min width
+    // padding: 4,
+    paddingVertical: wp('0.6%'),
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1, // Layout fix: Equal distribution
+    // backgroundColor: '#fff',
+    // color: GREEN
+    // flex: 1, // Layout fix: Equal distribution
   },
   qtyBtn: {
-    color: '#fff',
+    // color: '#fff',
+    backgroundColor: '#f5f5f5ff',
+    color: GREEN,
     fontSize: Math.min(SCREEN_WIDTH * 0.04, 18), // Layout fix: Responsive font size
     fontWeight: '700',
     lineHeight: 18,
+    paddingHorizontal: wp('1%'),
+    paddingVertical: hp('0.1%'),
+    borderRadius: 4,
   },
   qty: {
     color: '#fff',
     fontWeight: '700',
     fontSize: Math.min(SCREEN_WIDTH * 0.035, 14), // Layout fix: Responsive font size
-    marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    // marginHorizontal: SCREEN_WIDTH * 0.02, // Layout fix: Responsive margin
+    marginHorizontal: wp('1%'),
     minWidth: SCREEN_WIDTH * 0.06, // Layout fix: Minimum width for number
     textAlign: 'center',
   },

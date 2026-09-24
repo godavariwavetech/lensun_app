@@ -32,8 +32,8 @@ const useAddToCart = () => {
       if (!productId || price === 0) {
         Toast.show({
           type: 'error',
-          text1: 'Error',
-          text2: 'Invalid product data',
+          text1: 'Cannot Add Product',
+          text2: `${productName} cannot be added - it has no valid price`,
           position: 'bottom',
           visibilityTime: 2000,
         });

@@ -8,6 +8,7 @@ import {decrementQuantity, incrementQuantity} from '../redux/CartSlice';
 import {isPrebookingSoldOut} from '../redux/prebookingSlice';
 import OfferTag from './OfferTag';
 import useAddToCart from '../hooks/useAddToCart';
+import useRemoveFromCart from '../hooks/useRemoveFromCart';
 
 const GREEN = '#16a34a';
 
@@ -67,6 +68,7 @@ const PrebookingCard = ({
   showBadge = true,
 }) => {
   const dispatch = useDispatch();
+  const {handleDecrementQuantity} = useRemoveFromCart();
   const soldOut = isPrebookingSoldOut(item);
   const sellingPrice = Number(item?.selling_price || 0);
   const actualPrice = Number(item?.actual_price || 0);
@@ -144,7 +146,7 @@ const PrebookingCard = ({
             <View style={styles.stepper}>
               <TouchableOpacity
                 style={styles.stepperBtn}
-                onPress={() => dispatch(decrementQuantity(cartItem))}>
+                onPress={() => handleDecrementQuantity(cartItem)}>
                 <Text style={styles.stepperText}>−</Text>
               </TouchableOpacity>
               <Text style={styles.stepperQty}>{cartItem.quantity}</Text>

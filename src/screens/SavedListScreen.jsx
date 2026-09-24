@@ -21,6 +21,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import OptimizedImage from '../components/OptimizedImage';
 import { clearCart } from '../redux/CartSlice';
 import {AppAlert} from '../components/AppAlert';
+import {capitalizeFirstLetter} from '../utils/text';
 
 const SavedListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
@@ -85,7 +86,7 @@ const SavedListScreen = ({ navigation }) => {
     <View style={styles.productCard}>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={2} style={styles.productTitle}>
-          {item.item_name}
+          {capitalizeFirstLetter(item.item_name)}
         </Text>
 
         <View style={styles.weightRow}>
@@ -157,27 +158,7 @@ const SavedListScreen = ({ navigation }) => {
 
       <TouchableOpacity
         onPress={() => {
-          if (
-            cartItems.length === 0 ||
-            cartItems[0].prebookingstatus === item?.prebookingstatus
-          ) {
-            HandleCart(item.items, item.order_id);
-          } else {
-            AppAlert.alert(
-              'Replace Cart Items?',
-              'Pre-booking items and regular items have to be ordered separately. Adding this saved list will remove the items currently in your cart.',
-              [
-                { text: 'Keep Cart', style: 'cancel' },
-                {
-                  text: 'Clear & Add',
-                  onPress: () => {
-                    dispatch(clearCart());
-                    HandleCart(item.items, item.order_id);
-                  },
-                },
-              ],
-            );
-          }
+          HandleCart(item.items, item.order_id);
         }}
         style={styles.addButton}
       >
@@ -189,7 +170,7 @@ const SavedListScreen = ({ navigation }) => {
   // ---------------- MAIN ----------------
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar backgroundColor='#fff' barStyle="dark-content" translucent/>
 
       <View style={[styles.header, {paddingTop: insets.top}]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>

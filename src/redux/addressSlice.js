@@ -139,6 +139,16 @@ const addressSlice = createSlice({
         state.loading = false;
 
         state.addressList = action.payload?.data || [];
+        
+        console.log('[addressSlice] Addresses fetched successfully');
+        console.log('[addressSlice] Total addresses:', state.addressList.length);
+        state.addressList.forEach((addr, index) => {
+          console.log(`[addressSlice] Address ${index}:`, {
+            id: addr.id,
+            customer_mobile_number: addr.customer_mobile_number,
+            customer_name: addr.customer_name,
+          });
+        });
 
         // Keep whatever the user picked (it survives restarts via redux-persist),
         // but refresh it from the server copy so edits show up. Only fall back to

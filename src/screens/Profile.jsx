@@ -60,14 +60,14 @@ const Profile = () => {
   const customerName = customerData?.customer_name || 'Name';
 
   const customerEmail =
-    customerData?.customer_email || customerData?.email || 'sachin@gmail.com';
+    customerData?.customer_email || customerData?.email || '';
 
   const customerMobile =
     customerData?.customer_mobile_number || mobile || '9965841257';
 
   const profileImage = customerData?.profile_image || null;
 
-  const displayText = `+91 ${customerMobile} | ${customerEmail}`;
+  const displayText = `+91 ${customerMobile} \n ${customerEmail}`;
 
   // Team members get a badge plus the teams they belong to
   // (team_names comes as a comma-separated string, e.g. "Sales,Warehouse")
@@ -289,7 +289,7 @@ const Profile = () => {
   return (
     <>
       <ScrollView style={styles.container} showsVerticalScrobbuillIndicator={false}>
-        {/* <StatusBar barStyle="light-content" backgroundColor="#0E8F2D" /> */}
+        <StatusBar barStyle="light-content" backgroundColor="#F4F4F4" />
 
         {/* ===================== HEADER ===================== */}
         <LinearGradient

@@ -17,6 +17,23 @@ export const placeOrder = createAsyncThunk(
   },
 );
 
+/* ================= GENERATE ORDER ID ================= */
+export const generateOrderId = createAsyncThunk(
+  'order/generateOrderId',
+  async (amount, {rejectWithValue}) => {
+    try {
+      const response = await api.post('/public_app/generateorderId', {
+        order_amount: amount,
+      });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data || {message: 'Failed to generate order ID'}
+      );
+    }
+  },
+);
+
 /* ================= CANCEL ORDER ================= */
 export const cancelOrder = createAsyncThunk(
   'order/cancelOrder',
@@ -73,6 +90,22 @@ const orderSlice = createSlice({
       })
 
       .addCase(placeOrder.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      /* GENERATE ORDER ID */
+
+      .addCase(generateOrderId.pending, state => {
+        state.loading = true;
+        state.error = null;
+      })
+
+      .addCase(generateOrderId.fulfilled, (state, action) => {
+        state.loading = false;
+      })
+
+      .addCase(generateOrderId.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })

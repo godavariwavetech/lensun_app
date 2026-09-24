@@ -501,6 +501,12 @@ const Home = () => {
   }, [customerId, selectedAddress?.location_id, locationId?.[0]?.location_id]);
 
   useEffect(() => {
+    if (selectedCategory) {
+      dispatch(fetchSpecialTagItems(selectedCategory));
+    }
+  }, [selectedCategory, dispatch]);
+
+  useEffect(() => {
     if (locationId && mobile) {
       dispatch(
         customerLogin({mobile: mobile, locationId: locationId[0]?.location_id}),
@@ -528,7 +534,7 @@ const Home = () => {
         dispatch(fetchSubCategories(categoryId)),
         dispatch(getBanners()),
         // force: the freshness window must not swallow a deliberate refresh
-        dispatch(fetchSpecialTagItems({force: true})),
+        dispatch(fetchSpecialTagItems({categoryId: selectedCategory, force: true})),
         dispatch(fetchPrebookingItems({force: true})),
         customerId ? dispatch(getCustomerAddresses(customerId)) : null,
       ]);

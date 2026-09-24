@@ -10,10 +10,16 @@ const FRESH_FOR_MS = 5 * 60 * 1000;
 
 export const fetchSpecialTagItems = createAsyncThunk(
   'specialTags/fetchSpecialTagItems',
-  async (_, { rejectWithValue, fulfillWithValue }) => {
+  // Accepts either a bare category id (Home's per-category refetch) or an
+  // options object like `{force: true}` (pull-to-refresh) — never both at
+  // once, so normalize here rather than overloading a single positional arg.
+  async (arg, { rejectWithValue, fulfillWithValue }) => {
+    const category_id = arg && typeof arg === 'object' ? arg.categoryId : arg;
     // console.log("object>>>>>>>>>>>>>>>>>>>>>>>>>")
     try {
-      const response = await api.get('/public_app/specialofferproducts');
+      const response = await api.post('/public_app/appspecialofferproducts', {
+        category_id: category_id || '',
+      });
       // console.log(response,"''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''")
       // Unlike getitemslist, this endpoint returns products that have been
       // turned off in the dashboard (active_status: 1), so drop them here —
@@ -72,7 +78,8 @@ export const fetchSpecialTagItems = createAsyncThunk(
   {
     // Pass `{force: true}` (pull-to-refresh) to bypass the freshness window.
     condition: (arg, { getState }) => {
-      if (arg?.force) {
+      const force = arg && typeof arg === 'object' ? arg.force : false;
+      if (force) {
         return true;
       }
       const { specialTagsData, lastFetchedAt } = getState()?.specialTags || {};

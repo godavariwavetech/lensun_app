@@ -6,7 +6,6 @@ import Toast from 'react-native-toast-message';
 import OptimizedImage from './OptimizedImage';
 import {decrementQuantity, incrementQuantity} from '../redux/CartSlice';
 import {isPrebookingSoldOut} from '../redux/prebookingSlice';
-import OfferTag from './OfferTag';
 import useAddToCart from '../hooks/useAddToCart';
 import useRemoveFromCart from '../hooks/useRemoveFromCart';
 
@@ -87,7 +86,9 @@ const PrebookingCard = ({
           resizeMode="cover"
         />
 
-        <OfferTag item={item} />
+        {discount > 0 && (
+          <Text style={styles.imageOfferText}>{discount}% OFF</Text>
+        )}
 
         {showBadge && (
           <View style={styles.badge}>
@@ -128,8 +129,6 @@ const PrebookingCard = ({
             ({Number(item?.product_rating || 0).toFixed(1)})
           </Text>
         </View>
-        {discount > 0 && <Text style={styles.offerText}>{discount}% OFF</Text>}
-
         <View style={styles.footer}>
           <View style={styles.priceBox}>
             <Text style={styles.price}>₹{sellingPrice}</Text>
@@ -187,16 +186,15 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  // Same look as the "Pre Booking" badge on Home product cards
   badge: {
     position: 'absolute',
-    top: 0,
+    bottom: 0,
     right: 0,
     zIndex: 2,
     backgroundColor: '#B91C1C',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderBottomLeftRadius: 8,
+    borderTopLeftRadius: 8,
   },
   badgeText: {
     color: '#fff',
@@ -256,11 +254,19 @@ const styles = StyleSheet.create({
     marginLeft: 3,
     color: '#666',
   },
-  offerText: {
+  imageOfferText: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    zIndex: 2,
+    backgroundColor: '#16a34a',
+    borderBottomLeftRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    overflow: 'hidden',
     fontSize: 11,
     fontWeight: '700',
-    color: '#3B82F6',
-    marginTop: 2,
+    color: '#fff',
   },
   footer: {
     flexDirection: 'row',

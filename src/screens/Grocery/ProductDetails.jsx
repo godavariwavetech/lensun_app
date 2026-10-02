@@ -8,15 +8,13 @@ import {
   TouchableOpacity,
   StatusBar,
   FlatList,
+  useWindowDimensions,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigation} from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
-import {
-  clearProductDetails,
-  fetchProductDetails,
-} from '../../redux/ProductDetailsSlice';
+import {fetchProductDetails} from '../../redux/ProductDetailsSlice';
 import {Dimensions, Platform} from 'react-native';
 import {Picker} from '@react-native-picker/picker';
 import FloatingCart from '../../components/FloatingCart';
@@ -46,7 +44,7 @@ import {SoldOutBadge} from '../../components/SoldOutBadge';
 import useRemoveFromCart from '../../hooks/useRemoveFromCart';
 const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
-import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
+import {widthPercentageToDP as wp} from 'react-native-responsive-screen';
 
 
 /* ================= NUTRITION KEYS ================= */
@@ -86,15 +84,19 @@ const getNutritionLabel = key => {
 };
 
 const ProductDetails = ({route}) => {
-  const [weight, setWeight] = useState('');
-  const [selectedVariant, setSelectedVariant] = useState(null);
+  const [selectedVariantId, setSelectedVariantId] = useState(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [imageHeights, setImageHeights] = useState({});
+  const [loadedDetails, setLoadedDetails] = useState(null);
+  const [productDetailsLoading, setProductDetailsLoading] = useState(true);
 
-  const {width} = Dimensions.get('window');
+  const {width} = useWindowDimensions();
 
-  const Details = useSelector(state => state.productDetails.product);
-  const productDetailsLoading = useSelector(
-    state => state.productDetails.loading,
-  );
+  const uniqueCode = route?.params?.UniqueCode;
+  const Details =
+    loadedDetails && String(loadedDetails.unique_code) === String(uniqueCode)
+      ? loadedDetails
+      : null;
 
   const products = useSelector(state => state.products.products);
 
@@ -115,7 +117,16 @@ const ProductDetails = ({route}) => {
   const {handleDecrementQuantity} = useRemoveFromCart();
 
   const wishlistItems = useSelector(state => state?.wishlist?.wishlistItems);
-  const filterItem = wishlistItems?.find(wish => wish.id == Details?.id);
+  const requestedItemId = route?.params?.itemId;
+  const selectedVariant = Details?.variants?.length
+    ? Details.variants.find(
+        variant =>
+          String(variant.id) === String(selectedVariantId ?? requestedItemId),
+      ) || Details.variants[0]
+    : null;
+  const activeItem = selectedVariant || Details;
+  const activeItemId = activeItem?.id;
+  const filterItem = wishlistItems?.find(wish => String(wish.id) === String(activeItemId));
   const cartItems = useSelector(selectCartItems);
 
   const cartItemMap = useMemo(() => {
@@ -127,60 +138,79 @@ const ProductDetails = ({route}) => {
 
   /* ================= FETCH ================= */
   useEffect(() => {
-    // The store still holds the previously viewed product; drop it so the
-    // screen shows the skeleton until this product arrives, instead of
-    // flashing the old one first.
-    dispatch(clearProductDetails());
-    dispatch(fetchProductDetails(route?.params?.UniqueCode));
+    let active = true;
+    setSelectedVariantId(null);
+    setActiveImageIndex(0);
+    setLoadedDetails(null);
+    setProductDetailsLoading(true);
+    dispatch(fetchProductDetails(uniqueCode))
+      .unwrap()
+      .then(product => {
+        if (active) {
+          setLoadedDetails(product);
+          setProductDetailsLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) setProductDetailsLoading(false);
+      });
     // Freshness-guarded: makes sure the turned-off product list is loaded even
     // when this screen is reached without passing through Home.
     dispatch(fetchSpecialTagItems());
-  }, [route?.params]);
+    return () => {
+      active = false;
+    };
+  }, [dispatch, uniqueCode]);
 
-  /* ================= DEFAULT VARIANT ================= */
-  useEffect(() => {
-    if (Details?.variants?.length) {
-      setSelectedVariant(Details.variants[0]);
-      setWeight(Details.variants[0].quantity);
-    } else if (Details) {
-      // Handle products without variants (meat, fish, vegetables, etc.)
-      setSelectedVariant(null);
-    }
-  }, [Details]);
+  const catalogItem = useMemo(() => {
+    const items = [
+      ...(products || []),
+      ...(prebookingItems || []),
+      ...Object.values(specialTagsData || {}).flat(),
+    ];
+    return items.find(item => String(item?.id) === String(activeItemId));
+  }, [activeItemId, products, prebookingItems, specialTagsData]);
 
-  /* ================= VARIANT CHANGE ================= */
-  useEffect(() => {
-    if (!weight || !Details?.variants) return;
-
-    const found = Details.variants.find(v => v.quantity === weight);
-    if (found) setSelectedVariant(found);
-  }, [weight]);
+  const productImages = useMemo(() => {
+    const variantImages = selectedVariant?.images;
+    const variantImage =
+      selectedVariant?.item_image ||
+      selectedVariant?.image ||
+      (selectedVariant && catalogItem?.item_image);
+    const images =
+      Array.isArray(variantImages) && variantImages.length
+        ? variantImages
+        : variantImage
+          ? [variantImage]
+          : Array.isArray(Details?.images) && Details.images.length
+            ? Details.images
+            : [Details?.item_image];
+    return images
+      .map(image =>
+        typeof image === 'string'
+          ? image
+          : image?.uri || image?.url || image?.image_url || image?.item_image || image?.image,
+      )
+      .filter(Boolean);
+  }, [Details, selectedVariant, catalogItem]);
+  const imageHeight = imageHeights[productImages[activeImageIndex]] || width;
 
   /* ================= PRICE (DYNAMIC FOR ALL CATEGORIES) ================= */
   // Handle products with variants (grocery) and without variants (meat, fish, vegetables)
-  const sellingPrice = Details?.variants?.length
-    ? Number(
-        selectedVariant?.selling_price ||
-          Details?.variants?.[0]?.selling_price ||
-          0,
-      )
-    : Number(Details?.selling_price || Details?.item_selling_price || 0);
+  const sellingPrice = Number(
+    activeItem?.selling_price ?? Details?.item_selling_price ?? 0,
+  );
 
-  const discountAmount = Details?.variants?.length
-    ? Number(selectedVariant?.discount_amount || 0)
-    : Number(Details?.discount_amount || 0);
+  const discountAmount = Number(activeItem?.discount_amount ?? 0);
 
-  const actualPrice = Details?.variants?.length
-    ? discountAmount > 0
-      ? sellingPrice + discountAmount
-      : sellingPrice
-    : Number(
-        Details?.actual_price || Details?.item_actual_price || sellingPrice,
-      );
-
-  const selectedQuantity = Details?.variants?.length
-    ? selectedVariant?.quantity
-    : Details?.weight || Details?.quantity || '1';
+  const actualPrice =
+    Number(activeItem?.actual_price) > 0
+      ? Number(activeItem.actual_price)
+      : Number(Details?.item_actual_price) > 0
+        ? Number(Details.item_actual_price)
+        : discountAmount > 0
+          ? sellingPrice + discountAmount
+          : sellingPrice;
 
   // getitemdetails returns neither sold_out nor active_status (both come back
   // null), so the flag has to come from elsewhere:
@@ -195,10 +225,13 @@ const ProductDetails = ({route}) => {
     // The param can only ADD a sold-out state, never suppress one: some feeds
     // (wishlist, search) omit sold_out entirely and would otherwise pass a
     // meaningless `false` that masks what the lookup below knows.
-    if (route?.params?.soldOut === true) {
+    if (
+      route?.params?.soldOut === true &&
+      (requestedItemId == null || String(activeItemId) === String(requestedItemId))
+    ) {
       return true;
     }
-    if (isSoldOutProduct(Details) || isSoldOutProduct(selectedVariant)) {
+    if (isSoldOutProduct(activeItem)) {
       return true;
     }
     const pool = [
@@ -206,16 +239,15 @@ const ProductDetails = ({route}) => {
       ...(prebookingItems || []),
       ...Object.values(specialTagsData || {}).flat(),
     ];
-    const id = String(Details?.id ?? '');
-    const code = String(Details?.unique_code ?? '');
-    const match =
-      pool.find(p => String(p?.id) === id) ||
-      pool.find(p => String(p?.unique_code) === code);
+    const id = String(activeItemId ?? '');
+    const match = pool.find(p => String(p?.id) === id);
     return isSoldOutProduct(match);
   }, [
     route?.params?.soldOut,
+    requestedItemId,
+    activeItemId,
+    activeItem,
     Details,
-    selectedVariant,
     products,
     prebookingItems,
     specialTagsData,
@@ -224,20 +256,23 @@ const ProductDetails = ({route}) => {
   // Turned off in the dashboard. getitemdetails still serves such a product
   // (and search still lists it) without any status field, so it is matched by
   // id against the list the special-offer feed reports.
-  const unavailable = [Details?.id, ...(Details?.variants || []).map(v => v?.id)]
+  const unavailable = [activeItemId]
     .filter(id => id != null)
     .some(id => disabledProductIds.includes(String(id)));
 
-  // The very first render happens before the effect above has cleared the
-  // store, so also treat a product that isn't the requested one as not loaded.
-  const isStaleDetails =
-    !!Details &&
-    String(Details.unique_code) !== String(route?.params?.UniqueCode);
-
-  if ((productDetailsLoading && !Details) || isStaleDetails) {
+  if (!Details) {
     return (
       <View style={styles.container}>
-        <SkeletonLoader type="productDetail" />
+        {productDetailsLoading ? (
+          <SkeletonLoader type="productDetail" />
+        ) : (
+          <View style={{flex: 1, alignItems: 'center', justifyContent: 'center'}}>
+            <Text>Unable to load this product.</Text>
+            <TouchableOpacity onPress={() => navigation.goBack()}>
+              <Text>Go Back</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     );
   }
@@ -245,7 +280,7 @@ const ProductDetails = ({route}) => {
   const handleWish = async () => {
     const wishPayload = {
       customer_id: customerId,
-      item_id: Details?.id,
+      item_id: activeItemId,
     };
     
     if (isWishlisted) {
@@ -274,27 +309,54 @@ const ProductDetails = ({route}) => {
   const existingCartItem = cartItems.find(
     item =>
       item.unique_code === Details?.unique_code &&
-      item.id === selectedVariant?.id,
+      String(item.id) === String(activeItemId),
   );
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#000" />
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
+      <ScrollView showsVerticalScrollIndicator={false}>
       {/* IMAGE SECTION */}
-      <View style={styles.imageContainer}>
+      <View style={[styles.imageContainer, {height: imageHeight}]}>
         <FlatList
-          data={Details?.images || []}
+          style={{flex: 1}}
+          key={String(activeItemId ?? Details?.unique_code)}
+          data={productImages}
+          extraData={imageHeight}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={event =>
+            setActiveImageIndex(
+              Math.round(event.nativeEvent.contentOffset.x / width),
+            )
+          }
           keyExtractor={(item, index) => index.toString()}
           initialNumToRender={1}
           maxToRenderPerBatch={2}
           windowSize={3}
           renderItem={({item}) => (
-            <View style={{width}}>
-              <OptimizedImage uri={item} style={styles.image} />
+            <View style={{width, height: imageHeight}}>
+              <OptimizedImage
+                uri={item}
+                style={styles.image}
+                resizeMode="contain"
+                onLoad={({nativeEvent}) => {
+                  const naturalWidth = nativeEvent.width;
+                  const naturalHeight = nativeEvent.height;
+                  if (naturalWidth > 0 && naturalHeight > 0) {
+                    const fittedHeight = Math.round(
+                      (width * naturalHeight) / naturalWidth,
+                    );
+                    setImageHeights(previous =>
+                      previous[item] === fittedHeight
+                        ? previous
+                        : {...previous, [item]: fittedHeight},
+                    );
+                  }
+                }}
+              />
             </View>
           )}
         />
@@ -313,10 +375,10 @@ const ProductDetails = ({route}) => {
         </View>
 
         <View style={styles.dots}>
-          {Details?.images?.map((_, index) => (
+          {productImages.map((_, index) => (
             <View
               key={index}
-              style={[styles.dot, index === 0 && styles.dotActive]}
+              style={[styles.dot, index === activeImageIndex && styles.dotActive]}
             />
           ))}
         </View>
@@ -324,10 +386,11 @@ const ProductDetails = ({route}) => {
         {soldOut && <SoldOutBadge />}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
         {/* TITLE */}
         <View style={styles.section}>
-          <Text style={styles.title}>{Details?.item_name}</Text>
+          <Text style={styles.title}>
+            {activeItem?.item_name || Details?.item_name}
+          </Text>
           {/* <Text style={styles.subTitle}>Bone-in | Small Cuts | Curry Cut</Text> */}
         </View>
 
@@ -338,20 +401,30 @@ const ProductDetails = ({route}) => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{paddingHorizontal: 10, paddingVertical: 10}}>
           {Details?.variants?.map((v, i) => {
-            const isSelected = weight === v.quantity;
+            const isSelected = String(activeItemId) === String(v.id);
 
+            const quantityMatch = String(v.quantity ?? '')
+              .trim()
+              .match(/^([\d.]+)\s*(kg|kgs|g|gm|gms|gram|grams)\b/i);
+            const quantityKg = quantityMatch
+              ? Number(quantityMatch[1]) /
+                (quantityMatch[2].toLowerCase().startsWith('k') ? 1 : 1000)
+              : 0;
             const pricePerKg =
-              v.selling_price && v.quantity
-                ? (v.selling_price / parseFloat(v.quantity)).toFixed(1)
+              v.selling_price && quantityKg > 0
+                ? (Number(v.selling_price) / quantityKg).toFixed(1)
                 : null;
 
             const CardWrapper = isSelected ? LinearGradient : View;
 
             return (
               <TouchableOpacity
-                key={i}
+                key={String(v.id ?? i)}
                 activeOpacity={0.9}
-                onPress={() => setWeight(v.quantity)}
+                onPress={() => {
+                  setSelectedVariantId(v.id);
+                  setActiveImageIndex(0);
+                }}
                 style={{marginRight: 12}}>
                 <CardWrapper
                   {...(isSelected && {
@@ -421,7 +494,7 @@ const ProductDetails = ({route}) => {
                       ₹{v.selling_price}
                     </Text>
 
-                    {v.actual_price && (
+                    {Number(v.actual_price) > 0 && (
                       <Text
                         style={{
                           fontSize: 13,
@@ -452,9 +525,7 @@ const ProductDetails = ({route}) => {
         </ScrollView>
         <View style={styles.metaWrapper}>
           {(() => {
-            const serveValue = Details?.variants?.length
-              ? selectedVariant?.serve ?? Details?.variants?.[0]?.serve
-              : Details?.serve ?? Details?.serves;
+            const serveValue = activeItem?.serve ?? Details?.serve ?? Details?.serves;
 
             if (serveValue && serveValue > 0) {
               return (
@@ -478,16 +549,16 @@ const ProductDetails = ({route}) => {
 
         {/* DESCRIPTION */}
         <View style={styles.section1}>
-          <Text style={styles.desc}>{Details?.item_description}</Text>
+          <Text style={styles.desc}>
+            {activeItem?.item_description || Details?.item_description}
+          </Text>
         </View>
 
         {/* ================= NUTRITION (UPDATED UI) ================= */}
         {(() => {
           // Check if there's any nutrition data available
           const hasNutritionData = nutritionKeys.some(key => {
-            const nutritionValue = Details?.variants?.length
-              ? selectedVariant?.[key]
-              : Details?.[key];
+            const nutritionValue = activeItem?.[key] ?? Details?.[key];
             return (
               nutritionValue !== null &&
               nutritionValue !== undefined &&
@@ -510,9 +581,7 @@ const ProductDetails = ({route}) => {
                 contentContainerStyle={styles.nutritionScrollContent}>
                 <View style={styles.nutritionRow}>
                   {nutritionKeys.map(key => {
-                    const nutritionValue = Details?.variants?.length
-                      ? selectedVariant?.[key]
-                      : Details?.[key];
+                    const nutritionValue = activeItem?.[key] ?? Details?.[key];
 
                     return nutritionValue !== null &&
                       nutritionValue !== undefined &&
@@ -542,11 +611,11 @@ const ProductDetails = ({route}) => {
         <View style={styles.highlightBox}>
           <View style={styles.highlightTitle}>
             <Text style={{color: '#fff', fontWeight: '700'}}>
-              {Details?.item_name} - Key Highlights
+              {activeItem?.item_name || Details?.item_name} - Key Highlights
             </Text>
           </View>
 
-          {Details?.key_highlights?.map((item, index) => (
+          {(activeItem?.key_highlights || Details?.key_highlights)?.map((item, index) => (
             <View key={index} style={styles.bulletRow}>
               <View style={styles.bullet} />
               <Text style={styles.bulletText}>{item}</Text>
@@ -569,25 +638,27 @@ const ProductDetails = ({route}) => {
                     const cartItemForId = cartItemMap.get(i.id);
                     return (
                       <TouchableOpacity
-                        key={i.unique_code}
+                        key={`${i.unique_code}-${i.id}`}
                         activeOpacity={0.9}
                         onPress={() =>
                           navigation.push('productDetails', {
                             UniqueCode: i.unique_code,
+                            itemId: i.id,
                             categoryId: i.category_id,
                             subCategoryId: i.sub_category_id,
                           })
                         }>
                         <View style={styles.trendingCard}>
+                          <View style={styles.trendingImageBox}>
                           {/* DISCOUNT BADGE */}
                           <OfferTag
                             item={i}
                             style={{
-                              top: 12,
-                              left: 1.5,
+                              top: 0,
+                              left: 0,
                               paddingHorizontal: 10,
                               paddingVertical: 4,
-                              borderTopLeftRadius: 8,
+                              borderTopLeftRadius: 16,
                             }}
                           />
 
@@ -649,7 +720,10 @@ const ProductDetails = ({route}) => {
                           ) : (
                             <View style={styles.qtyBox}>
                               <TouchableOpacity
-                                onPress={() => handleDecrementQuantity(i)}
+                                onPress={e => {
+                                  e.stopPropagation();
+                                  handleDecrementQuantity(cartItemForId);
+                                }}
                                 style={styles.qtyBtnTouchable}>
                                 <Text style={styles.qtyBtn}>−</Text>
                               </TouchableOpacity>
@@ -659,12 +733,18 @@ const ProductDetails = ({route}) => {
                               </Text>
 
                               <TouchableOpacity
-                                onPress={() => dispatch(incrementQuantity(i))}
+                                onPress={e => {
+                                  e.stopPropagation();
+                                  dispatch(incrementQuantity(cartItemForId));
+                                }}
                                 style={styles.qtyBtnTouchable}>
                                 <Text style={styles.qtyBtn}>+</Text>
                               </TouchableOpacity>
                             </View>
                           )}
+
+                          </View>
+                          <View style={styles.trendingInfo}>
 
                           {/* WEIGHT */}
                           <View style={styles.weightRow}>
@@ -692,6 +772,7 @@ const ProductDetails = ({route}) => {
                               </Text>
                             </View>
                             <Text style={styles.mrp}>₹{i.actual_price}</Text>
+                          </View>
                           </View>
                         </View>
                       </TouchableOpacity>
@@ -732,9 +813,9 @@ const ProductDetails = ({route}) => {
               style={styles.qtyBtn}
               onPress={() =>
                 handleDecrementQuantity({
-                  ...selectedVariant,
+                  ...activeItem,
                   unique_code: Details?.unique_code,
-                  name: Details?.item_name,
+                  name: activeItem?.item_name || Details?.item_name,
                 })
               }>
               <Text style={styles.qtyText}>-</Text>
@@ -747,7 +828,7 @@ const ProductDetails = ({route}) => {
               onPress={() =>
                 dispatch(
                   incrementQuantity({
-                    ...selectedVariant,
+                    ...activeItem,
                     unique_code: Details?.unique_code,
                   }),
                 )
@@ -760,12 +841,21 @@ const ProductDetails = ({route}) => {
             style={styles.cartBtn}
             onPress={() => {
               handleAddToCart({
-                ...selectedVariant,
+                ...activeItem,
+                id: activeItemId,
                 unique_code: Details.unique_code,
                 product_id: Details.id,
-                variant_id: selectedVariant.id,
-                item_name: Details.item_name,
-                image: Details.images?.[0],
+                variant_id: activeItemId,
+                item_name: activeItem?.item_name || Details.item_name,
+                name: activeItem?.item_name || Details.item_name,
+                image: productImages[0],
+                item_image: productImages[0],
+                price: sellingPrice,
+                selling_price: sellingPrice,
+                actual_price: actualPrice,
+                category_id: activeItem?.category_id ?? Details.category_id,
+                sub_category_id:
+                  activeItem?.sub_category_id ?? Details.sub_category_id,
                 // Grocery items use prebookingstatus 1 = pre-booking, opposite
                 // of the Bulk/cart convention (0 = pre-booking) — normalize here.
                 is_prebooking: Details?.prebookingstatus == 0,
@@ -785,16 +875,21 @@ export default ProductDetails;
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: '#fff'},
 
-  imageContainer: {height: 300, backgroundColor: '#000'},
+  imageContainer: {
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
   image: {width: '100%', height: '100%'},
 
   topIcons: {
     position: 'absolute',
-    top: hp('3%'),
+    top: 12,
     left: 16,
     right: 16,
+    zIndex: 2,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
 
   dots: {
@@ -967,9 +1062,27 @@ const styles = StyleSheet.create({
 
   trendingCard: {
     width: 170,
-    padding: 12,
     marginRight: 16,
     marginLeft: 10,
+    marginVertical: 8,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 0.5,
+    borderColor: 'rgba(26, 29, 95, 0.18)',
+    shadowColor: '#1a1d5f',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  trendingImageBox: {
+    width: '100%',
+    height: 170,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  trendingInfo: {
+    padding: 12,
   },
 
   discountBadge: {
@@ -991,13 +1104,8 @@ const styles = StyleSheet.create({
   },
 
   trendingImage: {
-    width: 166,
-    height: 170,
-    borderRadius: 24,
-    marginTop: -13,
-    marginLeft: -9,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    width: '100%',
+    height: '100%',
   },
    preBooking: {
     position: 'absolute',
@@ -1006,17 +1114,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderTopRightRadius: 8,
     borderBottomLeftRadius: 8,
-    right:0,
-    // top:-12
-    
+    top: 0,
+    right: 0,
   },
 
   preBookingText: {color: '#fff', fontSize: 12},
 
   ratingBadge: {
     position: 'absolute',
-    bottom: 120,
-    left: 3,
+    bottom: 4,
+    left: 4,
     backgroundColor: '#ffff',
     elevation: 3,
     width: 41,
@@ -1037,8 +1144,8 @@ const styles = StyleSheet.create({
 
   plusBtn: {
     position: 'absolute',
-    right: 1,
-    bottom: 120,
+    right: 4,
+    bottom: 4,
     width: 36,
     height: 36,
     borderRadius: 10,
@@ -1067,10 +1174,8 @@ const styles = StyleSheet.create({
     minWidth: 90, // Layout fix: Minimum width
     paddingHorizontal: 4, // Layout fix: Add padding
     position: 'absolute',
-    bottom: 0,
-    right: 0,
-    top: SCREEN_WIDTH * 0.355,
-    // left: 150,
+    bottom: 4,
+    right: 4,
   },
 
   qtyBtnTouchable: {
@@ -1098,7 +1203,7 @@ const styles = StyleSheet.create({
   weightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 0,
   },
 
   weightDot: {

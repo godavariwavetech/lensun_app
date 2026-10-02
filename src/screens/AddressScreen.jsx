@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
@@ -27,6 +27,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import LocationService from '../utils/LocationService';
 import {
   postCustomerAddress,
+  updateCustomerAddress,
   clearAddressState,
 } from '../redux/addressSlice';
 import ScreenLoader from '../components/ScreenLoader';
@@ -47,6 +48,8 @@ const DEFAULT_REGION = {
 
 const AddressScreen = () => {
   const navigation = useNavigation();
+  const route = useRoute();
+  const editingAddress = route.params?.address;
   const insets = useSafeAreaInsets();
   // The screen paints edge-to-edge, so the header pads itself down by the
   // status-bar inset and the search box / suggestions hang off its bottom edge
@@ -286,7 +289,11 @@ const AddressScreen = () => {
       customer_id: customerId,
       location_name: warehouse?.location_name || 'Location',
     };
-    dispatch(postCustomerAddress(payload));
+    if (editingAddress?.id) {
+      dispatch(updateCustomerAddress({...payload, id: editingAddress.id}));
+    } else {
+      dispatch(postCustomerAddress(payload));
+    }
   };
 
   /* ================= POST-SAVE NAVIGATION ================= */
@@ -308,7 +315,41 @@ const AddressScreen = () => {
   /* ================= SUCCESS / ERROR ================= */
 
   useEffect(() => {
-    locateMe();
+    if (editingAddress) {
+      const savedShortAddress = editingAddress.short_address?.trim();
+      const savedFullAddress = editingAddress.full_address || '';
+      const addressWithoutHouseDetails = savedShortAddress &&
+        savedFullAddress.startsWith(savedShortAddress)
+        ? savedFullAddress.slice(savedShortAddress.length).trim()
+        : savedFullAddress;
+      const savedType = editingAddress.address_type || 'Home';
+      const standardType = ['Home', 'Work'].includes(savedType)
+        ? savedType
+        : 'Other';
+      const savedLatitude = Number(editingAddress.customer_latitude);
+      const savedLongitude = Number(editingAddress.customer_longitude);
+
+      setReceiverName(editingAddress.customer_name || '');
+      setMobile(editingAddress.customer_mobile_number || '');
+      setHouseDetails(editingAddress.short_address || '');
+      setFullAddress(addressWithoutHouseDetails);
+      setAddressType(standardType);
+      setCustomAddressType(standardType === 'Other' ? savedType : '');
+      setShowForm(true);
+
+      if (Number.isFinite(savedLatitude) && Number.isFinite(savedLongitude)) {
+        const savedRegion = {
+          latitude: savedLatitude,
+          longitude: savedLongitude,
+          latitudeDelta: 0.01,
+          longitudeDelta: 0.01,
+        };
+        setMarkerPosition({latitude: savedLatitude, longitude: savedLongitude});
+        setLocationRegion(savedRegion);
+      }
+    } else {
+      locateMe();
+    }
 
     return () => {
       if (searchTimer.current) {
@@ -318,13 +359,15 @@ const AddressScreen = () => {
         clearTimeout(geoDebounceTimer.current);
       }
     };
-  }, []);
+  }, [editingAddress]);
 
   useEffect(() => {
     if (address) {
       AppAlert.alert(
-        'Address Saved',
-        'Your delivery address has been saved.',
+        editingAddress ? 'Address Updated' : 'Address Saved',
+        editingAddress
+          ? 'Your delivery address has been updated.'
+          : 'Your delivery address has been saved.',
         [
           {
             text: 'OK',
@@ -533,7 +576,9 @@ const AddressScreen = () => {
                   style={styles.formBackBtn}>
                   <Ionicons name="arrow-back" size={22} color="#111" />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Add Address Details</Text>
+                <Text style={styles.headerTitle}>
+                  {editingAddress ? 'Edit Address Details' : 'Add Address Details'}
+                </Text>
                 <View style={styles.headerSpacer} />
               </View>
               <ScrollView
@@ -542,7 +587,9 @@ const AddressScreen = () => {
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                 style={{flex: 1}}>
-                <Text style={styles.infoTitle}>Add Detailed Address</Text>
+                <Text style={styles.infoTitle}>
+                  {editingAddress ? 'Edit Address Details' : 'Add Detailed Address'}
+                </Text>
                 <Text style={styles.infoSub}>
                   A detailed address helps our delivery partner reach you easily.
                 </Text>
@@ -632,7 +679,11 @@ const AddressScreen = () => {
                   disabled={loading}
                   onPress={handleSaveAddress}>
                   <Text style={styles.saveBtnText}>
-                    {loading ? 'Saving...' : 'Save Address'}
+                    {loading
+                      ? 'Saving...'
+                      : editingAddress
+                        ? 'Update Address'
+                        : 'Save Address'}
                   </Text>
                 </TouchableOpacity>
               </View>

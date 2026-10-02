@@ -13,6 +13,7 @@ import {
   Animated,
   Linking,
   Modal,
+  Platform,
 } from 'react-native';
 
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -162,7 +163,10 @@ const OrderDetails = ({route}) => {
 
   return (
     <View style={{flex: 1, backgroundColor: BG_SOFT}}>
-      <StatusBar barStyle="light-content" backgroundColor={GREEN} />
+      <StatusBar
+        barStyle={Platform.OS === 'android' ? 'dark-content' : 'light-content'}
+        backgroundColor={Platform.OS === 'android' ? '#fff' : GREEN}
+      />
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
 

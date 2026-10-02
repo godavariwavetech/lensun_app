@@ -81,14 +81,14 @@ const Page = () => {
           />
         )}
         {/* HEADER */}
-        <View style={[styles.header, {paddingTop: insets.top + 16}]}>
+        <View style={[styles.header, {paddingTop: insets.top + 25}]}>
           <TouchableOpacity
             onPress={() =>
               LoginDetails
                 ? navigation.replace('HomeScreen')
                 : navigation.navigate('Login')
             }
-            style={[styles.skipBtn, {top: insets.top + 16}]}
+            style={styles.skipBtn}
           >
             <Text style={styles.skipText}>Skip</Text>
             <View style={styles.skipArrow}>
@@ -112,7 +112,7 @@ const Page = () => {
       {/* FOOTER */}
       <View style={styles.footer}>
         <View style={styles.dots}>
-          {[0, 1, 2].map((_, index) => (
+          {[0, 1].map((_, index) => (
             <View
               key={index}
               style={[
@@ -151,7 +151,10 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    paddingTop: 24,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 20,
     alignItems: 'flex-end',
   },
@@ -164,9 +167,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     elevation: 5,
-    position: 'absolute',
-    left: 110,
-    top: 24,
   },
 
   skipText: {

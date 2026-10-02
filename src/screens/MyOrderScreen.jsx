@@ -10,6 +10,7 @@ import {
   Image,
   StatusBar,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -145,7 +146,10 @@ const MyOrderScreen = () => {
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: GREEN}}>
-      <StatusBar barStyle="light-content" backgroundColor={GREEN} />
+      <StatusBar
+        barStyle={Platform.OS === 'android' ? 'dark-content' : 'light-content'}
+        backgroundColor={Platform.OS === 'android' ? '#fff' : GREEN}
+      />
 
       {/* HEADER */}
       <View style={[styles.header, ]}>

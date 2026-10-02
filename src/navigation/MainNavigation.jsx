@@ -1,8 +1,12 @@
-import {View} from 'react-native';
+import {Platform, StatusBar} from 'react-native';
 import React from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
 import Splash from '../screens/Splash';
 import BottomTabs from '../screens/BottomTabs';
@@ -36,18 +40,26 @@ const Stack = createNativeStackNavigator();
 
 const MainNavigation = () => {
   const insets = useSafeAreaInsets();
+  const android = Platform.OS === 'android';
+  const InsetsProvider = android ? SafeAreaProvider : React.Fragment;
 
   return (
-    <View style={{flex: 1, paddingBottom: insets.bottom}}>
+    <SafeAreaView
+      style={{
+        flex: 1,
+        paddingBottom: insets.bottom,
+        backgroundColor: '#fff',
+      }}
+      edges={android ? ['top'] : []}>
+      {android && <StatusBar barStyle="dark-content" backgroundColor="#fff" />}
+      <InsetsProvider>
       <NavigationContainer>
         <Stack.Navigator
           initialRouteName="Splash"
           screenOptions={{
             headerShown: false,
-            // Screens paint edge-to-edge (Android 15+ enforces it at
-            // targetSdk 36) and each header pads ITSELF down by the status-bar
-            // inset. Padding the whole screen here instead left a white band
-            // above coloured headers.
+            // The Android navigator is inset once above; its nested safe-area
+            // provider reports the remaining inset to individual screens.
             contentStyle: {backgroundColor: '#FFFFFF'},
             animation: 'slide_from_right', // default animation
             // Screens you've navigated away from stay mounted, so without this
@@ -131,7 +143,8 @@ const MainNavigation = () => {
 
         </Stack.Navigator>
       </NavigationContainer>
-    </View>
+      </InsetsProvider>
+    </SafeAreaView>
   );
 };
 

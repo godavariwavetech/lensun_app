@@ -101,7 +101,7 @@ const AddressListScreen = () => {
 
       <TouchableOpacity
         style={styles.addNewBtn}
-        onPress={() => navigation.navigate('Address')}>
+        onPress={() => navigation.push('Address', {address: null})}>
         <Icon name="add" size={20} color="#fff" />
         <Text style={styles.addNewText}>Add New Address</Text>
       </TouchableOpacity>
@@ -162,10 +162,19 @@ const AddressListScreen = () => {
 
                 <View style={styles.actionRow}>
                   <TouchableOpacity
+                    style={styles.editBtn}
+                    onPress={event => {
+                      event.stopPropagation();
+                      navigation.navigate('Address', {address: item});
+                    }}>
+                    <Icon name="create-outline" size={18} color={GREEN} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
                     style={styles.deleteBtn}
-                    onPress={() =>
-                      handleDeleteAddress(item.id, item.address_type)
-                    }>
+                    onPress={event => {
+                      event.stopPropagation();
+                      handleDeleteAddress(item.id, item.address_type);
+                    }}>
                     <Icon name="trash-outline" size={18} color="#E53935" />
                   </TouchableOpacity>
 
@@ -276,13 +285,19 @@ const styles = StyleSheet.create({
   },
 
   actionRow:{
+    flexDirection:'row',
     alignItems:'center',
     justifyContent:'center',
   },
 
+  editBtn:{
+    padding:6,
+    marginRight:2,
+  },
+
   deleteBtn:{
     padding:6,
-    marginBottom:6,
+    marginRight:2,
   },
 
   emptyContainer:{

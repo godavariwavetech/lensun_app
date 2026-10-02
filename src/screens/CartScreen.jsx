@@ -841,7 +841,18 @@ const CartScreen = ({route}) => {
 
   const renderItem = useCallback(
     ({item}) => (
-      <View style={styles.card}>
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.85}
+        onPress={() =>
+          navigation.navigate('productDetails', {
+            UniqueCode: item.unique_code,
+            itemId: item.id,
+            categoryId: item.category_id,
+            subCategoryId: item.sub_category_id,
+            soldOut: isSoldOut(item),
+          })
+        }>
         {/* Status is shown here so it is visible before Place Order, which
             removes these lines when it re-checks the catalogue. */}
         <View style={styles.imageBox}>
@@ -876,23 +887,29 @@ const CartScreen = ({route}) => {
 
             <View style={styles.qtyBox}>
               <TouchableOpacity
-                onPress={() => handleDecrementQuantity(item)}
+                onPress={event => {
+                  event.stopPropagation();
+                  handleDecrementQuantity(item);
+                }}
                 style={styles.qtyBtnTouchable}>
                 <Text style={styles.qtyBtn}>−</Text>
               </TouchableOpacity>
               <Text style={styles.qty}>{item.quantity}</Text>
               <TouchableOpacity
-                onPress={() => dispatch(incrementQuantity(item))}
+                onPress={event => {
+                  event.stopPropagation();
+                  dispatch(incrementQuantity(item));
+                }}
                 style={styles.qtyBtnTouchable}>
                 <Text style={styles.qtyBtn}>+</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cartItems, isSoldOut, isUnavailable],
+    [cartItems, isSoldOut, isUnavailable, navigation],
   );
 
   // Screen header. The navigator applies the status-bar inset to every screen,

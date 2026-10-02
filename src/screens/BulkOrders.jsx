@@ -167,6 +167,7 @@ const BulkOrders = () => {
     const openDetails = () =>
       navigation.navigate('productDetails', {
         UniqueCode: item?.unique_code,
+        itemId: item?.id,
         categoryId: item?.category_id,
         subCategoryId: item?.sub_category_id,
         soldOut,

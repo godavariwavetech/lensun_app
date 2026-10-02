@@ -243,6 +243,7 @@ const ProductsScreen = ({route}) => {
           onPress={() =>
             navigation.navigate('productDetails', {
               UniqueCode: item.unique_code,
+              itemId: item.id,
               categoryId: item.category_id,
               subCategoryId: item.sub_category_id,
               soldOut,
@@ -302,7 +303,7 @@ const ProductsScreen = ({route}) => {
                 style={styles.heartBtn}>
                 <Icon
                   name={isWishlisted ? 'heart' : 'heart-outline'}
-                  size={18}
+                  size={22}
                   color="#fa0c0c"
                 />
               </TouchableOpacity>
@@ -362,7 +363,7 @@ const ProductsScreen = ({route}) => {
               ) : (
                 <View style={styles.qtyBox}>
                   <TouchableOpacity
-                    onPress={() => handleDecrementQuantity(item)}
+                    onPress={() => handleDecrementQuantity(cartItemForId)}
                     style={styles.qtyBtnTouchable}>
                     <Text style={styles.qtyBtn}>−</Text>
                   </TouchableOpacity>
@@ -592,12 +593,19 @@ const styles = StyleSheet.create({
     width: '48%',
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 15,
-    // elevation: 4,
+    borderWidth: 0.5,
+    borderColor: 'rgba(26, 29, 95, 0.18)',
+    padding: 10,
+    shadowColor: '#1a1d5f',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
     gap: 10,
   },
   productImage: {
-    width: responsiveWidth(32),
+    // width: responsiveWidth(33),
+    width: '100%',
     height: responsiveWidth(33),
     borderRadius: 12,
     // marginLeft: -12,
@@ -606,14 +614,12 @@ const styles = StyleSheet.create({
   },
   heartBtn: {
     position: 'absolute',
-    // top: -12,
-    right: 0,
+    top: '1%',
+    right: '1%',
     backgroundColor: '#fff',
-    width: responsiveWidth(9),
-    height: responsiveWidth(9),
-    alignSelf: 'flex-end',
-    marginRight: 5,
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 4,
@@ -624,8 +630,8 @@ const styles = StyleSheet.create({
   addBtn: {
     position: 'absolute',
     // top: 92,
-    bottom: 0,
-    right: 0,
+    bottom: 2,
+    right: 2,
     borderWidth: 1.5,
     borderColor: '#22C55E',
     borderRadius: 10,

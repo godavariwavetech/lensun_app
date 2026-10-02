@@ -19,6 +19,24 @@ export const postCustomerAddress = createAsyncThunk(
   }
 );
 
+/* UPDATE CUSTOMER DELIVERY ADDRESS */
+export const updateCustomerAddress = createAsyncThunk(
+  'address/updateCustomerAddress',
+  async (addressData, { rejectWithValue }) => {
+    try {
+      const response = await api.post(
+        '/public_app/update_customer_delivery_address',
+        addressData
+      );
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data || { message: 'Failed to update address' }
+      );
+    }
+  }
+);
+
 /* 🔹 GET CUSTOMER DELIVERY ADDRESSES */
 export const getCustomerAddresses = createAsyncThunk(
   'address/getCustomerAddresses',
@@ -112,9 +130,18 @@ const addressSlice = createSlice({
         if (savedAddress) {
           state.address = savedAddress;
 
-          // Add to list if not already exists
-          const exists = state.addressList.find(
-            (addr) => String(addr.id) === String(savedAddress.id)
+          // Add to list if not already exists. Some responses do not include
+          // an id, so comparing undefined ids would incorrectly make every
+          // newly added address look like the first one.
+          const hasSavedAddressId =
+            savedAddress.id !== undefined && savedAddress.id !== null;
+          const exists = state.addressList.find(addr =>
+            hasSavedAddressId
+              ? String(addr.id) === String(savedAddress.id)
+              : addr.full_address === savedAddress.full_address &&
+                String(addr.customer_mobile_number) ===
+                  String(savedAddress.customer_mobile_number) &&
+                addr.address_type === savedAddress.address_type
           );
 
           if (!exists) {
@@ -126,6 +153,35 @@ const addressSlice = createSlice({
         }
       })
       .addCase(postCustomerAddress.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      /* ================= UPDATE ADDRESS ================= */
+      .addCase(updateCustomerAddress.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(updateCustomerAddress.fulfilled, (state, action) => {
+        state.loading = false;
+
+        const responseAddress = action.payload?.data || action.payload;
+        const updatedAddress =
+          responseAddress &&
+          typeof responseAddress === 'object' &&
+          !Array.isArray(responseAddress)
+            ? { ...action.meta.arg, ...responseAddress }
+            : { ...action.meta.arg };
+
+        state.address = updatedAddress;
+        state.addressList = state.addressList.map(address =>
+          String(address.id) === String(updatedAddress.id)
+            ? { ...address, ...updatedAddress }
+            : address
+        );
+        state.selectedAddress = updatedAddress;
+      })
+      .addCase(updateCustomerAddress.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })

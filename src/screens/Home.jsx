@@ -438,6 +438,7 @@ const Home = () => {
     item =>
       navigation.push('productDetails', {
         UniqueCode: item.unique_code,
+        itemId: item.id,
         category_id: item.category_id,
         subCategory: item.sub_category_id,
         // getitemdetails omits sold_out; this row already knows it.
@@ -585,9 +586,7 @@ const Home = () => {
           <SkeletonLoader type="homeBanner" />
         ) : (
           <View style={styles.banner}>
-            {/* The artwork runs edge to edge, behind the translucent status
-                bar; only the header row is inset, so the delivery address and
-                the bell sit just below the status bar instead of under it. */}
+            {/* The banner includes the remaining top inset provided by navigation. */}
             <View
               style={[
                 styles.bannerMedia,
@@ -902,8 +901,7 @@ const styles = StyleSheet.create({
   banner: {
     width: SCREEN_WIDTH,
   },
-  // Holds the artwork; sized to cover the status bar as well, so the banner
-  // reaches the top of the screen with no white strip above it.
+  // Holds the artwork and any top inset not already handled by navigation.
   bannerMedia: {
     width: SCREEN_WIDTH,
     backgroundColor: LIGHT_GREEN,

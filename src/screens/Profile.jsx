@@ -12,6 +12,7 @@ import {
   Linking,
   Modal,
   TouchableWithoutFeedback,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useSelector, useDispatch} from 'react-redux';
@@ -258,7 +259,10 @@ const Profile = () => {
   return (
     <>
       <ScrollView style={styles.container} showsVerticalScrobbuillIndicator={false}>
-        <StatusBar barStyle="light-content" backgroundColor="#F4F4F4" />
+        <StatusBar
+          barStyle={Platform.OS === 'android' ? 'dark-content' : 'light-content'}
+          backgroundColor={Platform.OS === 'android' ? '#fff' : '#F4F4F4'}
+        />
 
         {/* ===================== HEADER ===================== */}
         <LinearGradient

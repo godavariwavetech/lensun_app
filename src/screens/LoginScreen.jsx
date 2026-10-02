@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 380,
-  },
+  }, 
 
   brand: {
     fontSize: 40,

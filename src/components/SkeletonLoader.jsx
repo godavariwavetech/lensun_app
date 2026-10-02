@@ -1767,9 +1767,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   onboardingHeader: {
-    paddingTop: 60,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingTop: 96,
     paddingHorizontal: 20,
     alignItems: 'flex-end',
+    zIndex: 1,
   },
   onboardingSkipBtn: {
     width: 90,

@@ -10,6 +10,10 @@ export const fetchOrderDetails = createAsyncThunk(
         order_id,
       });
 
+      if (__DEV__) {
+        console.log('[OrderDetails] API response:', response.data);
+      }
+
       return response.data.data; // array of ordered items
     } catch (error) {
       return rejectWithValue(

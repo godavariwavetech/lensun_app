@@ -1,11 +1,12 @@
 import {useNavigation} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
+  RefreshControl,
   TouchableOpacity,
   StatusBar,
   Image,
@@ -20,6 +21,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
 
 import {fetchOrderDetails} from '../redux/orderDetailsSlice';
+import {fetchOrderList} from '../redux/orderListSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import OptimizedImage from '../components/OptimizedImage';
 import {
@@ -51,6 +53,9 @@ const OrderDetails = ({route}) => {
 
   const UniqueId = route?.params?.Uniqueid;
   const orderId = route?.params?.orderId;
+  const customerId = useSelector(
+    state => state?.Auth?.customer?.customer_id || state?.Auth?.customer?.id,
+  );
 
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
   const orderData = ORDERS?.find(item => item?.id == UniqueId) || {};
@@ -76,8 +81,25 @@ const OrderDetails = ({route}) => {
   const orderRatingState = useSelector(state => state.orderRating);
 
   const [productRatings, setProductRatings] = useState({});
+  const [submittedProductRatings, setSubmittedProductRatings] = useState({});
   const [orderRating, setOrderRating] = useState(0);
   const [orderComment, setOrderComment] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    if (!UniqueId) return;
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        dispatch(fetchOrderDetails({order_id: UniqueId})),
+        customerId
+          ? dispatch(fetchOrderList({customer_id: customerId}))
+          : Promise.resolve(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [customerId, dispatch, UniqueId]);
 
   const progressAnim = useState(new Animated.Value(0))[0];
 
@@ -91,6 +113,8 @@ const OrderDetails = ({route}) => {
 
   useEffect(() => {
     if (UniqueId) {
+      setProductRatings({});
+      setSubmittedProductRatings({});
       dispatch(fetchOrderDetails({order_id: UniqueId}));
     }
   }, [UniqueId]);
@@ -126,6 +150,17 @@ const OrderDetails = ({route}) => {
   const timeline = details?.timeline || [];
 
   const normalizeStatus = s => String(s || '').trim().toLowerCase();
+  const currentOrderHeader =
+    String(details?.order_header?.id) === String(UniqueId)
+      ? details.order_header
+      : null;
+  const isOrderCompleted =
+    (!detailsLoading || refreshing) &&
+    !!currentOrderHeader &&
+    (!!currentOrderHeader.order_deliverd_date_time ||
+      ['delivered', 'order delivered', 'completed', 'order completed'].includes(
+        normalizeStatus(currentOrderHeader.order_status_name),
+      ));
 
   const getStepMeta = status => {
     const s = normalizeStatus(status);
@@ -167,7 +202,17 @@ const OrderDetails = ({route}) => {
         barStyle={Platform.OS === 'android' ? 'dark-content' : 'light-content'}
         backgroundColor={Platform.OS === 'android' ? '#fff' : GREEN}
       />
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[GREEN]}
+            tintColor={GREEN}
+          />
+        }>
         {/* HEADER */}
 
         <View style={[styles.header, {paddingTop: insets.top}]}>
@@ -200,12 +245,15 @@ const OrderDetails = ({route}) => {
 
         {/* PRODUCT LIST */}
 
-        {detailsLoading ? (
+        {detailsLoading && !refreshing ? (
           <SkeletonLoader type="orderDetails" count={4} />
         ) : (
           orderItems.map(item => {
+            const savedRating = Number(item.product_rating) || 0;
+            const submittedRating = submittedProductRatings[item.id] || 0;
             const selectedRating =
-              productRatings[item.id] || item.product_rating;
+              savedRating || submittedRating || productRatings[item.id] || 0;
+            const isAlreadyRated = savedRating > 0 || submittedRating > 0;
 
             return (
               <View key={item.id} style={styles.productCard}>
@@ -238,52 +286,76 @@ const OrderDetails = ({route}) => {
                       style={styles.productImage}
                     />
 
-                    <View style={styles.ratingRow}>
-                      {[1, 2, 3, 4, 5].map(star => (
-                        <TouchableOpacity
-                          key={star}
-                          onPress={() =>
-                            setProductRatings(prev => ({
-                              ...prev,
-                              [item.id]: star,
-                            }))
-                          }>
-                          <Icon
-                            name={
-                              star <= selectedRating ? 'star' : 'star-outline'
-                            }
-                            size={16}
-                            color="#FFC107"
-                          />
-                        </TouchableOpacity>
-                      ))}
-                    </View>
+                    {isOrderCompleted && (
+                      <View style={styles.ratingRow}>
+                        {[1, 2, 3, 4, 5].map(star => (
+                          <TouchableOpacity
+                            key={star}
+                            disabled={isAlreadyRated || productRatingState.loading}
+                            onPress={() =>
+                              setProductRatings(prev => ({
+                                ...prev,
+                                [item.id]: star,
+                              }))
+                            }>
+                            <Icon
+                              name={
+                                star <= selectedRating ? 'star' : 'star-outline'
+                              }
+                              size={16}
+                              color="#FFC107"
+                            />
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.submitBtn}
-                  onPress={() => {
-                    if (!selectedRating) {
-                      AppAlert.alert(
-                  'Rating Required',
-                  'Please tap the stars to choose a rating before submitting.',
-                  undefined,
-                  {type: 'warning'},
-                );
-                      return;
-                    }
+                {isOrderCompleted &&
+                  (isAlreadyRated ? (
+                    <Text style={styles.ratedText}>Already rated</Text>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.submitBtn}
+                      disabled={productRatingState.loading}
+                      onPress={async () => {
+                        if (!selectedRating) {
+                          AppAlert.alert(
+                            'Rating Required',
+                            'Please tap the stars to choose a rating before submitting.',
+                            undefined,
+                            {type: 'warning'},
+                          );
+                          return;
+                        }
 
-                    dispatch(
-                      submitProductRating({
-                        id: item.id,
-                        product_rating: selectedRating,
-                        item_id: item?.item_id,
-                      }),
-                    );
-                  }}>
-                  <Text style={styles.submitText}>Submit Product Rating</Text>
-                </TouchableOpacity>
+                        try {
+                          await dispatch(
+                            submitProductRating({
+                              id: item.id,
+                              product_rating: selectedRating,
+                              item_id: item?.item_id,
+                            }),
+                          ).unwrap();
+                          setSubmittedProductRatings(prev => ({
+                            ...prev,
+                            [item.id]: selectedRating,
+                          }));
+                        } catch (error) {
+                          AppAlert.alert(
+                            'Rating Failed',
+                            String(error || 'Please try again.'),
+                            undefined,
+                            {type: 'warning'},
+                          );
+                        }
+                      }}>
+                      <Text style={styles.submitText}>
+                        Submit Product Rating
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
               </View>
             );
           })
@@ -291,7 +363,8 @@ const OrderDetails = ({route}) => {
 
         {/* ORDER FEEDBACK */}
 
-        <View style={styles.feedbackCard}>
+        {isOrderCompleted && (
+          <View style={styles.feedbackCard}>
           <TextInput
             placeholder="Add your feedback"
             placeholderTextColor="gray"
@@ -335,7 +408,8 @@ const OrderDetails = ({route}) => {
             }}>
             <Text style={styles.submitText}>Submit Order Rating</Text>
           </TouchableOpacity>
-        </View>
+          </View>
+        )}
 
         {/* SHIPPING DETAILS */}
 
@@ -793,6 +867,12 @@ const styles = StyleSheet.create({
   submitText: {
     color: '#fff',
     fontWeight: '600',
+  },
+  ratedText: {
+    color: GREEN,
+    fontWeight: '600',
+    marginTop: hp(1),
+    textAlign: 'center',
   },
 
   /* ORDER FEEDBACK */

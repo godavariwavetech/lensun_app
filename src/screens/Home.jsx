@@ -616,19 +616,15 @@ const Home = () => {
                 <TouchableOpacity
                   style={styles.deliverContainer}
                   activeOpacity={0.8}
-                  onPress={() => navigation.navigate('AddressList')}>
+                  hitSlop={{top: 5, bottom: 5, left: 5, right: 5}}
+                  onPress={() => navigation.navigate('AddressList')}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delivery location: ${deliveryLabel.title}`}>
+                  <Icon name="location-outline" size={15} color="#FF5900" />
                   <Text numberOfLines={1} style={styles.deliverText}>
-                    {deliveryLabel.isCurrentLocation
-                      ? 'Deliver near'
-                      : 'Deliver to'}{' '}
-                    <Text style={styles.deliverName}>
-                      {deliveryLabel.title}
-                    </Text>{' '}
-                    ▼
+                    {deliveryLabel.title}
                   </Text>
-                  <Text numberOfLines={1} style={styles.address}>
-                    {deliveryLabel.subtitle}
-                  </Text>
+                  <Icon name="chevron-down" size={12} color="#333" />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -909,14 +905,25 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
   deliverContainer: {
-    flex: 1,
-    paddingRight: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: SCREEN_WIDTH - 96,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 2},
   },
   notificationBtn: {
     width: 40,
@@ -932,19 +939,12 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 2},
   },
   deliverText: {
-    color: '#ffffffff',
-    fontSize: Math.min(SCREEN_WIDTH * 0.04, 16), // Responsive font size with max cap
+    color: '#111',
+    fontSize: 12,
+    fontWeight: '600',
+    marginHorizontal: 4,
+    flexShrink: 1,
   },
-  deliverName: {
-    fontWeight: '700',
-  },
-  address: {
-    color: '#e0e0e0ff',
-    fontSize: Math.min(SCREEN_WIDTH * 0.03, 12), // Responsive font size with max cap
-    marginTop: 2,
-    maxWidth: '70%'
-  },
-
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',

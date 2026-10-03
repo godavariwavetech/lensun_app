@@ -36,8 +36,10 @@ import {
   clearCart,
   decrementQuantity,
   incrementQuantity,
+  selectCartTotalItems,
 } from '../../redux/CartSlice';
 import {AppAlert} from '../../components/AppAlert';
+import {selectOngoingOrderCount} from '../../redux/orderListSlice';
 import {isProductDisabled, isSoldOutProduct} from '../../utils/utils';
 import {SoldOutBadge, SoldOutAddButton} from '../../components/SoldOutBadge';
 import {capitalizeFirstLetter} from '../../utils/text';
@@ -88,6 +90,8 @@ const ProductsScreen = ({route}) => {
   const SubCategories = useSelector(state => state.subCategory.subCategories);
   const banners = useSelector(state => state.banner.banners);
   const {items: cartItems} = useSelector(state => state.cart);
+  const cartTotalItems = useSelector(selectCartTotalItems);
+  const ongoingOrderCount = useSelector(selectOngoingOrderCount);
 
   const cartItemMap = useMemo(() => {
     const map = new Map();
@@ -458,11 +462,15 @@ const ProductsScreen = ({route}) => {
 
       {/* HEADER */}
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
           <Icon name="arrow-back" size={24} />
         </TouchableOpacity>
         <Text style={styles.header}>Products</Text>
-        <View style={{width: 24}} />
+        <View style={styles.headerSpacer} />
       </View>
 
       {/* SEARCH */}
@@ -478,7 +486,12 @@ const ProductsScreen = ({route}) => {
 
       {/* CONTENT – only this area shows skeletons; header/search unchanged */}
 
-      <View style={styles.content}>
+      <View
+        style={[
+          styles.content,
+          (cartTotalItems > 0 || (customerId && ongoingOrderCount > 0)) &&
+            styles.contentWithCart,
+        ]}>
         {/* SIDEBAR – skeleton only when subcategories loading */}
         <View style={styles.sidebar}>
           {subCategoriesLoading ? (
@@ -551,8 +564,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 12,
     marginBottom: 14,
   },
+  backButton: {width: 40, height: 40, justifyContent: 'center'},
+  headerSpacer: {width: 40},
   header: {fontSize: 28, fontWeight: '800', textAlign: 'center', flex: 1},
   searchBox: {
     height: 46,
@@ -564,6 +580,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {fontSize: 16, color: '#222', paddingVertical: 0},
   content: {flex: 1, flexDirection: 'row'},
+  contentWithCart: {marginBottom: 86},
   sidebar: {width: responsiveWidth(20), marginRight: 6},
   categoryItem: {
     alignItems: 'center',

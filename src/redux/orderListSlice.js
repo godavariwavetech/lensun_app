@@ -1,4 +1,4 @@
-import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
+import {createSlice, createAsyncThunk, createSelector} from '@reduxjs/toolkit';
 import api from '../utils/api';
 
 /* 🔹 FETCH ORDER LIST */
@@ -25,24 +25,30 @@ const orderListSlice = createSlice({
   name: 'orderList',
   initialState: {
     orders: [],
+    customerId: null,
     loading: false,
     error: null,
   },
   reducers: {
     clearOrderList: state => {
       state.orders = [];
+      state.customerId = null;
       state.error = null;
     },
   },
   extraReducers: builder => {
     builder
-      .addCase(fetchOrderList.pending, state => {
+      .addCase(fetchOrderList.pending, (state, action) => {
+        if (state.customerId !== action.meta.arg.customer_id) {
+          state.orders = [];
+        }
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchOrderList.fulfilled, (state, action) => {
         state.loading = false;
-        state.orders = action.payload;
+        state.customerId = action.meta.arg.customer_id;
+        state.orders = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchOrderList.rejected, (state, action) => {
         state.loading = false;
@@ -52,4 +58,14 @@ const orderListSlice = createSlice({
 });
 
 export const {clearOrderList} = orderListSlice.actions;
+export const selectOngoingOrderCount = createSelector(
+  [state => state.orderList.orders],
+  orders =>
+    orders.filter(
+      order =>
+        Number(order?.order_status) === 8 ||
+        String(order?.order_status_name || '').trim().toLowerCase() ===
+          'ongoing',
+    ).length,
+);
 export default orderListSlice.reducer;

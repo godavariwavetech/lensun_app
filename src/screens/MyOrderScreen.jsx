@@ -1,6 +1,6 @@
-import {useNavigation} from '@react-navigation/native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import React, {useEffect} from 'react';
+import React, {useCallback} from 'react';
 import {
   View,
   Text,
@@ -31,16 +31,20 @@ const MyOrderScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
 
-  const customerId = useSelector(state => state?.Auth?.customer?.customer_id);
+  const customerId = useSelector(
+    state => state?.Auth?.customer?.customer_id || state?.Auth?.customer?.id,
+  );
 
   const ORDERS = useSelector(state => state?.orderList?.orders) || [];
   const ordersLoading = useSelector(state => state?.orderList?.loading);
 
-  useEffect(() => {
-    if (customerId) {
-      dispatch(fetchOrderList({customer_id: customerId}));
-    }
-  }, [customerId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (customerId) {
+        dispatch(fetchOrderList({customer_id: customerId}));
+      }
+    }, [customerId, dispatch]),
+  );
 
   const renderItem = ({item}) => {
     const isPreBooking = item?.order_type == 0;

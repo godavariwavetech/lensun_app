@@ -83,10 +83,30 @@ const getNutritionLabel = key => {
   return map[key] || key;
 };
 
+const renderStars = rating => {
+  const value = Number(rating || 0);
+  const fullStars = Math.floor(value);
+  const hasHalfStar = value - fullStars >= 0.5;
+
+  return Array.from({length: 5}, (_, index) => (
+    <Icon
+      key={index}
+      name={
+        index < fullStars
+          ? 'star'
+          : index === fullStars && hasHalfStar
+            ? 'star-half'
+            : 'star-outline'
+      }
+      size={14}
+      color="#FFC107"
+    />
+  ));
+};
+
 const ProductDetails = ({route}) => {
   const [selectedVariantId, setSelectedVariantId] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [imageHeights, setImageHeights] = useState({});
   const [loadedDetails, setLoadedDetails] = useState(null);
   const [productDetailsLoading, setProductDetailsLoading] = useState(true);
 
@@ -170,30 +190,37 @@ const ProductDetails = ({route}) => {
     ];
     return items.find(item => String(item?.id) === String(activeItemId));
   }, [activeItemId, products, prebookingItems, specialTagsData]);
+  const productRating =
+    activeItem?.product_rating ??
+    catalogItem?.product_rating ??
+    Details?.product_rating ??
+    0;
 
   const productImages = useMemo(() => {
-    const variantImages = selectedVariant?.images;
-    const variantImage =
-      selectedVariant?.item_image ||
-      selectedVariant?.image ||
-      (selectedVariant && catalogItem?.item_image);
-    const images =
-      Array.isArray(variantImages) && variantImages.length
-        ? variantImages
-        : variantImage
-          ? [variantImage]
-          : Array.isArray(Details?.images) && Details.images.length
-            ? Details.images
-            : [Details?.item_image];
-    return images
+    const images = [
+      selectedVariant?.item_image,
+      selectedVariant?.image,
+      selectedVariant?.images,
+      selectedVariant?.item_images,
+      Details?.images,
+      Details?.item_images,
+      Details?.item_image,
+      catalogItem?.item_image,
+    ];
+    const urls = images
+      .flat()
       .map(image =>
         typeof image === 'string'
           ? image
-          : image?.uri || image?.url || image?.image_url || image?.item_image || image?.image,
+          : image?.uri ||
+            image?.url ||
+            image?.image_url ||
+            image?.item_image ||
+            image?.image,
       )
       .filter(Boolean);
+    return [...new Set(urls)];
   }, [Details, selectedVariant, catalogItem]);
-  const imageHeight = imageHeights[productImages[activeImageIndex]] || width;
 
   /* ================= PRICE (DYNAMIC FOR ALL CATEGORIES) ================= */
   // Handle products with variants (grocery) and without variants (meat, fish, vegetables)
@@ -318,12 +345,11 @@ const ProductDetails = ({route}) => {
 
       <ScrollView showsVerticalScrollIndicator={false}>
       {/* IMAGE SECTION */}
-      <View style={[styles.imageContainer, {height: imageHeight}]}>
+      <View style={[styles.imageContainer, {height: width}]}>
         <FlatList
           style={{flex: 1}}
           key={String(activeItemId ?? Details?.unique_code)}
           data={productImages}
-          extraData={imageHeight}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -337,33 +363,23 @@ const ProductDetails = ({route}) => {
           maxToRenderPerBatch={2}
           windowSize={3}
           renderItem={({item}) => (
-            <View style={{width, height: imageHeight}}>
+            <View style={{width, height: width}}>
               <OptimizedImage
                 uri={item}
                 style={styles.image}
                 resizeMode="contain"
-                onLoad={({nativeEvent}) => {
-                  const naturalWidth = nativeEvent.width;
-                  const naturalHeight = nativeEvent.height;
-                  if (naturalWidth > 0 && naturalHeight > 0) {
-                    const fittedHeight = Math.round(
-                      (width * naturalHeight) / naturalWidth,
-                    );
-                    setImageHeights(previous =>
-                      previous[item] === fittedHeight
-                        ? previous
-                        : {...previous, [item]: fittedHeight},
-                    );
-                  }
-                }}
               />
             </View>
           )}
         />
 
         <View style={styles.topIcons}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Icon name="arrow-back" size={24} color="#fff" />
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Go back">
+            <Icon name="arrow-back" size={24} color="#111" />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleWish} style={{backgroundColor: '#fff', borderRadius: wp('20%'), paddingHorizontal: wp('1%'), paddingVertical: wp('1%')}}>
             <Icon
@@ -391,6 +407,12 @@ const ProductDetails = ({route}) => {
           <Text style={styles.title}>
             {activeItem?.item_name || Details?.item_name}
           </Text>
+          <View style={styles.ratingRow}>
+            {renderStars(productRating)}
+            <Text style={styles.ratingText}>
+              ({Number(productRating || 0).toFixed(1)})
+            </Text>
+          </View>
           {/* <Text style={styles.subTitle}>Bone-in | Small Cuts | Curry Cut</Text> */}
         </View>
 
@@ -891,6 +913,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    shadowOffset: {width: 0, height: 1},
+  },
 
   dots: {
     position: 'absolute',
@@ -909,6 +946,8 @@ const styles = StyleSheet.create({
   section1: {padding: 16},
   section: {padding: 6, backgroundColor: '#F6F6F6'},
   title: {fontSize: 20, fontWeight: '800'},
+  ratingRow: {flexDirection: 'row', alignItems: 'center', marginTop: 6},
+  ratingText: {fontSize: 12, marginLeft: 4, color: '#666'},
   subTitle: {color: '#666', marginTop: 4},
 
   metaRow: {

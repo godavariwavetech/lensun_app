@@ -1,99 +1,137 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-} from 'react-native';
+import React, {useCallback} from 'react';
+import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import {useSelector} from 'react-redux';
-import {useNavigation} from '@react-navigation/native';
+import {useDispatch, useSelector} from 'react-redux';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import OptimizedImage from './OptimizedImage';
-import {
-  selectCartItems,
-  selectCartTotalItems,
-  selectCartTotalAmount,
-} from '../redux/CartSlice';
-import { responsiveWidth } from 'react-native-responsive-dimensions';
+import {selectCartItems, selectCartTotalItems} from '../redux/CartSlice';
+import {fetchOrderList, selectOngoingOrderCount} from '../redux/orderListSlice';
 
-import {
-  widthPercentageToDP as wp,
-  heightPercentageToDP as hp,
-} from 'react-native-responsive-screen';
-
-const FloatingCart = ({customeContainerStyle={}}) => {
+const FloatingCart = ({customeContainerStyle = {}}) => {
   const navigation = useNavigation();
+  const dispatch = useDispatch();
+  const customer = useSelector(state => state.Auth?.customer);
+  const customerId = customer?.customer_id || customer?.id;
   const cartItems = useSelector(selectCartItems);
   const cartTotalItems = useSelector(selectCartTotalItems);
-  const cartTotalAmount = useSelector(selectCartTotalAmount);
+  const ongoingOrderCount = useSelector(selectOngoingOrderCount);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (customerId) {
+        dispatch(fetchOrderList({customer_id: customerId}));
+      }
+    }, [customerId, dispatch]),
+  );
 
   const displayImages = cartItems.slice(0, 3);
+  const showOrderBadge = !!customerId && ongoingOrderCount > 0;
 
-  if (cartTotalItems === 0) {
+  if (cartTotalItems === 0 && !showOrderBadge) {
     return null;
   }
 
   return (
-    <TouchableOpacity
-      style={[styles.cartBar,customeContainerStyle]}
-      activeOpacity={0.9}
-      onPress={() => navigation.navigate('CartScreen')}>
-      
-      {/* Product Images */}
-      {displayImages.length > 0 && (
-        <View style={styles.imageContainer}>
-          {displayImages.map((item, index) => (
-            <OptimizedImage
-              key={item.id}
-              uri={item.image}
-              fallback={require('../assets/mapplaceholder.png')}
-              style={[
-                styles.productImage,
-                {
-                  marginLeft: index > 0 ? -12 : 0,
-                  zIndex: displayImages.length - index,
-                },
-              ]}
-            />
-          ))}
+    <>
+      {showOrderBadge && (
+        <TouchableOpacity
+          style={[styles.orderBadge, customeContainerStyle]}
+          activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityLabel={`${ongoingOrderCount} ongoing orders. View orders`}
+          onPress={() => navigation.navigate('Myorders')}>
+          <Icon name="receipt-outline" size={18} color="#16a34a" />
+          <Text style={styles.orderBadgeCount}>{ongoingOrderCount}</Text>
+          <Text style={styles.orderBadgeLabel}>Ongoing</Text>
+        </TouchableOpacity>
+      )}
+      {cartTotalItems > 0 && (
+        <TouchableOpacity
+          style={[styles.cartBar, customeContainerStyle]}
+          activeOpacity={0.9}
+          onPress={() => navigation.navigate('CartScreen')}>
+          {/* Product Images */}
+          {displayImages.length > 0 && (
+            <View style={styles.imageContainer}>
+              {displayImages.map((item, index) => (
+                <OptimizedImage
+                  key={item.id}
+                  uri={item.image}
+                  fallback={require('../assets/mapplaceholder.png')}
+                  style={[
+                    styles.productImage,
+                    {
+                      marginLeft: index > 0 ? -12 : 0,
+                      zIndex: displayImages.length - index,
+                    },
+                  ]}
+                />
+              ))}
 
-          {cartItems.length > 3 && (
-            <View
-              style={[
-                styles.productImage,
-                styles.moreIndicator,
-                {marginLeft: -12},
-              ]}>
-              <Text style={styles.moreText}>
-                +{cartItems.length - 3}
-              </Text>
+              {cartItems.length > 3 && (
+                <View
+                  style={[
+                    styles.productImage,
+                    styles.moreIndicator,
+                    {marginLeft: -12},
+                  ]}>
+                  <Text style={styles.moreText}>+{cartItems.length - 3}</Text>
+                </View>
+              )}
             </View>
           )}
-        </View>
+
+          {/* Cart Summary */}
+          <View style={styles.cartInfo}>
+            <Text style={styles.cartItemText}>
+              {cartTotalItems} {cartTotalItems === 1 ? 'Item' : 'Items'}
+            </Text>
+            <Text style={styles.viewCartText}>View Cart</Text>
+          </View>
+
+          {/* Arrow Button */}
+          <View style={styles.circularButton}>
+            <Icon name="chevron-forward" size={20} color="#000" />
+          </View>
+        </TouchableOpacity>
       )}
-
-      {/* Cart Summary */}
-      <View style={styles.cartInfo}>
-        <Text style={styles.cartItemText}>
-          {cartTotalItems} {cartTotalItems === 1 ? 'Item' : 'Items'}
-        </Text>
-        <Text style={styles.viewCartText}>
-          View Cart
-        </Text>
-      </View>
-
-      {/* Arrow Button */}
-      <View style={styles.circularButton}>
-        <Icon name="chevron-forward" size={20} color="#000" />
-      </View>
-    </TouchableOpacity>
+    </>
   );
 };
 
 export default FloatingCart;
 
 const styles = StyleSheet.create({
+  orderBadge: {
+    position: 'absolute',
+    bottom: 10,
+    left: 8,
+    width: 48,
+    height: 66,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#16a34a',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 8,
+    zIndex: 1000,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+  },
+  orderBadgeCount: {
+    color: '#16a34a',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  orderBadgeLabel: {
+    color: '#16a34a',
+    fontSize: 8,
+    fontWeight: '600',
+  },
   cartBar: {
     position: 'absolute',
     bottom: 10,
@@ -116,8 +154,7 @@ const styles = StyleSheet.create({
     elevation: 8,
     zIndex: 1000,
     minHeight: 50,
-    width: '75%'
-  
+    width: '75%',
   },
 
   imageContainer: {

@@ -66,7 +66,6 @@ const AddressScreen = () => {
   const { loading, address, error } = useSelector(state => state.address);
   const customer = useSelector(state => state.Auth?.customer);
   const warehouse = useSelector(state => state.warehouse?.warehouses);
-  const mobileNumber = useSelector(state => state.Auth?.mobile);
 
   // The pin lifts off its shadow while the map is being dragged, then drops
   // back when the region settles - the standard "picking a point" gesture.
@@ -254,7 +253,7 @@ const AddressScreen = () => {
   /* ================= SAVE ADDRESS ================= */
 
   const handleSaveAddress = () => {
-    if (!receiverName || !houseDetails || !fullAddress || !mobile) {
+    if (!receiverName.trim() || !houseDetails.trim() || !fullAddress.trim() || !mobile.trim()) {
       AppAlert.alert(
         'Missing Details',
         "Please fill in the receiver's name, house/flat details, address and mobile number.",
@@ -264,7 +263,7 @@ const AddressScreen = () => {
       return;
     }
 
-    if (addressType === 'Other' && !customAddressType) {
+    if (addressType === 'Other' && !customAddressType.trim()) {
       AppAlert.alert(
         'Address Name Required',
         'Please enter a name for this address, for example "Office" or "Parents\' House".',
@@ -278,11 +277,11 @@ const AddressScreen = () => {
     const locationId = warehouse?.id || warehouse?.location_id || 7;
 
     const payload = {
-      customer_name: receiverName,
-      customer_mobile_number: mobile || mobileNumber,
-      address_type: addressType === 'Other' ? customAddressType : addressType,
-      full_address:houseDetails +" "+ fullAddress,
-      short_address: houseDetails,
+      customer_name: receiverName.trim(),
+      customer_mobile_number: mobile.trim(),
+      address_type: addressType === 'Other' ? customAddressType.trim() : addressType,
+      full_address: houseDetails.trim() + ' ' + fullAddress.trim(),
+      short_address: houseDetails.trim(),
       customer_latitude: markerPosition.latitude.toString(),
       customer_longitude: markerPosition.longitude.toString(),
       location_id: locationId,
@@ -594,7 +593,9 @@ const AddressScreen = () => {
                   A detailed address helps our delivery partner reach you easily.
                 </Text>
 
-                <Text style={styles.saveAs}>Save as</Text>
+                <Text style={styles.saveAs}>
+                  Save as <Text style={styles.requiredStar}>*</Text>
+                </Text>
 
                 <View style={styles.saveRow}>
                   {[
@@ -627,15 +628,23 @@ const AddressScreen = () => {
                 </View>
 
                 {addressType === 'Other' && (
-                  <TextInput
-                    placeholder="Enter address type (Example: Hostel, PG)"
-                    style={styles.input}
-                    value={customAddressType}
-                    onChangeText={setCustomAddressType}
-                    placeholderTextColor="#999"
-                  />
+                  <>
+                    <Text style={styles.requiredLabel}>
+                      Address type <Text style={styles.requiredStar}>*</Text>
+                    </Text>
+                    <TextInput
+                      placeholder="Example: Hostel, PG"
+                      style={styles.input}
+                      value={customAddressType}
+                      onChangeText={setCustomAddressType}
+                      placeholderTextColor="#999"
+                    />
+                  </>
                 )}
 
+                <Text style={styles.requiredLabel}>
+                  Receiver Name <Text style={styles.requiredStar}>*</Text>
+                </Text>
                 <TextInput
                   placeholder="Receiver Name"
                   style={styles.input}
@@ -644,6 +653,9 @@ const AddressScreen = () => {
                   placeholderTextColor="#999"
                 />
 
+                <Text style={styles.requiredLabel}>
+                  Phone Number <Text style={styles.requiredStar}>*</Text>
+                </Text>
                 <TextInput
                   placeholder="Phone Number"
                   style={styles.input}
@@ -654,6 +666,9 @@ const AddressScreen = () => {
                   placeholderTextColor="#999"
                 />
 
+                <Text style={styles.requiredLabel}>
+                  House / Flat / Landmark <Text style={styles.requiredStar}>*</Text>
+                </Text>
                 <TextInput
                   placeholder="House / Flat / Landmark"
                   style={styles.input}
@@ -662,6 +677,9 @@ const AddressScreen = () => {
                   placeholderTextColor="#999"
                 />
 
+                <Text style={styles.requiredLabel}>
+                  Full Address <Text style={styles.requiredStar}>*</Text>
+                </Text>
                 <TextInput
                   placeholder="Full Address"
                   style={[styles.input, styles.fullAddressInput]}
@@ -1002,6 +1020,15 @@ const styles = StyleSheet.create({
     fontSize:16,
     fontWeight:'600',
     marginBottom:12,
+  },
+  requiredLabel:{
+    color:'#222',
+    fontSize:14,
+    fontWeight:'600',
+    marginBottom:8,
+  },
+  requiredStar:{
+    color:'#d92d20',
   },
 
   saveRow:{

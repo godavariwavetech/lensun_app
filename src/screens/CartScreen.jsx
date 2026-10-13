@@ -762,7 +762,7 @@ const CartScreen = ({route}) => {
           const paymentResult = await dispatch(updatePaymentDetails(payload));
           if (updatePaymentDetails.fulfilled.match(paymentResult)) {
             dispatch(clearCart());
-            navigation.replace('orderPlaced');
+            navigation.replace('orderPlaced', {res});
           } else {
             AppAlert.alert(
               'Payment Received, Order Not Confirmed',

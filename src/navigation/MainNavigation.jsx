@@ -35,6 +35,7 @@ import Page2 from '../screens/Page2';
 import DeliveryTracking from '../screens/deliveryTracking';
 import Notifications from '../screens/Notifications';
 import PreBooking from '../screens/PreBooking';
+import CompleteProfileModal from '../components/CompleteProfileModal';
 
 const Stack = createNativeStackNavigator();
 
@@ -143,6 +144,7 @@ const MainNavigation = () => {
 
         </Stack.Navigator>
       </NavigationContainer>
+      <CompleteProfileModal />
       </InsetsProvider>
     </SafeAreaView>
   );

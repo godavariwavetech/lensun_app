@@ -51,7 +51,8 @@ export const updateProfile = createAsyncThunk(
         profileData
       );
 
-      if (response.data) {
+      if (response.data &&
+          (response.data.status == null || response.data.status === 200)) {
         const updatedData =
           response.data.data ||
           response.data.user ||
@@ -150,11 +151,7 @@ const profileSlice = createSlice({
       .addCase(updateProfile.fulfilled, (state, action) => {
         state.loading = false;
         state.success = true;
-
-        // state.user = {
-        //   ...state.user,
-        //   ...action.payload,
-        // };
+        state.user = {...state.user, ...action.payload};
       })
       .addCase(updateProfile.rejected, (state, action) => {
         state.loading = false;

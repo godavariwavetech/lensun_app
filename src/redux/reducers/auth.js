@@ -54,6 +54,10 @@ export const customerLogin = createAsyncThunk(
         device_type: getDeviceType(),
       });
 
+      if (response.data?.status !== 200 || !response.data?.data) {
+        return rejectWithValue(response.data?.message || 'Login failed');
+      }
+
       // Sync the FCM player id right after a successful login
       const customerData = response.data?.data;
       const userId = customerData?.id || customerData?.customer_id;

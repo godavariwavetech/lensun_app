@@ -47,21 +47,27 @@ const Otp = ({navigation, route}) => {
 
     if (enteredOtp.length == 4) {
       if (enteredOtp == serverOtp) {
-        dispatch(customerLogin({mobile, locationId: 1}));
-
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{name: 'HomeScreen'}],
-          }),
-        );
+        dispatch(customerLogin({mobile, locationId: 1})).then(action => {
+          if (customerLogin.fulfilled.match(action) && action.payload?.data) {
+            navigation.dispatch(
+              CommonActions.reset({
+                index: 0,
+                routes: [{name: 'HomeScreen'}],
+              }),
+            );
+          } else {
+            alert('Login failed. Please try again.');
+            setOtp(['', '', '', '']);
+            inputs.current[0]?.focus();
+          }
+        });
       } else {
         alert('Invalid OTP');
         setOtp(['', '', '', '']);
         inputs.current[0]?.focus();
       }
     }
-  }, [otp]);
+  }, [dispatch, mobile, navigation, otp, otpValue]);
 
   /* HANDLE INPUT */
   const handleChange = (text, index) => {

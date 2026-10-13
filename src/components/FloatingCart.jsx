@@ -1,4 +1,4 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useState} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useDispatch, useSelector} from 'react-redux';
@@ -15,6 +15,7 @@ const FloatingCart = ({customeContainerStyle = {}}) => {
   const cartItems = useSelector(selectCartItems);
   const cartTotalItems = useSelector(selectCartTotalItems);
   const ongoingOrderCount = useSelector(selectOngoingOrderCount);
+  const [isCartMinimized, setIsCartMinimized] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,54 +47,87 @@ const FloatingCart = ({customeContainerStyle = {}}) => {
         </TouchableOpacity>
       )}
       {cartTotalItems > 0 && (
-        <TouchableOpacity
-          style={[styles.cartBar, customeContainerStyle]}
-          activeOpacity={0.9}
-          onPress={() => navigation.navigate('CartScreen')}>
-          {/* Product Images */}
-          {displayImages.length > 0 && (
-            <View style={styles.imageContainer}>
-              {displayImages.map((item, index) => (
-                <OptimizedImage
-                  key={item.id}
-                  uri={item.image}
-                  fallback={require('../assets/mapplaceholder.png')}
-                  style={[
-                    styles.productImage,
-                    {
-                      marginLeft: index > 0 ? -12 : 0,
-                      zIndex: displayImages.length - index,
-                    },
-                  ]}
-                />
-              ))}
+        <View
+          style={[
+            styles.cartBar,
+            isCartMinimized ? styles.minimizedCartBar : styles.expandedCartBar,
+            customeContainerStyle,
+          ]}>
+          {isCartMinimized ? (
+            <>
+              <TouchableOpacity
+                style={styles.minimizedCartButton}
+                activeOpacity={0.9}
+                accessibilityRole="button"
+                accessibilityLabel={`Open cart, ${cartTotalItems} items`}
+                onPress={() => navigation.navigate('CartScreen')}>
+                <Icon name="bag-handle-outline" size={25} color="#fff" />
+                <Text style={styles.minimizedCartCount}>{cartTotalItems}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.circularButton}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Expand cart bar"
+                onPress={() => setIsCartMinimized(false)}>
+                <Icon name="chevron-back" size={20} color="#000" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={styles.expandedCartButton}
+                activeOpacity={0.9}
+                accessibilityRole="button"
+                accessibilityLabel={`Open cart, ${cartTotalItems} items`}
+                onPress={() => navigation.navigate('CartScreen')}>
+                {displayImages.length > 0 && (
+                  <View style={styles.imageContainer}>
+                    {displayImages.map((item, index) => (
+                      <OptimizedImage
+                        key={item.id}
+                        uri={item.image}
+                        fallback={require('../assets/mapplaceholder.png')}
+                        style={[
+                          styles.productImage,
+                          {
+                            marginLeft: index > 0 ? -12 : 0,
+                            zIndex: displayImages.length - index,
+                          },
+                        ]}
+                      />
+                    ))}
 
-              {cartItems.length > 3 && (
-                <View
-                  style={[
-                    styles.productImage,
-                    styles.moreIndicator,
-                    {marginLeft: -12},
-                  ]}>
-                  <Text style={styles.moreText}>+{cartItems.length - 3}</Text>
+                    {cartItems.length > 3 && (
+                      <View
+                        style={[
+                          styles.productImage,
+                          styles.moreIndicator,
+                          {marginLeft: -12},
+                        ]}>
+                        <Text style={styles.moreText}>+{cartItems.length - 3}</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+                <View style={styles.cartInfo}>
+                  <Text style={styles.cartItemText}>
+                    {cartTotalItems} {cartTotalItems === 1 ? 'Item' : 'Items'}
+                  </Text>
+                  <Text style={styles.viewCartText}>View Cart</Text>
                 </View>
-              )}
-            </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.circularButton}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Minimize cart bar"
+                onPress={() => setIsCartMinimized(true)}>
+                <Icon name="chevron-forward" size={20} color="#000" />
+              </TouchableOpacity>
+            </>
           )}
-
-          {/* Cart Summary */}
-          <View style={styles.cartInfo}>
-            <Text style={styles.cartItemText}>
-              {cartTotalItems} {cartTotalItems === 1 ? 'Item' : 'Items'}
-            </Text>
-            <Text style={styles.viewCartText}>View Cart</Text>
-          </View>
-
-          {/* Arrow Button */}
-          <View style={styles.circularButton}>
-            <Icon name="chevron-forward" size={20} color="#000" />
-          </View>
-        </TouchableOpacity>
+        </View>
       )}
     </>
   );
@@ -135,8 +169,6 @@ const styles = StyleSheet.create({
   cartBar: {
     position: 'absolute',
     bottom: 10,
-    left: 60,
-    right: 10,
 
     backgroundColor: '#16a34a',
     paddingVertical: 8,
@@ -154,7 +186,32 @@ const styles = StyleSheet.create({
     elevation: 8,
     zIndex: 1000,
     minHeight: 50,
+  },
+  expandedCartBar: {
+    left: '12.5%',
     width: '75%',
+  },
+  minimizedCartBar: {
+    right: 10,
+    width: 112,
+  },
+  expandedCartButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minWidth: 0,
+  },
+  minimizedCartButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  minimizedCartCount: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 4,
   },
 
   imageContainer: {

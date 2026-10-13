@@ -1,5 +1,4 @@
 import {useNavigation} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import React, {useCallback, useEffect, useState} from 'react';
 import {
   View,
@@ -48,7 +47,6 @@ const BG_SOFT = '#F6F7FB';
 
 const OrderDetails = ({route}) => {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const UniqueId = route?.params?.Uniqueid;
@@ -202,6 +200,17 @@ const OrderDetails = ({route}) => {
         barStyle={Platform.OS === 'android' ? 'dark-content' : 'light-content'}
         backgroundColor={Platform.OS === 'android' ? '#fff' : GREEN}
       />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Icon name="arrow-back" size={22} color="#fff" />
+        </TouchableOpacity>
+        <View style={styles.headerText}>
+          <Text style={styles.headerTitle}>Order Details</Text>
+          <Text style={styles.headerSub}>
+            {orderItems.length} {orderItems.length === 1 ? 'item' : 'items'}
+          </Text>
+        </View>
+      </View>
       <ScrollView
         style={styles.container}
         showsVerticalScrollIndicator={false}
@@ -213,18 +222,6 @@ const OrderDetails = ({route}) => {
             tintColor={GREEN}
           />
         }>
-        {/* HEADER */}
-
-        <View style={[styles.header, {paddingTop: insets.top}]}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Icon name="arrow-back" size={22} color="#fff" />
-          </TouchableOpacity>
-
-          <Text style={styles.headerTitle}>Order Details</Text>
-
-          <View style={{width: 22}} />
-        </View>
-
         {/* ORDER ID */}
 
         <View style={styles.orderIdBox}>
@@ -728,18 +725,23 @@ const styles = StyleSheet.create({
     backgroundColor: GREEN,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: wp(5),
-    paddingTop: hp(6),
-    paddingBottom: hp(2),
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: hp('2%'),
+    paddingBottom: 16,
+  },
+  headerText: {
+    marginLeft: 12,
   },
 
   headerTitle: {
     color: '#fff',
-    fontSize: wp(4.8),
+    fontSize: 18,
     fontWeight: '700',
+  },
+  headerSub: {
+    color: '#d8f5dd',
+    fontSize: 13,
+    marginTop: 2,
   },
 
   /* ORDER ID */

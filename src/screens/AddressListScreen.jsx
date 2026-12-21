@@ -58,7 +58,7 @@ const AddressListScreen = () => {
   useFocusEffect(
     useCallback(() => {
       if (!customerId) {
-        Alert.alert(
+        AppAlert.alert(
           'Login Required',
           "You haven't logged in. Please login to manage your addresses.",
           [

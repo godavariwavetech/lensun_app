@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   KeyboardAvoidingView,
@@ -363,7 +362,12 @@ const AddressScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    // Headers pad themselves down by insets.top, so only pad the bottom here.
+    // (React Native's own SafeAreaView also padded the top on iOS, which
+    // doubled the gap above both headers.)
+    <SafeAreaView
+      style={styles.container}
+      edges={Platform.OS === 'ios' ? ['bottom'] : []}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
       <KeyboardAvoidingView
         style={{flex: 1}}
@@ -373,7 +377,7 @@ const AddressScreen = () => {
             <View style={styles.mapScreen}>
                 <MapView
                   ref={mapRef}
-                  provider={PROVIDER_GOOGLE}
+                  // provider={PROVIDER_GOOGLE}
                   style={styles.map}
                   initialRegion={locationRegion}
                   onRegionChange={() => animatePin(true)}
@@ -447,7 +451,6 @@ const AddressScreen = () => {
                     <Ionicons name="arrow-back" size={22} color="#111" />
                   </TouchableOpacity>
                   <Text style={styles.headerTitle}>Choose Location</Text>
-                  <View style={styles.headerSpacer} />
                 </View>
 
                 <View style={[styles.mapSearch, {top: mapSearchTop}]}>
@@ -818,6 +821,9 @@ const styles = StyleSheet.create({
   backBtn:{
     position:'absolute',
     left:20,
+    // Vertically centre in the 56pt content area below the status-bar inset
+    // (an absolute child with no `top` sits at the top of that area instead).
+    bottom:(MAP_HEADER_CONTENT_HEIGHT - 40) / 2,
     width:40,
     height:40,
     justifyContent:'center',

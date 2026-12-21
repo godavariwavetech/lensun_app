@@ -65,6 +65,15 @@ target 'lensun' do
     # ==================== FIX FOR fmt consteval ERROR (Xcode 26.4+) ====================
     # Forces only the fmt pod to compile with C++17 to bypass broken consteval handling
     # in newer Apple Clang while keeping the rest of React Native on C++20.
+    # Newer Xcode only supports iOS 15.0+; raise any lower pod deployment target.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if current && current.to_f < 15.0
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+        end
+      end
+    end
     installer.pods_project.targets.each do |target|
       if target.name == 'fmt'
         target.build_configurations.each do |config|

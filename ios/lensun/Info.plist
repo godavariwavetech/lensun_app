@@ -22,8 +22,19 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>itms-apps</string>
+		<string>https</string>
+		<string>http</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -31,26 +42,20 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Lensun needs your location to provide personalized services and local product availability.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Lensun needs access to your camera to take profile photos.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Lensun needs access to your contacts to help you share the app with friends.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Lensun needs your location to provide personalized services even when the app is in the background.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>Lensun needs your location to provide personalized services even when the app is in the background.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Lensun needs access to your camera to take profile photos.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lensun needs your location to provide personalized services and local product availability.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lensun needs access to your microphone for voice features.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lensun needs access to your photo library to upload profile photos.</string>
-	<key>NSContactsUsageDescription</key>
-	<string>Lensun needs access to your contacts to help you share the app with friends.</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>itms-apps</string>
-		<string>https</string>
-		<string>http</string>
-	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>AntDesign.ttf</string>

@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingHorizontal: 20,
     alignItems: 'flex-end',
+    width: '100%',
   },
 
   skipBtn: {
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     elevation: 5,
     position: 'absolute',
-    left: 110,
+    right: 20,
     top: 24,
   },
 

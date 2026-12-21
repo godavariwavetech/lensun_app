@@ -296,7 +296,11 @@ const Profile = () => {
           colors={['#A7DFB0', '#61C570', '#00A218']}
           start={{x: 0, y: 0}}
           end={{x: 0, y: 1}}
-          style={[styles.header, {paddingTop: insets.top}]}>
+          style={styles.headerGradient}>
+          {/* Padding lives on this inner View: on iOS (New Architecture) the
+              gradient layer is drawn inside its own padding, which left a
+              grey band around the header and clipped the avatar. */}
+          <View style={[styles.header, {paddingTop: insets.top}]}>
           <TouchableOpacity
             style={styles.backBtn}
             onPress={() => navigation.goBack()}>
@@ -349,6 +353,7 @@ const Profile = () => {
                 style={styles.avatar}
               />
             </TouchableOpacity>
+          </View>
           </View>
         </LinearGradient>
 
@@ -468,12 +473,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F4F4',
   },
 
+  headerGradient: {
+    borderBottomLeftRadius: 25,
+    borderBottomRightRadius: 25,
+  },
+
   header: {
     paddingHorizontal: 16,
     paddingTop: 20,
     paddingBottom: 30,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25,
   },
 
   backBtn: {

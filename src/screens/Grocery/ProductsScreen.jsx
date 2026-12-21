@@ -554,14 +554,14 @@ const styles = StyleSheet.create({
   },
   header: {fontSize: 28, fontWeight: '800', textAlign: 'center', flex: 1},
   searchBox: {
-    height: 46,
+    minHeight: 48,
     borderRadius: 14,
     backgroundColor: '#F2F2F2',
     paddingHorizontal: 14,
     justifyContent: 'center',
     marginBottom: 16,
   },
-  searchInput: {fontSize: 16, color: '#222', paddingVertical: 0},
+  searchInput: {fontSize: 16, color: '#222', paddingVertical: 10},
   content: {flex: 1, flexDirection: 'row'},
   sidebar: {width: responsiveWidth(20), marginRight: 6},
   categoryItem: {

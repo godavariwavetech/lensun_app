@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import { getSupport } from '../redux/SupportSlice';
 import SkeletonLoader from '../components/SkeletonLoader';
 import {AppAlert} from '../components/AppAlert';
@@ -24,6 +25,7 @@ import {
 
 const SupportScreen = () => {
   const dispatch = useDispatch();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { supportData, loading } = useSelector(state => state.support);
 
@@ -52,6 +54,16 @@ const SupportScreen = () => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="dark-content" backgroundColor="#f8f9fa" />
+        <View style={[styles.header, {paddingTop: insets.top + 10}]}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+            style={styles.backBtn}>
+            <Icon name="arrow-back" size={22} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Help & Support</Text>
+          <View style={{width: 22}} />
+        </View>
         <SkeletonLoader type="support" />
       </View>
     );
@@ -60,7 +72,19 @@ const SupportScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#f8f9fa" />
-      
+
+      {/* HEADER */}
+      <View style={[styles.header, {paddingTop: insets.top + 10}]}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+          style={styles.backBtn}>
+          <Icon name="arrow-back" size={22} color="#000" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Help & Support</Text>
+        <View style={{width: 22}} />
+      </View>
+
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: 40}}>
         {/* LOGO SECTION */}
         <View style={styles.logoSection}>
@@ -217,6 +241,26 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: wp('4%'),
+    paddingBottom: 12,
+    backgroundColor: '#f8f9fa',
+  },
+  backBtn: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000',
   },
 
   logoSection: {

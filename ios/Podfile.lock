@@ -1511,9 +1511,31 @@ PODS:
     - React-Core
   - react-native-netinfo (11.4.1):
     - React-Core
-  - react-native-razorpay (2.3.1):
-    - razorpay-pod (= 1.5.0)
-    - React
+  - react-native-razorpay (3.0.0):
+    - DoubleConversion
+    - glog
+    - hermes-engine
+    - razorpay-pod
+    - RCT-Folly (= 2024.11.18.00)
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-hermes
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - Yoga
   - react-native-restart (0.0.27):
     - React-Core
   - react-native-safe-area-context (5.6.2):
@@ -2713,7 +2735,7 @@ SPEC CHECKSUMS:
   react-native-image-picker: f6ece66f251f4a17aab08f5add7be6eb9e7f5356
   react-native-maps: 9febd31278b35cd21e4fad2cf6fa708993be5dab
   react-native-netinfo: cec9c4e86083cb5b6aba0e0711f563e2fbbff187
-  react-native-razorpay: 376ba84b614ef8a22b5701df4ffee10f4c116d14
+  react-native-razorpay: fa9ffc58a9920d7ceefb86f2490035ea13a2eb7b
   react-native-restart: 0bc732f4461709022a742bb29bcccf6bbc5b4863
   react-native-safe-area-context: 599ee84bd389d2a4230ab7b832fb1354f8eedaec
   react-native-splash-screen: 95994222cc95c236bd3cdc59fe45ed5f27969594
@@ -2768,6 +2790,6 @@ SPEC CHECKSUMS:
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   Yoga: df4e6df930f6d93d6647c10c61d4d6fe5a694805
 
-PODFILE CHECKSUM: be981991fe16ccb5bd3b3ad2b0b02da7c83085c2
+PODFILE CHECKSUM: fc37eb8b979fddd2be0a18a10a7481fb42f33c76
 
 COCOAPODS: 1.16.2

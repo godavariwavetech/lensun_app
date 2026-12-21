@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginVertical: 12,
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    minHeight: 48,
     backgroundColor: '#fff',
     borderRadius: 12,
     borderWidth: 1,
@@ -253,6 +253,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
     fontSize: 14,
     color: '#222',
+    paddingVertical: 10,
   },
 
   list: {

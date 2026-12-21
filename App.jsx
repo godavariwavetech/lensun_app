@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import Toast from 'react-native-toast-message';
-import { View, Text, AppState } from 'react-native';
+import { View, Text, AppState, Platform, StyleSheet, TouchableOpacity } from 'react-native';
 import { requestNotificationPermission } from './src/services/NotificationsService';
 
 import { NavigationContainer } from '@react-navigation/native';
@@ -33,7 +33,6 @@ import Wishlist from './src/screens/Wishlist';
 import SavedListScreen from './src/screens/SavedListScreen';
 import VersionCheck from 'react-native-version-check';
 import { Linking } from 'react-native';
-import CustomModal from './src/components/CustomModal';
 import {AppAlertHost} from './src/components/AppAlert';
 import SupportScreen from './src/screens/Support';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -43,8 +42,18 @@ import { fetchFCMToken } from './src/services/NotificationsService';
 
 const Stack = createNativeStackNavigator();
 
+// LenSun's App Store listing. Used when the version check couldn't hand us a
+// store URL (e.g. the lookup failed on the second call). itms-apps opens the
+// App Store app directly; the https link is the fallback if that is refused.
+const IOS_APP_ID = '6769783061';
+const IOS_STORE_URL = `itms-apps://apps.apple.com/app/id${IOS_APP_ID}`;
+const IOS_STORE_WEB_URL = `https://apps.apple.com/app/id${IOS_APP_ID}`;
+
 const App = () => {
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+  // Store link from the last successful version check, so "Update Now" doesn't
+  // depend on a second network round trip.
+  const storeUrlRef = useRef(null);
 
   // Request notification permission as early as possible so the
   // system prompt appears and FCM token fetching can succeed.
@@ -61,6 +70,7 @@ const checkForUpdate = async () => {
     try {
       const res = await VersionCheck.needUpdate();
       if (res?.isNeeded) {
+        storeUrlRef.current = res.storeUrl || null;
         setShowUpdateModal(true);
       } else {
         setShowUpdateModal(false);
@@ -71,6 +81,8 @@ const checkForUpdate = async () => {
   };
   useEffect(()  => {
     fetchFCMToken()
+    // Check on cold start too; the listener below only fires on foreground.
+    checkForUpdate();
   const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         checkForUpdate();
@@ -83,15 +95,27 @@ const checkForUpdate = async () => {
 
   const handleUpdate = async () => {
     try {
-      const res = await VersionCheck.needUpdate();
-      const supported = await Linking.canOpenURL(res.storeUrl);
-      if (supported) {
-        await Linking.openURL(res.storeUrl);
-      } else {
-        await Linking.openURL(res.storeUrl);
+      let storeUrl = storeUrlRef.current;
+      if (!storeUrl) {
+        storeUrl =
+          Platform.OS === 'ios'
+            ? IOS_STORE_URL
+            : (await VersionCheck.needUpdate())?.storeUrl;
+      }
+      if (!storeUrl) {
+        return;
+      }
+
+      try {
+        await Linking.openURL(storeUrl);
+      } catch (openError) {
+        if (Platform.OS !== 'ios') {
+          throw openError;
+        }
+        await Linking.openURL(IOS_STORE_WEB_URL);
       }
     } catch (error) {
-      console.log('Play Store link error:', error);
+      console.log('Store link error:', error);
     } finally {
       setShowUpdateModal(false);
     }
@@ -155,14 +179,22 @@ const checkForUpdate = async () => {
           }}
         />
       </PersistGate>
-      <CustomModal
-              visible={showUpdateModal}
-              title="Update Available"
-              message="A new version of the app is available. Please update to continue using all features."
-              confirmText="Update Now"
-              onConfirm={handleUpdate}
-              cancelText=''
-            />
+      {/* Plain overlay instead of a native <Modal>: a native modal fails to
+          present (and is left half-mounted) if it fires while another
+          controller is mid-presentation, e.g. during the Splash transition. */}
+      {showUpdateModal && (
+        <View style={styles.updateOverlay}>
+          <View style={styles.updateCard}>
+            <Text style={styles.updateTitle}>Update Available</Text>
+            <Text style={styles.updateMessage}>
+              A new version of the app is available. Please update to continue using all features.
+            </Text>
+            <TouchableOpacity style={styles.updateButton} onPress={handleUpdate}>
+              <Text style={styles.updateButtonText}>Update Now</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
       <AppAlertHost />
 
             </View>
@@ -170,5 +202,47 @@ const checkForUpdate = async () => {
             </SafeAreaProvider>
   );
 };
+const styles = StyleSheet.create({
+  updateOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    elevation: 1000,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  updateCard: {
+    backgroundColor: '#fff',
+    borderRadius: 15,
+    padding: 20,
+    width: '80%',
+    alignItems: 'center',
+  },
+  updateTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#4D5A16',
+    marginBottom: 8,
+  },
+  updateMessage: {
+    fontSize: 16,
+    color: '#333',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  updateButton: {
+    width: '100%',
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    backgroundColor: '#16a34a',
+  },
+  updateButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});
+
 export default App;
 

@@ -24,8 +24,19 @@ class LocationService {
    */
   async requestPermission() {
     if (Platform.OS === 'ios') {
-      const auth = await Geolocation.requestAuthorization('whenInUse');
-      return auth === 'granted';
+      // Callers overlap on first launch (Home's locateMe + the "Deliver to"
+      // label). The native module keeps a single pending resolver, so a second
+      // concurrent requestAuthorization replaces the first and that promise
+      // never settles - leaving the label on "Locating..." for guests. Share
+      // one in-flight request instead.
+      if (!this.iosPermissionRequest) {
+        this.iosPermissionRequest = Geolocation.requestAuthorization('whenInUse')
+          .then(auth => auth === 'granted')
+          .finally(() => {
+            this.iosPermissionRequest = null;
+          });
+      }
+      return this.iosPermissionRequest;
     }
 
     if (Platform.OS === 'android') {

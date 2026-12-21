@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: wp('0.5%'),
+    minHeight: 48,
     // height: 38,
     width: wp('94%'),
     borderWidth: 1,
@@ -472,6 +472,7 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     fontSize: 14,
     color: '#000',
+    paddingVertical: 10,
   },
 
   /* Category Styles */

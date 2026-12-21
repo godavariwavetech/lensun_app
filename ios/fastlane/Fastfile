@@ -31,14 +31,16 @@ platform :ios do
       match(type: "appstore", api_key: @api_key, readonly: false)
     end
 
-    # Hardcoded for now: 1.0.2 is already Apple's live, approved App Store
+    # 1.0.3 (build 3) is live on the App Store, so uploads are now 1.0.4,
+    # matching MARKETING_VERSION in the Xcode project.
+    # Earlier note: 1.0.2 is already Apple's live, approved App Store
     # version (its TestFlight track is closed), so the next usable version
     # is 1.0.3. Build 1 was uploaded on 2026-09-22 and TestFlight rejects a
     # repeated build number, so bump the build for every new upload. Revisit
     # deriving this dynamically from App Store Connect once the pipeline is
     # confirmed working end to end.
-    increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: "1.0.3")
-    increment_build_number(xcodeproj: "lensun.xcodeproj", build_number: "2")
+    increment_version_number(xcodeproj: "lensun.xcodeproj", version_number: "1.0.4")
+    increment_build_number(xcodeproj: "lensun.xcodeproj", build_number: "1")
 
     # The project still has automatic signing enabled (no ProvisioningStyle
     # set), which ignores match's profile entirely. Switch the Release

@@ -1,0 +1,69 @@
+# Builds the app for the simulator and checks that it opens and stays open.
+# Runs on fix/* branches only and uploads nothing.
+name: iOS launch check
+
+on:
+  push:
+    branches:
+      - "fix/**"
+
+jobs:
+  launch:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest available Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "yarn"
+
+      - run: yarn install --frozen-lockfile
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: bundle exec pod install
+
+      # Release, so the JavaScript is bundled into the app as in the store build.
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace lensun.xcworkspace -scheme lensun -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+
+      - name: Open the app
+        run: |
+          xcodebuild -version
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+          echo "Newest iOS on this machine: $RUNTIME"
+          UDID=$(xcrun simctl create check "iPhone 16 Pro" "$RUNTIME" 2>/dev/null || xcrun simctl create check "$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | startswith("iPhone"))] | last | .identifier')" "$RUNTIME")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+          APP=$(find ios/build/Build/Products -name lensun.app -maxdepth 3 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl spawn "$UDID" log stream --level error --predicate 'process == "lensun"' > app.log 2>&1 &
+          xcrun simctl launch "$UDID" com.lensun.user
+          sleep 25
+          xcrun simctl io "$UDID" screenshot shot.png
+          if xcrun simctl spawn "$UDID" launchctl list | grep -q "com.lensun.user"; then
+            echo "The app is still open after 25 seconds."
+          else
+            echo "::error::The app closed."
+            tail -60 app.log
+            find ~/Library/Logs/DiagnosticReports -name 'lensun*' -newer "$APP" -exec head -c 6000 {} \;
+            exit 1
+          fi
+          echo "SHOT $(base64 < shot.png | tr -d '\n')"

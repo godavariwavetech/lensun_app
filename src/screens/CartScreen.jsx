@@ -714,7 +714,9 @@ const CartScreen = ({route}) => {
         : 1,
       // prebookingstatus: 1 = pre-booking order, 0 = otherwise
       ...(hasPrebookingItems && {prebookingstatus: isPrebookOrder ? 1 : 0}),
-      order_ind: Platform.OS == 'android' ? 0 : 1,
+      // Order items do not show on the dashboard for order_ind 1 (iOS), so
+      // send Android's value until the backend handles it.
+      order_ind: 0,
 
       sub_order_array: buildSubOrderArray(cartItems),
     };

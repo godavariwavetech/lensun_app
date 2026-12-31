@@ -289,9 +289,7 @@ const CartScreen = ({route}) => {
   // catalogue, and products tagged prebookingstatus = 1. Only the first was
   // detected before, so tagged items never showed the Delivery Type choice.
   const hasPrebookingItems = cartItems.some(isPrebookableCartItem);
-  // Nothing is pre-selected: a Pre-Book default left customers who wanted
-  // instant delivery stuck on the slot picker.
-  const [bookingMode, setBookingMode] = useState(null); // null | 'prebook' | 'instant'
+  const [bookingMode, setBookingMode] = useState('prebook'); // 'prebook' | 'instant'
   const isPrebookOrder = hasPrebookingItems && bookingMode === 'prebook';
   // Existing slot flow for bulk carts (prebookingstatus == 0) is unchanged;
   // for pre-booking carts slots only show in Pre-Book mode, never for Instant.
@@ -487,19 +485,6 @@ const CartScreen = ({route}) => {
         [
           {text: 'Cancel', style: 'cancel'},
           {text: 'Choose Address', onPress: handleAddress},
-        ],
-        {type: 'warning'},
-      );
-      return;
-    }
-
-    if (hasPrebookingItems && !bookingMode) {
-      AppAlert.alert(
-        'Choose Delivery Type',
-        'Do you want Instant delivery, or Pre-Book for a later date and slot?',
-        [
-          {text: 'Instant', onPress: () => setBookingMode('instant')},
-          {text: 'Pre-Book', onPress: () => setBookingMode('prebook')},
         ],
         {type: 'warning'},
       );
